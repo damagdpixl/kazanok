@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Cooker kit · контроли</title>
+<link rel="stylesheet" href="toggles.css">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  min-height:100dvh;color:#f5f7fb;
+  background:
+    radial-gradient(900px 520px at 92% -12%,rgba(139,123,255,.16),transparent 62%),
+    radial-gradient(760px 520px at -8% 16%,rgba(255,150,60,.1),transparent 58%),
+    #0b0c10;
+  font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI",Roboto,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:390px;margin:0 auto;padding:28px 20px 56px;display:flex;flex-direction:column;gap:14px}
+.eyebrow{margin:0;font-size:11.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#8b93a5}
+h1{margin:6px 0;font-size:30px;line-height:1.06;letter-spacing:-.03em}
+.sub{margin:0;font-size:14px;color:#a3abbd}
+.card{padding:16px;border:1px solid rgba(255,255,255,.14);border-radius:22px;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.03));box-shadow:0 10px 30px rgba(0,0,0,.22)}
+.card h2{margin:0;font-size:11.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#8b93a5}
+.card p{margin:4px 0 10px;font-size:12.5px;line-height:1.45;color:#8b93a5}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.row>span{min-width:0;font-size:14px;color:#a3abbd}
+.delrow{margin-bottom:6px}
+.foot{margin:6px 0 0;text-align:center;font-size:11.5px;line-height:1.6;color:#8b93a5}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <p class="eyebrow">Cooker · kit</p>
+    <h1>Контроли списку</h1>
+    <p class="sub">Шість патернів на чистому CSS: жодного скрипта, жодної зовнішньої картинки.</p>
+  </header>
+
+  <section class="card">
+    <h2>1 · Куплено</h2>
+    <p>Тактильний чекбокс: галочка домальовується, рамка пружинить.</p>
+    <label class="ck-chk-bought">
+      <input type="checkbox" checked>
+      <span class="ck-chk-bought-box" aria-hidden="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 12.5 9.5 18 20 6.5"></polyline></svg>
+      </span>
+      <span>Куплено</span>
+    </label>
+  </section>
+
+  <section class="card">
+    <h2>2 · Рядок списку</h2>
+    <p>Позначка закреслює назву й тьмянить кількість — без окремих класів стану.</p>
+    <label class="ck-chk-row">
+      <input type="checkbox" checked>
+      <span class="ck-chk-row-box" aria-hidden="true"></span>
+      <span class="ck-chk-row-main">
+        <span class="ck-chk-row-name">Молоко 2%</span>
+        <span class="ck-chk-row-qty">2 шт · Молочне</span>
+      </span>
+    </label>
+    <label class="ck-chk-row">
+      <input type="checkbox">
+      <span class="ck-chk-row-box" aria-hidden="true"></span>
+      <span class="ck-chk-row-main">
+        <span class="ck-chk-row-name">Хліб пшеничний</span>
+        <span class="ck-chk-row-qty">1 шт · Хліб</span>
+      </span>
+    </label>
+  </section>
+
+  <section class="card">
+    <h2>3 · Комора</h2>
+    <p>iOS-перемикач із підписом, що реально змінюється.</p>
+    <div class="row">
+      <span>молоко 2%</span>
+      <label class="ck-sw-pantry">
+        <input type="checkbox">
+        <span class="ck-sw-pantry-track" aria-hidden="true"></span>
+        <span class="ck-sw-pantry-off">Треба купити</span>
+        <span class="ck-sw-pantry-on">Є вдома</span>
+      </label>
+    </div>
+    <div class="row">
+      <span>сіль</span>
+      <label class="ck-sw-pantry">
+        <input type="checkbox" checked>
+        <span class="ck-sw-pantry-track" aria-hidden="true"></span>
+        <span class="ck-sw-pantry-off">Треба купити</span>
+        <span class="ck-sw-pantry-on">Є вдома</span>
+      </label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>4 · Кількість</h2>
+    <p>Крок 1–10 на радіо: мінус і плюс — це підписи сусідніх радіо, стрілки клавіатури теж працюють.</p>
+    <div class="row">
+      <span>Кількість, шт</span>
+      <div class="ck-chk-step" role="radiogroup" aria-label="Кількість, штук">
+        <input type="radio" name="qty-demo" id="qty-1" aria-label="1">
+        <span class="ck-chk-step-dec is-end" aria-hidden="true">−</span>
+        <span class="ck-chk-step-val" aria-hidden="true">1</span>
+        <label class="ck-chk-step-inc" for="qty-2" aria-hidden="true">+</label>
+
+        <input type="radio" name="qty-demo" id="qty-2" aria-label="2" checked>
+        <label class="ck-chk-step-dec" for="qty-1" aria-hidden="true">−</label>
+        <span class="ck-chk-step-val" aria-hidden="true">2</span>
+        <label class="ck-chk-step-inc" for="qty-3" aria-hidden="true">+</label>
+
+        <input type="radio" name="qty-demo" id="qty-3" aria-label="3">
+        <label class="ck-chk-step-dec" for="qty-2" aria-hidden="true">−</label>
+        <span class="ck-chk-step-val" aria-hidden="true">3</span>
+        <label class="ck-chk-step-inc" for="qty-4" aria-hidden="true">+</label>
+
+        <input type="radio" name="qty-demo" id="qty-4" aria-label="4">
+        <label class="ck-chk-step-dec" for="qty-3" aria-hidden="true">−</label>
+        <span class="ck-chk-step-val" aria-hidden="true">4</span>
+        <label class="ck-chk-step-inc" for="qty-5" aria-hidden="true">+</label>
+
+        <input type="radio" name="qty-demo" id="qty-5" aria-label="5">
+        <label class="ck-chk-step-dec" for="qty-4" aria-hidden="true">−</label>
+        <span class="ck-chk-step-val" aria-hidden="true">5</span>
+        <label class="ck-chk-step-inc" for="qty-6" aria-hidden="true">+</label>
+
+        <input type="radio" name="qty-demo" id="qty-6" aria-label="6">
+        <label class="ck-chk-step-dec" for="qty-5" aria-hidden="true">−</label>
+        <span class="ck-chk-step-val" aria-hidden="true">6</span>
+        <label class="ck-chk-step-inc" for="qty-7" aria-hidden="true">+</label>
+
+        <input type="radio" name="qty-demo" id="qty-7" aria-label="7">
+        <label class="ck-chk-step-dec" for="qty-6" aria-hidden="true">−</label>
+        <span class="ck-chk-step-val" aria-hidden="true">7</span>
+        <label class="ck-chk-step-inc" for="qty-8" aria-hidden="true">+</label>
+
+        <input type="radio" name="qty-demo" id="qty-8" aria-label="8">
+        <label class="ck-chk-step-dec" for="qty-7" aria-hidden="true">−</label>
+        <span class="ck-chk-step-val" aria-hidden="true">8</span>
+        <label class="ck-chk-step-inc" for="qty-9" aria-hidden="true">+</label>
+
+        <input type="radio" name="qty-demo" id="qty-9" aria-label="9">
+        <label class="ck-chk-step-dec" for="qty-8" aria-hidden="true">−</label>
+        <span class="ck-chk-step-val" aria-hidden="true">9</span>
+        <label class="ck-chk-step-inc" for="qty-10" aria-hidden="true">+</label>
+
+        <input type="radio" name="qty-demo" id="qty-10" aria-label="10">
+        <label class="ck-chk-step-dec" for="qty-9" aria-hidden="true">−</label>
+        <span class="ck-chk-step-val" aria-hidden="true">10</span>
+        <span class="ck-chk-step-inc is-end" aria-hidden="true">+</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>5 · Видалення</h2>
+    <p>Перший тап відкриває підтвердження, другий — видаляє. «Повернути» — теж без скрипта.</p>
+    <div class="row delrow">
+      <span>молоко 2% · 2 шт</span>
+    </div>
+    <div class="ck-chk-del" role="radiogroup" aria-label="Видалити позицію">
+      <input class="ck-chk-del-idle" type="radio" name="del-demo" id="del-idle" aria-label="Видалити" checked>
+      <input class="ck-chk-del-arm" type="radio" name="del-demo" id="del-arm" aria-label="Підтвердити видалення">
+      <input class="ck-chk-del-gone" type="radio" name="del-demo" id="del-gone" aria-label="Позицію видалено">
+      <label class="ck-chk-del-btn" for="del-arm">Видалити</label>
+      <div class="ck-chk-del-panel">
+        <span class="ck-chk-del-q">Видалити?</span>
+        <label class="ck-chk-del-yes" for="del-gone">Так</label>
+        <label class="ck-chk-del-no" for="del-idle">Ні</label>
+      </div>
+      <div class="ck-chk-del-done" role="status">
+        <span>Видалено</span>
+        <label class="ck-chk-del-undo" for="del-idle">Повернути</label>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>6 · Обрати все</h2>
+    <p>Майстер перекриває позначки рядків: поки він увімкнений, рядки інертні. Запис стану — на сервері.</p>
+    <div class="ck-chk-all">
+      <input type="checkbox" class="ck-chk-all-input" id="all-demo">
+      <label class="ck-chk-all-head" for="all-demo">
+        <span class="ck-chk-all-box" aria-hidden="true"></span>
+        <span class="ck-chk-all-off">Позначити все</span>
+        <span class="ck-chk-all-on">Зняти позначки</span>
+      </label>
+      <ul class="ck-chk-all-list">
+        <li class="ck-chk-all-row"><label><input type="checkbox"><span class="ck-chk-all-dot" aria-hidden="true"></span><span class="ck-chk-all-name">помідори · 800 г</span></label></li>
+        <li class="ck-chk-all-row"><label><input type="checkbox"><span class="ck-chk-all-dot" aria-hidden="true"></span><span class="ck-chk-all-name">огірки · 400 г</span></label></li>
+        <li class="ck-chk-all-row"><label><input type="checkbox"><span class="ck-chk-all-dot" aria-hidden="true"></span><span class="ck-chk-all-name">молоко 2% · 2 шт</span></label></li>
+        <li class="ck-chk-all-row"><label><input type="checkbox"><span class="ck-chk-all-dot" aria-hidden="true"></span><span class="ck-chk-all-name">хліб пшеничний · 1 шт</span></label></li>
+      </ul>
+    </div>
+  </section>
+
+  <p class="foot">Джерела й ліцензії — у toggles.md.<br>Набір Cooker, листопад 2026.</p>
+</main>
+</body>
+</html>

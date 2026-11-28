@@ -1,0 +1,96 @@
+/* m-sheet — paper-slip motion for Cooker sheets, confirms and toasts.
+   Load after web/index.html <style>. CSS only; no height animation, no blur.
+   default = final: with no state class every element sits at its resting pose.
+   shortcut: toast offsets cover 5 rows and assume one 44px line; upgrade if
+   messages are ever allowed to wrap. */
+:root{
+  --m-sheet-dur:320ms;
+  --m-sheet-curve:cubic-bezier(.32,.72,0,1);
+  --m-sheet-exit:200ms;
+  --m-sheet-exit-curve:cubic-bezier(.3,0,1,1);
+  --m-sheet-settle:4px;
+  --m-sheet-toast-h:44px;
+  --m-sheet-toast-step:calc(var(--m-sheet-toast-h) + 8px);
+  --m-sheet-arm-pad:20px;
+}
+
+/* 1 · surfaces rest at the final pose; the veil never blurs */
+.m-sheet-overlay,.overlay{backdrop-filter:none;-webkit-backdrop-filter:none}
+.m-sheet-surface,.sheet{transform:none;opacity:1}
+.m-sheet-handle,.handle{opacity:1;transform:none;transition:transform 90ms ease}
+
+/* 2 · open: sheet rides the paper curve, veil starts at 60% (192ms) */
+.m-sheet-overlay.is-open .m-sheet-surface,.overlay.is-open .sheet{
+  animation:m-sheet-in var(--m-sheet-dur) var(--m-sheet-curve) both}
+@keyframes m-sheet-in{
+  0%{transform:translateY(100%)}
+  62%{transform:translateY(calc(-1 * var(--m-sheet-settle)))}
+  100%{transform:none}
+}
+.m-sheet-overlay.is-open,.overlay.is-open{
+  animation:m-sheet-veil-in calc(var(--m-sheet-dur) * .4) linear
+            calc(var(--m-sheet-dur) * .6) both}
+@keyframes m-sheet-veil-in{from{opacity:0}to{opacity:1}}
+
+/* handle breathes once — opacity only, no loop */
+.m-sheet-overlay.is-open .m-sheet-handle,.overlay.is-open .handle{
+  animation:m-sheet-handle-breathe var(--m-sheet-dur) var(--m-sheet-curve) 1 both}
+@keyframes m-sheet-handle-breathe{
+  0%{opacity:.35}45%{opacity:1}70%{opacity:.65}100%{opacity:1}}
+
+/* shortcut: CSS sees :active, not swipe direction or distance; real drag
+   dismiss needs pointer events — upgrade if a drag gesture is requested. */
+.m-sheet-surface:active .m-sheet-handle,.sheet:active .handle{transform:scaleX(1.35)}
+
+/* 3 · close: 200ms ease-in; content gone at 140ms, 60ms before surface */
+.m-sheet-overlay.is-closing,.overlay.is-closing{
+  animation:m-sheet-veil-out var(--m-sheet-exit) linear both}
+@keyframes m-sheet-veil-out{from{opacity:1}to{opacity:0}}
+.m-sheet-overlay.is-closing .m-sheet-surface,.overlay.is-closing .sheet{
+  animation:m-sheet-out var(--m-sheet-exit) var(--m-sheet-exit-curve) both}
+@keyframes m-sheet-out{from{transform:none}to{transform:translateY(100%)}}
+.m-sheet-overlay.is-closing .m-sheet-surface>*,.overlay.is-closing .sheet>*{
+  animation:m-sheet-content-out calc(var(--m-sheet-exit) - 60ms) linear both}
+@keyframes m-sheet-content-out{from{opacity:1}to{opacity:0}}
+
+/* 4 · confirm: first tap arms (+4px via 2px each side, label swapped by JS) */
+.m-sheet-arm,.btn.danger{
+  padding-inline:var(--m-sheet-arm-pad);
+  transition:padding-inline 180ms var(--m-sheet-curve),
+             background-color 180ms ease,color 180ms ease,
+             box-shadow 180ms ease,transform 90ms ease}
+.m-sheet-arm.is-armed,.btn.danger.is-armed{
+  padding-inline:calc(var(--m-sheet-arm-pad) + 2px);
+  background:var(--ink,#22252a);color:var(--paper,#fffaf0);
+  box-shadow:0 0 0 4px var(--danger,#a33a24),5px 5px 0 var(--ink,#22252a)}
+
+/* 5 · toasts: absolute rows, nth-last-child offsets transition 120ms */
+.m-sheet-toasts,.toasts{height:0}
+.m-sheet-toast,.toast{
+  position:absolute;bottom:0;left:50%;
+  display:flex;align-items:center;justify-content:center;
+  height:var(--m-sheet-toast-h);max-width:min(92vw,358px);
+  padding:0 16px;white-space:nowrap;overflow:hidden;
+  transform:translate(-50%,calc(var(--i,0) * var(--m-sheet-toast-step) * -1));
+  transition:transform 120ms var(--m-sheet-curve);
+  animation:m-sheet-toast-in 180ms var(--m-sheet-curve) backwards}
+@keyframes m-sheet-toast-in{
+  from{opacity:0;transform:translate(-50%,8px)}
+  to{opacity:1;transform:translate(-50%,calc(var(--i,0) * var(--m-sheet-toast-step) * -1))}}
+.m-sheet-toast:nth-last-child(2),.toast:nth-last-child(2){--i:1}
+.m-sheet-toast:nth-last-child(3),.toast:nth-last-child(3){--i:2}
+.m-sheet-toast:nth-last-child(4),.toast:nth-last-child(4){--i:3}
+.m-sheet-toast:nth-last-child(5),.toast:nth-last-child(5){--i:4}
+.m-sheet-toast:nth-last-child(6),.toast:nth-last-child(6){--i:5}
+.m-sheet-toast.is-leaving,.toast.is-leaving{
+  animation:m-sheet-toast-out 140ms var(--m-sheet-exit-curve) both}
+@keyframes m-sheet-toast-out{
+  from{opacity:1;transform:translate(-50%,calc(var(--i,0) * var(--m-sheet-toast-step) * -1))}
+  to{opacity:0;transform:translate(-50%,calc(var(--i,0) * var(--m-sheet-toast-step) * -1 - 6px))}}
+
+/* 6 · reduced motion: instant, still final-state readable */
+@media (prefers-reduced-motion:reduce){
+  .m-sheet-overlay,.overlay,.m-sheet-overlay .m-sheet-surface,.overlay .sheet,
+  .m-sheet-overlay .m-sheet-handle,.overlay .handle,.m-sheet-arm,.btn.danger,
+  .m-sheet-toast,.toast{animation:none!important;transition:none!important}
+}

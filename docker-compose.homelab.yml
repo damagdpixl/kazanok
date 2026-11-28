@@ -1,0 +1,70 @@
+name: cooker
+
+# Homelab deployment: the vault lives on the server (/DATA/AppData/cooker/vault) and the
+# public entry is the named Cloudflare tunnel "cooker" -> cooker.nazarii.space.
+services:
+  cooker:
+    # Image is built on the PC and shipped with `infra/deploy_homelab.sh`; nothing compiles here.
+    image: cooker-server:local
+    container_name: cooker
+    # uid 1000 = damagdpixl: owns ./data and the Obsidian vault, so no root-owned files appear
+    # in the vault and SQLite can write on the ext4 bind mount (the 9p caveat was Windows-only).
+    user: "1000:1000"
+    env_file: .env
+    environment:
+      COOKER_DATA_DIR: /data
+      COOKER_DB_PATH: /data/db/cooker.db
+      COOKER_VAULT_DIR: /vault
+      COOKER_OCR_URL: http://ocr:8801
+      HOST: 0.0.0.0
+      PROD: "1"
+      COOKER_DEV_KEY: ${COOKER_DEV_KEY}
+      TZ: Europe/Warsaw
+    ports:
+      - "127.0.0.1:8790:8790" # loopback only: cloudflared is the public door
+    volumes:
+      - ./data:/data
+      - type: bind
+        source: /home/damagdpixl/Documents/Obsidian Vault/00 Cooking
+        target: /vault
+        read_only: false
+    depends_on:
+      ocr:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [cooker]
+
+  ocr:
+    image: cooker-ocr:local
+    container_name: cooker-ocr
+    environment:
+      TZ: Europe/Warsaw
+      # ~31 s for a 1600 px receipt on the homelab CPU; the old 10 s default killed every upload.
+      OCR_TIMEOUT: "120"
+      OCR_MAX_SIDE: "1600"
+      OMP_NUM_THREADS: "4"
+    ports:
+      - "127.0.0.1:8801:8801"
+    volumes:
+      - ./data:/data:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8801/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+    networks: [cooker]
+
+  # Named tunnel created through the Cloudflare API; the token in .env binds it to this host.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cooker-tunnel
+    command: tunnel --no-autoupdate run
+    env_file: .env
+    network_mode: host # reaches the app on 127.0.0.1:8790
+    restart: unless-stopped
+
+networks:
+  cooker:
+    name: cooker_net

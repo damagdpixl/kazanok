@@ -1,0 +1,10 @@
+# Runtime (pinned to what was installed on Python 3.14.10 / win_amd64)
+numpy==2.5.5
+onnxruntime==1.32.0
+opencv-python==5.1.0.95
+pillow==13.0.0
+rapidocr-onnxruntime==1.2.3
+zxing-cpp==3.2.0.post1
+
+# Tests only
+pytest==9.2.0

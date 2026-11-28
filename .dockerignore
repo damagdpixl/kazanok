@@ -1,0 +1,11 @@
+vendor
+.git
+data
+reports
+.env
+**/target
+infra/README.md
+**/__pycache__
+**/*.pyc
+**/.venv
+**/.pytest_cache

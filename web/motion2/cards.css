@@ -1,0 +1,126 @@
+/* m-cards — recipe cards + recipe screen motion. Load after the app <style>.
+   Animates transform/opacity only; static ink-slab background, no JS, no
+   network, no infinite animation. Hooks: motion2/CONTRACT.md (is-* only). */
+:root{
+  --m-cards-press:var(--motion-press,90ms);
+  --m-cards-release:160ms;
+  --m-cards-step:20ms;
+}
+
+/* 1. Entrance — first 8 cards, 20ms step, backwards so the final state is the
+   app's tilted card, not `transform:none`. Screen-level `is-enter` is the
+   replay gate; `is-stagger` / inline `--i` (when JS wires them) override nth. */
+@keyframes m-cards-rise{
+  from{opacity:0;transform:translateY(8px) rotate(var(--tilt,-1.2deg))}
+  to{opacity:1;transform:translateY(0) rotate(var(--tilt,-1.2deg))}
+}
+.is-enter .rcard:nth-child(-n+8){
+  animation:m-cards-rise 240ms var(--motion-ease-enter,cubic-bezier(.22,1,.36,1))
+    calc(var(--i,0)*var(--m-cards-step)) backwards;
+}
+.is-enter .rcard:nth-child(1){--i:0}
+.is-enter .rcard:nth-child(2){--i:1}
+.is-enter .rcard:nth-child(3){--i:2}
+.is-enter .rcard:nth-child(4){--i:3}
+.is-enter .rcard:nth-child(5){--i:4}
+.is-enter .rcard:nth-child(6){--i:5}
+.is-enter .rcard:nth-child(7){--i:6}
+.is-enter .rcard:nth-child(8){--i:7}
+
+/* 2. Press — card sinks 2px while the ink slab slides 2px the other way:
+   the 10px hard shadow reads as 6px with no box-shadow transition.
+   `:active` is the zero-JS path; `is-press` is the contract hook.
+   shortcut: slab replaces the base box-shadow on these two cards only. */
+.card.rcard,.card.hero-card{
+  box-shadow:none;overflow:visible;
+  transition:transform var(--m-cards-release) var(--motion-ease-enter,cubic-bezier(.22,1,.36,1));
+}
+.card.rcard::before,.card.hero-card::before{
+  content:"";position:absolute;inset:0;z-index:-1;border-radius:3px;
+  background:var(--ink,#22252a);transform:translate(10px,10px);
+  transition:transform var(--m-cards-release) var(--motion-ease-enter,cubic-bezier(.22,1,.36,1));
+  pointer-events:none;
+}
+.card.rcard:active,.card.rcard.is-press,
+.card.hero-card:active,.card.hero-card.is-press{
+  transform:translate(2px,2px) rotate(var(--tilt,-1.2deg));
+  transition-duration:var(--m-cards-press);
+  transition-timing-function:var(--motion-ease-press,cubic-bezier(.2,.8,.2,1));
+}
+.card.rcard:active::before,.card.rcard.is-press::before,
+.card.hero-card:active::before,.card.hero-card.is-press::before{
+  transform:translate(8px,8px);
+  transition-duration:var(--m-cards-press);
+  transition-timing-function:var(--motion-ease-press,cubic-bezier(.2,.8,.2,1));
+}
+
+/* 3. Cover lifts like a paper stamp under the finger; released on its own. */
+.cover .emoji{transition:transform var(--m-cards-release) var(--motion-ease-enter,cubic-bezier(.22,1,.36,1))}
+.card.rcard:active .emoji,.card.rcard.is-press .emoji,
+.card.hero-card:active .emoji,.card.hero-card.is-press .emoji{
+  transform:rotate(1deg) scale(1.02);
+  transition-duration:var(--m-cards-press);
+  transition-timing-function:var(--motion-ease-press,cubic-bezier(.2,.8,.2,1));
+}
+
+/* 4. Search — `is-exit` collapses in 90ms, survivors get `is-enter` for a
+   120ms re-settle. The filter keeps leavers mounted for 90ms. */
+@keyframes m-cards-exit{
+  from{opacity:1;transform:rotate(var(--tilt,-1.2deg)) scale(1)}
+  to{opacity:0;transform:rotate(var(--tilt,-1.2deg)) scale(.96)}
+}
+.rcard.is-exit{
+  animation:m-cards-exit 90ms var(--motion-ease-exit,cubic-bezier(.3,0,1,1)) forwards;
+  pointer-events:none;
+}
+@keyframes m-cards-settle{
+  from{opacity:.6;transform:translateY(4px) rotate(var(--tilt,-1.2deg))}
+  to{opacity:1;transform:translateY(0) rotate(var(--tilt,-1.2deg))}
+}
+.rcard.is-enter{
+  animation:m-cards-settle 120ms var(--motion-ease-enter,cubic-bezier(.22,1,.36,1)) backwards;
+}
+
+/* 5. Portion switch — qty text flips on every re-render, 14ms per row. */
+@keyframes m-cards-flip{
+  from{opacity:0;transform:translateY(4px) scaleY(.6)}
+  to{opacity:1;transform:none}
+}
+.ing-qty{
+  display:inline-block;
+  animation:m-cards-flip 90ms var(--motion-ease-enter,cubic-bezier(.22,1,.36,1))
+    calc(var(--i,0)*14ms) backwards;
+}
+
+/* 6. Row reveal — first paint of the recipe screen only (scope: .is-enter). */
+@keyframes m-cards-row{
+  from{opacity:0;transform:translateY(6px)}
+  to{opacity:1;transform:none}
+}
+.is-enter .ing-list>.ing{
+  animation:m-cards-row 180ms var(--motion-ease-enter,cubic-bezier(.22,1,.36,1))
+    calc(var(--i,0)*16ms) backwards;
+}
+.ing:nth-child(1){--i:0}
+.ing:nth-child(2){--i:1}
+.ing:nth-child(3){--i:2}
+.ing:nth-child(4){--i:3}
+.ing:nth-child(5){--i:4}
+.ing:nth-child(6){--i:5}
+.ing:nth-child(7){--i:6}
+.ing:nth-child(n+8){--i:7}
+
+@media (prefers-reduced-motion:reduce){
+  .rcard,.hero-card,.rcard::before,.hero-card::before,.cover .emoji,
+  .ing,.ing-qty,.rcard.is-enter,.rcard.is-exit{
+    animation:none !important;transition:none !important;
+  }
+}
+html[data-motion=off] :is(.rcard,.hero-card){
+  animation:none !important;transition:none !important;opacity:1 !important;
+  transform:rotate(var(--tilt,-1.2deg)) !important;
+}
+html[data-motion=off] :is(.cover .emoji,.ing,.ing-qty){
+  animation:none !important;transition:none !important;opacity:1 !important;
+  transform:none !important;
+}

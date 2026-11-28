@@ -1,0 +1,82 @@
+/* tokens.css — Cooker motion vocabulary.
+   Distilled from LottieFiles/motion-design-skill (MIT).
+   Copyright (c) 2025 LottieFiles. Full notice: vendor/motion-design-skill/LICENSE.
+   Custom properties only: no app selectors, no keyframes, no JS, no assets.
+
+   Load order: this file -> web/variants/motion.css (signature) -> audited
+   variant overrides. Nothing consumes upward. Each comment names the rule. */
+
+:root {
+
+  /* ---------- duration scale ---------- */
+
+  /* Rule: "Tooltip / micro-feedback 80-120ms" (duration table). */
+  --motion-instant: 80ms;
+
+  /* Rule: "Press/tap <150ms" (interactive feedback); mobile factor 0.8x. */
+  --motion-press: 90ms;
+
+  /* Rule: "Button / toggle 120-180ms" (duration table). */
+  --motion-quick: 120ms;
+
+  /* Rule: "Release/settle 200-300ms" scaled 0.8x for mobile -> ~180-240ms. */
+  --motion-base: 180ms;
+
+  /* Rule: "Card enter/exit 200-350ms" (duration table), upper end. */
+  --motion-slow: 350ms;
+
+  /* Rule: "Modal / dialog 300-400ms" (duration table); paper material 1.0x. */
+  --motion-dur-sheet: 340ms;
+
+  /* ---------- easing set ---------- */
+
+  /* Rule: "Press <150ms"; front-loaded, fast in, no drift on the way down. */
+  --motion-ease-press: cubic-bezier(.2, .8, .2, 1);
+
+  /* Rule: "Entrance=ease-out"; MD3 Emphasized (0.05,0.7,0.1,1) softened. */
+  --motion-ease-enter: cubic-bezier(.22, 1, .36, 1);
+
+  /* Rule: "Exit=ease-in"; MD3 Accelerate (0.3, 0, 1, 1) verbatim. */
+  --motion-ease-exit: cubic-bezier(.3, 0, 1, 1);
+
+  /* Rule: "Paper (cards, sheets) 1.0x, 3-5% overshoot": heavy start, long settle. */
+  --motion-ease-sheet: cubic-bezier(.32, .72, 0, 1);
+
+  /* Rule: "Bounce settle (0.175, 0.885, 0.32, 1.275)": capped, spice only. */
+  --motion-ease-overshoot: cubic-bezier(.175, .885, .32, 1.275);
+
+  /* ---------- stagger ---------- */
+
+  /* Rule: "Micro cascade 20-40ms" (stagger table). */
+  --motion-stagger-step: 22ms;
+
+  /* Rule: "Total stagger MUST stay <500ms"; 12 rows x 22ms = 242ms. */
+  --motion-stagger-cap: 242ms;
+
+  /* ---------- semantic shorthands ---------- */
+
+  /* Rule: "Card enter/exit 200-350ms" + "Entrance=ease-out". */
+  --motion-card-enter: 220ms var(--motion-ease-enter) both;
+
+  /* Rule: "Modal / dialog 300-400ms" + "Paper (cards, sheets) 1.0x". */
+  --motion-sheet: var(--motion-dur-sheet) var(--motion-ease-sheet) both;
+
+  /* Rule: "Feedback 2-5% overshoot" (overshoot budget), read as a tick pop. */
+  --motion-tick: 140ms var(--motion-ease-enter) both;
+
+  /* ---------- amplitude ---------- */
+
+  /* Rule: "Dark mode: reduce motion intensity 10-20%" — keep press shallow. */
+  --motion-press-scale: .985;
+
+  /* Rule: "Direct Entrance: offset 20-40px", scaled to a small viewport. */
+  --motion-enter-shift: 6px;
+
+  /* Rule: "Paper (cards, sheets) ... 3-5% overshoot" on the settle. */
+  --motion-sheet-settle: 6px;
+
+  /* ---------- ambient ---------- */
+
+  /* Rule: "Skeleton 1500-2000ms" + "Pause 2000-5000ms between sweeps". */
+  --motion-skeleton: 1.8s;
+}

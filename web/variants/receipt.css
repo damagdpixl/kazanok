@@ -1,0 +1,217 @@
+/* PARAGON — fiscal receipt / till roll variant for Cooker Mini App */
+/* Loaded after web/index.html base CSS; overrides for receipt feel */
+html{background:#0d0c09}
+body{
+  font:17px/1.5 var(--mono); color:#e8e3d4;
+  background:
+    repeating-linear-gradient(180deg,transparent 0 27px,rgba(255,255,255,.018) 27px 28px),
+    radial-gradient(130% 90% at 50% -10%,#28241a 0%,#15130e 58%,#0d0c09 100%);
+  background-attachment:fixed;
+}
+#app{max-width:520px;padding:calc(18px + env(safe-area-inset-top)) 16px calc(92px + env(safe-area-inset-bottom))}
+
+:root{
+  --mono:"Cascadia Mono","Consolas","Courier New",monospace;
+  --paper:#f1ede0; --paper2:#e6e1d1;
+  --p-ink:#1b1a14; --p-soft:#575246; --p-rule:#b3ac97;
+  --stamp:#a33b2b; --key:#161510; --key-line:#3b382e;
+  --tabbar:72px;
+}
+
+/* ---------- screen base & dithered edges ---------- */
+.screen{position:relative;display:flex;flex-direction:column;gap:12px;color:#1b1a14;background:#f1ede0;border-radius:1px;box-shadow:0 12px 30px rgba(0,0,0,.5);padding:18px 16px 16px;color-scheme:light}
+.screen::before{content:"";position:absolute;top:-4px;left:0;right:0;height:5px;background:repeating-linear-gradient(90deg,#f1ede0 0 6px,transparent 6px 9px)}
+.screen:not(.recipe)::after{content:"";height:36px;margin-top:4px;border-top:1px dotted #b3ac97;background:repeating-linear-gradient(90deg,#1b1a14 0 1px,transparent 1px 3px,#1b1a14 3px 5px,transparent 5px 7px,#1b1a14 7px 8px,transparent 8px 11px,#1b1a14 11px 14px,transparent 14px 16px) center 8px/220px 30px no-repeat}
+/* kill gradient covers + emoji pictograms: replace with a printed barcode strip */
+.cover{background:repeating-linear-gradient(90deg,#1b1a14 0 1px,transparent 1px 3px,#1b1a14 3px 4px,transparent 4px 7px,#1b1a14 7px 9px,transparent 9px 12px)!important;height:14px!important;border-bottom:1px dotted #b3ac97}
+.cover::before,.cover::after,.emoji,.empty .e{display:none!important}
+.qa .ico,.tool .ico,.cap-ico,.plan-emoji{display:none}
+
+/* page-head: small header with PARAGON label and ZAPŁACONO stamp on Today */
+.page-head{padding:0 0 8px;border-bottom:2px solid #1b1a14;position:relative}
+.page-head::before{content:"PARAGON FISKALNY · № 000417";display:block;font:10.5px/1 var(--mono);letter-spacing:.2em;color:#575246;margin-bottom:6px}
+.page-head::after{content:"ZAPŁACONO";position:absolute;right:0;top:22px;transform:rotate(-8deg);font:700 13px/1 var(--mono);letter-spacing:.14em;color:#a33b2b;border:2px solid #a33b2b;padding:3px 5px 2px;border-radius:1px;opacity:.75;pointer-events:none}
+.page-head h1{font:26px/1.04 var(--mono);letter-spacing:.01em;text-transform:uppercase}
+.page-head .sub{margin-top:4px;font:13px/1 var(--mono);letter-spacing:.03em;color:#575246;text-transform:uppercase}
+.topbar .ctx{color:#575246;font-size:13px;letter-spacing:.1em}
+.eyebrow{font:11px/1 var(--mono);letter-spacing:.18em;color:#575246}
+.subhead{font:11px/1 var(--mono);letter-spacing:.18em;color:#575246;border-top:1px dotted #b3ac97;padding-top:8px;margin:12px 0 6px}
+.muted,.muted-line{color:#575246}
+.small{font:13px/1 var(--mono)}
+
+/* ---------- card & paper surfaces ---------- */
+.card{background:none;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.card.pad{padding:14px 0 0}
+.page-head + .card.pad,.topbar + .rhero{border-top:0;padding-top:0}
+
+/* ---------- buttons ---------- */
+.btn{min-height:48px;padding:0 16px;border:1.5px solid #1b1a14;background:#f1ede0;color:#1b1a14;font:700 15px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;box-shadow:2px 2px 0 #1b1a14;transition:none}
+.btn:active{transform:translate(2px,2px);box-shadow:none}
+.btn.primary{background:#1b1a14;color:#f1ede0;border-color:#1b1a14;box-shadow:2px 2px 0 rgba(163,59,43,.3)}
+.btn.ghost{background:transparent;border-style:dotted;border-color:#b3ac97;color:#575246}
+.btn.danger{color:#a33b2b;border-color:#a33b2b;background:transparent;box-shadow:2px 2px 0 rgba(163,59,43,.15)}
+.btn.wide{width:100%}
+.iconbtn{width:44px;height:44px;border:1.5px solid #1b1a14;background:#f1ede0;color:#1b1a14;font:700 18px/1 var(--mono);border-radius:1px}
+.link{font:13px/1 var(--mono);color:#1b1a14;text-decoration:underline dotted;text-underline-offset:3px;letter-spacing:.04em;min-height:44px}
+.pill{display:inline-flex;align-items:center;height:22px;padding:0 7px;border:1px solid #b3ac97;border-radius:0;background:transparent;color:#575246;font:700 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase}
+
+/* ---------- inputs ---------- */
+.input{width:100%;min-height:44px;padding:6px 0;background:transparent;border:0;border-bottom:1.5px solid #1b1a14;border-radius:0;color:#1b1a14;font:17px/1 var(--mono);letter-spacing:.01em}
+.input::placeholder{color:#575246;opacity:.8}
+.input:focus{outline:2px dotted #a33b2b;outline-offset:2px;border-bottom-color:#1b1a14;box-shadow:none}
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
+
+/* ---------- skeleton ---------- */
+.sk{border-radius:1px;background:repeating-linear-gradient(90deg,#d5cfbb 0 2px,#c2bca7 2px 4px);animation:skroll .9s steps(4) infinite}
+@keyframes skroll{to{background-position:8px 0}}
+
+/* ---------- demo badge ---------- */
+.demo-badge{height:26px;background:#e6e1d1;color:#a33b2b;border-bottom:1px solid #0b0a07;font:10.5px/1 var(--mono);letter-spacing:.22em}
+
+/* ---------- today screen ---------- */
+.hero-card{border-top:0;padding-top:2px;display:block}
+.hero-body{padding:4px 0 0}
+.hero-body h2{font:21px/1.15 var(--mono);letter-spacing:.01em;margin:6px 0 2px}
+.hero-meta{display:flex;flex-wrap:wrap;gap:5px}
+.tag{height:21px;padding:0 6px;border:1px solid #b3ac97;border-radius:0;background:transparent;color:#575246;font:700 11px/1 var(--mono);letter-spacing:.08em}
+.tag.acc{background:#1b1a14;color:#f1ede0;border-color:#1b1a14}
+.go{min-height:44px;margin-top:4px;color:#1b1a14;font:700 13px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;text-decoration:underline dotted;text-underline-offset:4px}
+.qa-grid{gap:10px}
+.qa{min-height:76px;padding:12px;border:1px solid #b3ac97;border-radius:1px;background:#e6e1d1;box-shadow:none}
+.qa b{font:15px/1 var(--mono);letter-spacing:.02em;text-transform:uppercase}
+.qa .sub{font:13px/1 var(--mono);color:#575246;margin-top:3px}
+.big-money{font:30px/1 var(--mono);letter-spacing:.01em;font-variant-numeric:tabular-nums;margin-top:6px}
+.big-money::before{content:"SUMA PLN";display:block;font:10.5px/1 var(--mono);letter-spacing:.2em;color:#575246;margin-bottom:3px}
+.bars{gap:12px;margin-top:12px}
+.bar-top{font:13px/1 var(--mono);letter-spacing:.04em;text-transform:uppercase;margin-bottom:4px}
+.bar-top span{color:#575246}
+.bar-top b{font-weight:700;font-variant-numeric:tabular-nums}
+.bar-track{border:1px solid #b3ac97;border-radius:0;background:transparent;height:9px}
+.bar-fill{background:#1b1a14;border-radius:0}
+.bar-fill.alt{background:repeating-linear-gradient(90deg,#1b1a14 0 3px,transparent 3px 6px)}
+.pchips{gap:6px;margin-top:10px}
+.pchip{font:12px;padding:4px 7px;border:1px dotted #b3ac97;border-radius:0;color:#575246}
+
+/* ---------- recipes grid ---------- */
+.search .ico{display:none}
+.search .input{padding-left:0}
+.chips{margin:0 -16px;padding:0 16px;gap:6px}
+.chip{min-height:44px;padding:0 12px;border:1px solid #b3ac97;border-radius:0;background:transparent;color:#575246;font:700 13px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.chip[aria-pressed="true"]{background:#1b1a14;color:#f1ede0;border-color:#1b1a14}
+.grid{grid-template-columns:repeat(auto-fill,minmax(144px,1fr));gap:10px}
+.rcard{background:#e6e1d1;border:1px solid #b3ac97;border-radius:1px;padding:10px;box-shadow:2px 2px 0 rgba(27,26,20,.12)}
+.rcard::before{content:"";height:8px;margin-bottom:6px;background:repeating-linear-gradient(90deg,#1b1a14 0 1px,transparent 1px 3px,#1b1a14 3px 4px,transparent 4px 6px);opacity:.55}
+.rcard-body{padding:0}
+.rcard-body h3{font:16px/1.2 var(--mono)}
+.rcard .meta{margin-top:5px;font:13px/1 var(--mono);color:#575246}
+.rhero-body{padding:4px 0 0}
+.rhero-body h1{font:22px/1.1 var(--mono);letter-spacing:.01em;margin:6px 0 0}
+.seg{border:1px solid #1b1a14;border-radius:0;padding:0;gap:0;background:transparent}
+.seg-btn{min-height:44px;border-radius:0;border-right:1px dotted #b3ac97;font:700 13px/1 var(--mono);letter-spacing:.1em;color:#1b1a14;background:transparent}
+.seg-btn:last-child{border-right:0}
+.seg-btn[aria-pressed="true"]{background:#1b1a14;color:#f1ede0}
+.ing{min-height:44px;display:flex;align-items:baseline;gap:0;border-bottom:1px dotted #b3ac97;font:17px/1 var(--mono)}
+.ing:last-child{border-bottom:0}
+.ing-name{display:flex;align-items:baseline;flex:1;min-width:0;color:#1b1a14;overflow-wrap:anywhere}
+.ing-name::after{content:"";flex:1;margin:0 6px 2px;border-bottom:1px dotted #8a826c}
+.ing-qty{font:16px/1 var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.opt{font:11px/1 var(--mono);letter-spacing:.08em;color:#575246}
+.steps{margin:4px 0 0;gap:10px}
+.steps li{font:17px/1.5 var(--mono);color:#1b1a14;display:grid;grid-template-columns:26px 1fr;gap:6px;align-items:center}
+.steps li::before{content:counter(s,decimal-leading-zero);color:#a33b2b;font:700 13px/1 var(--mono)}
+.kbju{gap:6px;margin-top:10px}
+.k{border:1px dotted #b3ac97;border-radius:0;background:transparent;padding:6px 2px}
+.k b{font:16px/1 var(--mono);font-variant-numeric:tabular-nums}
+.k span{font:11px/1 var(--mono);letter-spacing:.08em;color:#575246;text-transform:uppercase}
+.cta{background:#f1ede0;border-top:2px dotted #1b1a14;padding:8px 16px}
+.cta .btn{max-width:520px}
+
+/* ---------- plan screen ---------- */
+.plan{border-radius:0}
+.plan-row{min-height:64px;padding:6px 0;border-bottom:1px dotted #b3ac97}
+.plan-row:last-child{border-bottom:0}
+.plan-day{width:48px;font:12px/1 var(--mono);letter-spacing:.06em}
+.plan-day b,.plan-day span{color:#575246}
+.plan-name{font:17px/1 var(--mono)}
+.plan-empty{border:1px dotted #b3ac97;border-radius:1px;background:transparent;font:13px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:#575246;min-height:44px;padding:6px 8px}
+.plan-x{width:44px;height:44px;border-radius:1px;color:#575246;font:22px/1 var(--mono)}
+.plan-row.today{background:#1b1a14;color:#f1ede0;padding:6px 8px;margin:-8px}
+.plan-row.today .plan-day b,.plan-row.today .plan-day span{color:#f1ede0}
+
+/* ---------- shopping screen ---------- */
+.tools{background:#e6e1d1;border:1px solid #b3ac97;border-radius:1px;padding:0}
+.tool{min-height:52px;padding:0 12px;border-bottom:1px dotted #b3ac97;font:14px/1 var(--mono);letter-spacing:.03em;text-transform:uppercase}
+.tool:last-child{border-bottom:0}
+.tool .chev{font:18px;color:#575246}
+.add-form{gap:8px}
+.add-btn{width:52px;min-width:52px;padding:0;font:700 22px/1 var(--mono);letter-spacing:0;box-shadow:2px 2px 0 #1b1a14}
+.group{padding-top:8px;border-top:1px dotted #b3ac97}
+.group-head{padding:10px 0 4px;border-bottom:1px solid #1b1a14}
+.group-head h2{font:11px/1 var(--mono);letter-spacing:.18em;color:#575246}
+.group-count{font:11px;background:#1b1a14;border:1px solid #1b1a14;border-radius:0;padding:0 4px}
+.s-item{display:flex;align-items:center;gap:6px;padding:2px 0;border-top:1px dotted #b3ac97}
+.check{width:44px;height:44px;border-radius:1px;border:1.5px solid #1b1a14;color:#1b1a14;font:700 14px/1 var(--mono)}
+.check .box{width:22px;height:22px;border-radius:1px;display:grid;place-items:center;font:700 13px/1 var(--mono)}
+.check.on .box{background:#1b1a14;border-color:#1b1a14}
+.s-name{font:17px/1 var(--mono);overflow-wrap:anywhere}
+.s-name.done{text-decoration:line-through;color:#575246}
+.s-qty{font:13px/1 var(--mono);color:#575246;margin-top:1px;font-variant-numeric:tabular-nums}
+.pantry{min-height:44px;padding:0 8px;border:1px solid #b3ac97;border-radius:1px;background:transparent;color:#575246;font:11px/1 var(--mono);letter-spacing:.04em;text-transform:uppercase;gap:4px}
+.pantry .sw{width:13px;height:13px;border-radius:0;border:1px solid currentColor;background:transparent}
+.pantry .sw::after{display:none}
+.pantry.on{background:#1b1a14;border-color:#1b1a14;color:#f1ede0}
+.pantry.on .sw{background:#1b1a14}
+
+/* ---------- receipts screen ---------- */
+.capture{background:#e6e1d1;border:1px dashed #1b1a14;border-radius:1px;padding:12px 10px;min-height:72px}
+.capture b{font:14px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.capture .sub{font:13px/1 var(--mono);color:#575246;margin-top:2px}
+.capture .chev{font:18px;color:#575246}
+.r-list{gap:12px}
+.receipt{display:flex;align-items:center;padding:12px 10px min-height:82px;background:#f1ede0;border:1px solid #b3ac97;border-radius:1px;position:relative;color:#1b1a14}
+.store-dot{width:38px;height:38px;border:1.5px solid #1b1a14;border-radius:1px;background:transparent;color:#1b1a14;font:700 15px/1 var(--mono)}
+.r-main{flex:1;min-width:0}
+.r-main b{font:15px/1 var(--mono);letter-spacing:.02em;text-transform:uppercase}
+.r-main span{font:12px/1 var(--mono);color:#575246}
+.r-right{text-align:right;font:15px/1 var(--mono);letter-spacing:.02em}
+.r-right b{font-variant-numeric:tabular-nums}
+.r-right span{display:none}
+.receipt::after{content:"";position:absolute;left:10px;right:10px;bottom:6px;height:9px;background:repeating-linear-gradient(90deg,#1b1a14 0 1px,transparent 1px 3px,#1b1a14 3px 4px,transparent 4px 7px,#1b1a14 7px 9px,transparent 9px 10px)}
+
+/* ---------- receipt detail screen ---------- */
+.detail h1{font:22px/1 var(--mono);letter-spacing:.04em;text-transform:uppercase}
+.total-card .big-money{margin-top:4px}
+.item-ed{padding:8px 0;border-bottom:1px dotted #b3ac97}
+.item-ed .input{min-height:38px;font:16px/1 var(--mono)}
+.item-ed-row{gap:4px;margin-top:6px}
+.item-ed-row .num{width:68px}
+.detail .btn.wide{margin-top:4px}
+
+/* ---------- tab bar ---------- */
+.tabs{position:fixed;left:8px;right:8px;bottom:calc(6px + env(safe-area-inset-bottom));padding:5px;gap:5px;background:#161510;border:1px solid #3b382e;border-radius:2px;box-shadow:0 14px 30px rgba(0,0,0,.55),inset 0 1px 0 #0b0a07;backdrop-filter:none}
+.tab{min-height:54px;border-radius:2px;border:1px solid transparent;color:#d8d2c2;font:700 13px/1 var(--mono);letter-spacing:0;text-transform:uppercase;gap:2px}
+.tab svg{width:18px;height:18px;stroke-width:1.6}
+.tab[aria-current="page"]{background:#f1ede0;color:#1b1a14;border-color:#0b0a07;box-shadow:inset 0 -3px 0 rgba(27,26,20,.15),0 1px 0 #000}
+.tab:active{transform:translateY(1px)}
+
+/* ---------- sheet ---------- */
+.overlay{background:rgba(6,5,3,.7);backdrop-filter:none}
+.sheet{background:#f1ede0;color:#1b1a14;border:1px solid #0b0a07;border-radius:2px 2px 0 0;box-shadow:0 -18px 40px rgba(0,0,0,.55)}
+.handle{width:100%;height:6px;border-radius:0;background:repeating-linear-gradient(90deg,#b3ac97 0 6px,transparent 6px 10px);margin:2px 0 12px}
+.sheet-title{font:20px/1 var(--mono);letter-spacing:.02em;text-transform:uppercase}
+.sheet-sub{font:13px/1 var(--mono);color:#575246;text-transform:uppercase;letter-spacing:.05em}
+.sheet-p{font:15px/1 var(--mono);color:#575246}
+.pick{min-height:56px;border-radius:0;border-bottom:1px dotted #b3ac97;padding:4px 2px}
+.pick b{font:16px/1 var(--mono)}
+.pick span{font:13px/1 var(--mono);color:#575246}
+
+/* ---------- toasts ---------- */
+.toast{background:#f1ede0;color:#1b1a14;border:1.5px solid #1b1a14;border-radius:1px;box-shadow:3px 3px 0 rgba(0,0,0,.55);font:700 13px/1 var(--mono);letter-spacing:.02em;padding:8px 12px}
+.toasts{padding:0 12px}
+
+/* ---------- focus & selection ---------- */
+:focus-visible{outline:2px solid #a33b2b;outline-offset:2px;border-radius:1px}
+::selection{background:rgba(163,59,43,.25)}
+
+/* ---------- hover overrides ---------- */
+@media (hover:hover){.hero-card:hover,.rcard:hover{transform:none;border-color:#b3ac97}.btn:hover{filter:none;background:#f1ede0}.pick:hover,.tool:hover{background:rgba(27,26,20,.05)}}

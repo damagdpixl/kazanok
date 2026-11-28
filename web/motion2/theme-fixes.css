@@ -1,0 +1,40 @@
+/* Стікери light-theme fixes. Load AFTER the inline <style> in web/index.html.
+   IDs match web/motion2/theme-audit.md. No !important: later sheet wins on
+   equal specificity, and every existing !important (sk radius) is untouched. */
+
+/* T1/T2 — plan dates: --dim measured 4.95:1 on paper but 4.40:1 on the
+   peach today row; selected-row label loses the accent but gains 13.15:1. */
+.plan-day span{color:var(--muted)}
+.plan-row.today .plan-day b,
+.plan-row.today .plan-day span{color:var(--ink)}
+
+/* T3 — remove "×": 6.79:1 -> 14.78:1 on paper, matches the ink icon style. */
+.plan-x{color:var(--ink)}
+
+/* T4 — .btn[disabled] opacity .5 blended primary text to 2.14:1;
+   a flat sand chip with --muted ink reads 5.33:1 and still looks inactive. */
+.btn[disabled]{
+  opacity:1;background:var(--sand);border-color:var(--dim);color:var(--muted);
+  box-shadow:none;cursor:not-allowed;
+}
+
+/* T5 — skeleton: paper fill 1.08:1 on cream, dashed edge 1.95:1;
+   --sand fill + --dim edge gives a visible 4.95:1 outline. */
+.sk{background:var(--sand);border-color:var(--dim)}
+
+/* T6 — Telegram header/background stay #0b0c10 (index.html:787, JS).
+   CSS cannot reach tg.setHeaderColor; no rule here by design. */
+
+/* T7 — faded emoji (1.93:1) now use the same dark ink stamp as covers (7.87:1). */
+.empty .e,
+.qa .ico,
+.tool .ico,
+.plan-emoji,
+.cap-ico{filter:grayscale(1) brightness(.62);opacity:1}
+
+/* T8 — checked tick: paper on sage 4.19:1 -> paper on --sage-dk 6.53:1. */
+.check.on .box{background:var(--sage-dk)}
+
+/* T9 — input focus ring: --terra 3.56:1 -> --terra-ink 4.82:1 on cream.
+   Restore an outline (the theme kills it) instead of fighting the two-layer shadow. */
+.input:focus{outline:3px solid var(--terra-ink);outline-offset:2px}

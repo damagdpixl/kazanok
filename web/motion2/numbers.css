@@ -1,0 +1,100 @@
+/* @component numbers-motion | source cooker motion2 | MIT | use today/receipts/recipe/shopping: money roll, bars, КБЖУ, qty flip, ink tick */
+
+/* Prefix: m-numbers-*. Transform/opacity only; default state = final. */
+
+/* (a) Money: old slice up 8px + fade, new slice in from below. One direction, 220ms. */
+@keyframes m-numbers-roll-out {
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(-8px); opacity: 0; }
+}
+@keyframes m-numbers-roll-in {
+  from { transform: translateY(8px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.m-numbers-money { position: relative; display: inline-block; font-variant-numeric: tabular-nums; }
+/* Ghost exists only while rolling; app sets data-old to the previous text. */
+.m-numbers-money::after { content: none; }
+.m-numbers-money.is-rolling { animation: m-numbers-roll-in 220ms cubic-bezier(.22, 1, .36, 1) both; }
+.m-numbers-money.is-rolling::after {
+  content: attr(data-old);
+  position: absolute; left: 0; top: 0;
+  white-space: nowrap; pointer-events: none;
+  animation: m-numbers-roll-out 220ms cubic-bezier(.3, 0, 1, 1) both;
+}
+
+/* (b) Category bars: grow on first paint only. scaleX, never width. */
+@keyframes m-numbers-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.m-numbers-bars .bar-fill {
+  position: relative;
+  transform-origin: left;
+  animation: m-numbers-grow 420ms cubic-bezier(.22, 1, .36, 1) both;
+}
+.m-numbers-bars .bar:nth-child(1) .bar-fill { animation-delay: 0ms; }
+.m-numbers-bars .bar:nth-child(2) .bar-fill { animation-delay: 40ms; }
+.m-numbers-bars .bar:nth-child(3) .bar-fill { animation-delay: 80ms; }
+.m-numbers-bars .bar:nth-child(4) .bar-fill { animation-delay: 120ms; }
+
+/* (c) КБЖУ: 12 discrete steps read as a hand tally. Text still comes from JS. */
+@keyframes m-numbers-tally {
+  from { transform: translateY(6px); opacity: .45; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.m-numbers-kbju b {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  animation: m-numbers-tally 320ms steps(12) both;
+}
+
+/* (d) Portion quantity flip: 90ms. No m-cards-* selectors touched. */
+@keyframes m-numbers-flip {
+  from { transform: scaleY(.86); opacity: .55; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+.m-numbers-qty {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  animation: m-numbers-flip 90ms cubic-bezier(.2, .8, .2, 1) both;
+}
+
+/* (e) Ink tick: permanent end-cap nib; 90ms flash on one updated bar. */
+.m-numbers-bars .bar-fill::after {
+  content: "";
+  position: absolute; right: 0; top: 50%;
+  width: 3px; height: 100%;
+  background: var(--ink, #22252a);
+  transform: translateY(-50%) scaleX(1);
+  transform-origin: left center;
+  opacity: .55;
+}
+@keyframes m-numbers-ink-tick {
+  0% { transform: translateY(-50%) scaleX(2.4); opacity: 1; }
+  100% { transform: translateY(-50%) scaleX(1); opacity: .55; }
+}
+.m-numbers-tick .bar-fill::after {
+  animation: m-numbers-ink-tick 90ms cubic-bezier(.2, .8, .2, 1) both;
+}
+
+/* Reduced motion: no movement, every number stays readable. */
+@media (prefers-reduced-motion: reduce) {
+  .m-numbers-money,
+  .m-numbers-money.is-rolling,
+  .m-numbers-money.is-rolling::after,
+  .m-numbers-bars .bar-fill,
+  .m-numbers-kbju b,
+  .m-numbers-qty,
+  .m-numbers-tick .bar-fill::after { animation: none !important; }
+  .m-numbers-money::after,
+  .m-numbers-money.is-rolling::after { content: none !important; }
+  .m-numbers-money,
+  .m-numbers-bars .bar-fill,
+  .m-numbers-kbju b,
+  .m-numbers-qty { transform: none !important; opacity: 1 !important; }
+  .m-numbers-bars .bar-fill::after,
+  .m-numbers-tick .bar-fill::after {
+    transform: translateY(-50%) scaleX(1) !important;
+    opacity: .55 !important;
+  }
+}

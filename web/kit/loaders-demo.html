@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cooker — стани завантаження</title>
+<link rel="stylesheet" href="loaders.css">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100dvh;background:#0b0c10;color:#f5f7fb;
+    font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+  main{width:100%;max-width:390px;margin:0 auto;padding:24px 20px 48px}
+  h1{font-size:24px;letter-spacing:-.02em;margin:0 0 4px}
+  p.sub{margin:0 0 24px;color:#a3acbe;font-size:13px}
+  section{margin:0 0 22px}
+  h2{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:#a3acbe;margin:0 0 10px}
+  .demo-card{padding:16px;border:1px solid rgba(255,255,255,.14);border-radius:22px;background:rgba(255,255,255,.045)}
+  .note{color:#a3acbe;font-size:12px;margin:8px 0 0}
+  .sync-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .sync-row>span{font-size:12.5px;color:#a3acbe}
+</style>
+</head>
+<body>
+<main>
+  <h1>Стани завантаження</h1>
+  <p class="sub">Демо компонентів · 390 px · без JavaScript</p>
+
+  <section>
+    <h2>Рецепти · скелетон</h2>
+    <div class="ck-ld-skel" role="status" aria-label="Завантаження рецептів">
+      <div class="ck-ld-skel__cover"></div>
+      <div class="ck-ld-skel__line ck-ld-skel__line--title"></div>
+      <div class="ck-ld-skel__line ck-ld-skel__line--meta"></div>
+      <div class="ck-ld-skel__line ck-ld-skel__line--sm"></div>
+    </div>
+    <p class="note">Обкладинка і три рядки: назва, час, порції.</p>
+  </section>
+
+  <section>
+    <h2>Витрати за місяць</h2>
+    <div class="demo-card">
+      <div class="ck-ld-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="69"
+           aria-valuetext="1 240,50 zł із 1 800,00 zł" aria-label="Витрати за листопад">
+        <div class="ck-ld-bar__top"><span>Витрати за листопад</span><b>1 240,50 / 1 800,00 zł</b></div>
+        <div class="ck-ld-bar__track"><div class="ck-ld-bar__fill" style="--pct:69%"></div></div>
+        <p class="ck-ld-bar__note">Залишилось 559,50 zł до бюджету</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Синхронізація</h2>
+    <div class="demo-card sync-row">
+      <span>vault · остання 09:41</span>
+      <span class="ck-ld-sync" role="status"><span class="ck-ld-sync__ring" aria-hidden="true"></span>Синхронізація…</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Чек · розпізнавання</h2>
+    <div class="ck-ld-ocr" role="status">
+      <div class="ck-ld-ocr__paper" aria-hidden="true">
+        <span class="ck-ld-ocr__row"></span>
+        <span class="ck-ld-ocr__row"></span>
+        <span class="ck-ld-ocr__row"></span>
+        <span class="ck-ld-ocr__row ck-ld-ocr__row--short"></span>
+        <span class="ck-ld-ocr__scan"></span>
+      </div>
+      <div class="ck-ld-ocr__copy">
+        <b>Розпізнаємо чек…</b>
+        <span>Зазвичай 3–5 секунд.</span>
+      </div>
+    </div>
+    <p class="note">Смуга сканера рухається, поки OCR читає фото.</p>
+  </section>
+
+  <section>
+    <h2>Порожній стан</h2>
+    <div class="ck-ld-empty">
+      <svg class="ck-ld-empty__art" viewBox="0 0 120 88" aria-hidden="true" focusable="false">
+        <path class="ck-ld-empty__steam" d="M44 30c-5-7 5-10 0-18M60 32c-5-8 5-11 0-20M76 30c-5-7 5-10 0-18"/>
+        <path class="ck-ld-empty__bowl" d="M22 50h76c0 17-17 26-38 26S22 67 22 50Z"/>
+        <path class="ck-ld-empty__steam" d="M14 50h92"/>
+      </svg>
+      <h3 class="ck-ld-empty__title">Чеків ще немає</h3>
+      <p>Сфотографуй чек — OCR прочитає магазин, дату й позиції.</p>
+      <a class="ck-ld-empty__cta" href="#/receipts">Сфотографувати чек</a>
+    </div>
+  </section>
+
+  <section>
+    <h2>Оновлення списку</h2>
+    <div class="demo-card">
+      <div class="ck-ld-pull" role="status">
+        <svg class="ck-ld-pull__ring" viewBox="25 25 50 50" aria-hidden="true"><circle class="ck-ld-pull__track" cx="50" cy="50" r="20"></circle><circle cx="50" cy="50" r="20"></circle></svg>
+        <span>Оновлюємо список…</span>
+      </div>
+      <p class="note">Тягни вниз — спінер з’являється під шапкою.</p>
+    </div>
+  </section>
+</main>
+</body>
+</html>

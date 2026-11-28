@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0c10">
+<title>Cooker — card kit demo</title>
+<link rel="stylesheet" href="cards.css">
+<style>
+  /* Demo shell only — not part of the kit. No fonts, images or network calls. */
+  *{box-sizing:border-box}
+  body{
+    margin:0;min-height:100dvh;color:var(--ck-ink,#f5f7fb);
+    font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    background:
+      radial-gradient(900px 520px at 88% -12%,rgba(139,123,255,.16),transparent 62%),
+      radial-gradient(800px 500px at -5% 12%,rgba(255,150,60,.10),transparent 58%),
+      #0b0c10;
+    background-attachment:fixed;
+  }
+  main{width:390px;max-width:100%;margin:0 auto;padding:26px 20px 64px}
+  h1{font-size:26px;line-height:1.1;letter-spacing:-.02em;font-weight:800}
+  .lead{margin-top:6px;color:#b7bfd0;font-size:14px}
+  h2{margin:30px 0 10px;font-size:11.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#a3acbe}
+  h2 span{color:#f5b454}
+  .group{border:1px solid rgba(255,255,255,.14);border-radius:22px;overflow:hidden;background:rgba(255,255,255,.03)}
+  .group>.ck-row-shop:first-child{border-top:0}
+  .kit-note{margin-top:34px;padding-top:14px;border-top:1px solid rgba(255,255,255,.12);color:#a3acbe;font-size:12.5px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Cooker · card kit</h1>
+  <p class="lead">Шість CSS-компонентів у темній темі, 390 px. Без JS, шрифтів і зображень.</p>
+
+  <h2><span>01</span> Рецепт з емодзі-обкладинкою</h2>
+  <a class="ck-card-recipe" href="#recipe" style="--h:32">
+    <span class="ck-card-recipe__cover"><span class="ck-card-recipe__emoji" aria-hidden="true">🍝</span></span>
+    <span class="ck-card-recipe__body">
+      <strong class="ck-card-recipe__title">Паста Карбонара</strong>
+      <span class="ck-card-recipe__meta">~30 хв · 2 порції</span>
+    </span>
+  </a>
+
+  <h2><span>02</span> Рядок покупок</h2>
+  <div class="group">
+    <label class="ck-row-shop">
+      <input class="ck-row-shop__check" type="checkbox">
+      <span class="ck-row-shop__name">помідори</span>
+      <span class="ck-row-shop__qty">800 г</span>
+    </label>
+    <label class="ck-row-shop">
+      <input class="ck-row-shop__check" type="checkbox" checked>
+      <span class="ck-row-shop__name">молоко 2%</span>
+      <span class="ck-row-shop__qty">2 шт</span>
+    </label>
+    <label class="ck-row-shop">
+      <input class="ck-row-shop__check" type="checkbox">
+      <span class="ck-row-shop__name">сир кисломолочний</span>
+      <span class="ck-row-shop__qty">500 г</span>
+    </label>
+  </div>
+
+  <h2><span>03</span> Витрати за місяць</h2>
+  <div class="ck-card-stat">
+    <span class="ck-card-stat__label">Витрати за листопад</span>
+    <div class="ck-card-stat__value">317,86 zł</div>
+    <p class="ck-card-stat__note">4 чеки · <b>на 12% більше</b>, ніж у жовтні</p>
+  </div>
+
+  <h2><span>04</span> План страв (прокрутка)</h2>
+  <div class="ck-card-strip">
+    <button class="ck-card-strip__item" type="button" style="--h:24"><span class="ck-card-strip__emoji" aria-hidden="true">🍗</span><span class="ck-card-strip__meta"><span class="ck-card-strip__day">Пн</span><span class="ck-card-strip__dish">Курка теріякі</span></span></button>
+    <button class="ck-card-strip__item" type="button" style="--h:120"><span class="ck-card-strip__emoji" aria-hidden="true">🥗</span><span class="ck-card-strip__meta"><span class="ck-card-strip__day">Вт</span><span class="ck-card-strip__dish">Грецький салат</span></span></button>
+    <button class="ck-card-strip__item" type="button" style="--h:280"><span class="ck-card-strip__emoji" aria-hidden="true">🍄</span><span class="ck-card-strip__meta"><span class="ck-card-strip__day">Ср</span><span class="ck-card-strip__dish">Грибний суп</span></span></button>
+    <button class="ck-card-strip__item" type="button" style="--h:40"><span class="ck-card-strip__emoji" aria-hidden="true">🥞</span><span class="ck-card-strip__meta"><span class="ck-card-strip__day">Чт</span><span class="ck-card-strip__dish">Сирники</span></span></button>
+  </div>
+
+  <h2><span>05</span> Позиція чека (розгортання)</h2>
+  <div class="group" style="padding:0 16px">
+    <details class="ck-row-detail">
+      <summary class="ck-row-detail__summary">
+        <span class="ck-row-detail__name">MLEKO 2% 1L</span>
+        <span class="ck-row-detail__price">3,49 zł</span>
+        <span class="ck-row-detail__chev" aria-hidden="true">⌄</span>
+      </summary>
+      <div class="ck-row-detail__body">
+        <b>1 шт · 3,49 zł</b> — розпізнано з чека BIEDRONKA.
+        <div class="ck-row-detail__facts"><span class="ck-row-detail__fact">Молочне</span><span class="ck-row-detail__fact">сьогодні</span></div>
+      </div>
+    </details>
+    <details class="ck-row-detail">
+      <summary class="ck-row-detail__summary">
+        <span class="ck-row-detail__name">CHLEB PSZENNY</span>
+        <span class="ck-row-detail__price">4,29 zł</span>
+        <span class="ck-row-detail__chev" aria-hidden="true">⌄</span>
+      </summary>
+      <div class="ck-row-detail__body">
+        <b>1 шт · 4,29 zł</b> — розпізнано з чека BIEDRONKA.
+        <div class="ck-row-detail__facts"><span class="ck-row-detail__fact">Хліб</span><span class="ck-row-detail__fact">сьогодні</span></div>
+      </div>
+    </details>
+  </div>
+
+  <h2><span>06</span> Порожній стан</h2>
+  <div class="ck-card-empty">
+    <span class="ck-card-empty__icon" aria-hidden="true">🧾</span>
+    <strong class="ck-card-empty__title">Чеків ще немає</strong>
+    <p class="ck-card-empty__text">Сфотографуй чек — OCR розпізнає магазин, дату й позиції.</p>
+    <a class="ck-card-empty__action" href="#receipts">Сфотографувати чек</a>
+  </div>
+
+  <p class="kit-note">Джерела, автори й ліцензії — у <code>web/kit/cards.md</code> та коментарях у <code>cards.css</code>.</p>
+</main>
+</body>
+</html>

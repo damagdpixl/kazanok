@@ -1,0 +1,63 @@
+/* m-route — screen change. Load after the app <style>; cards.css may come before or after.
+   CSS only: the parent toggles three classes, nothing else.
+   Hooks: .m-route (+ .m-route-fwd / .m-route-back) on #app, .m-route-out on the leaving .screen.
+   default = final: with no class every screen sits at its resting pose. */
+:root{
+  --m-route-in:140ms;
+  --m-route-out:90ms;
+  --m-route-step:16ms;
+  --m-route-rise:6px;
+  --m-route-shift:8px;
+  --m-route-curve:var(--motion-ease-sheet,cubic-bezier(.32,.72,0,1));
+  --m-route-exit:var(--motion-ease-press,cubic-bezier(.2,.8,.2,1));
+}
+
+/* 1 · entrance — each direct block of the new screen fades and rises once,
+   first eight only (RULES: one beat animates ≤8 elements, offscreen skipped).
+   `translate` (not `transform`) so a .card keeps its paper tilt and its press.
+   `backwards`, not `both`: a finished animation must not outrank the tilt. */
+@keyframes m-route-in{
+  from{opacity:0;translate:var(--m-route-x,0px) var(--m-route-rise)}
+  to{opacity:1;translate:0 0}
+}
+#app.m-route > .screen:not(.m-route-out) > :not(.cta,.sk):nth-child(-n+8){
+  animation:m-route-in var(--m-route-in) var(--m-route-curve) var(--m-route-d,0ms) backwards;
+}
+/* first four blocks step 16ms; the rest share the last step (48ms) */
+#app.m-route > .screen:not(.m-route-out) > :nth-child(2){--m-route-d:var(--m-route-step)}
+#app.m-route > .screen:not(.m-route-out) > :nth-child(3){--m-route-d:calc(var(--m-route-step) * 2)}
+#app.m-route > .screen:not(.m-route-out) > :nth-child(4),
+#app.m-route > .screen:not(.m-route-out) > :nth-child(n+5){--m-route-d:calc(var(--m-route-step) * 3)}
+/* cards.css staggers .rcard itself under .is-enter — one owner per grid */
+#app.m-route > .screen.is-enter:not(.m-route-out) > .grid{animation:none}
+
+/* 2 · direction — forward enters 8px right and travels left, back the reverse.
+   Class on #app, inherited into the blocks as --m-route-x. */
+#app.m-route-fwd{--m-route-x:var(--m-route-shift)}
+#app.m-route-back{--m-route-x:calc(var(--m-route-shift) * -1)}
+
+/* 3 · exit — the app holds the old screen 90ms and pins it over the new one.
+   Fade only: a transform here would re-anchor the fixed .cta carried inside it.
+   Curve drops fast in the first half, so both sheets are never near 50% at once. */
+#app{position:relative}
+@keyframes m-route-out{from{opacity:1}to{opacity:0}}
+#app > .m-route-out{
+  position:absolute;inset:0 0 auto;z-index:1;
+  padding:inherit;overflow:hidden;pointer-events:none;
+  animation:m-route-out var(--m-route-out) var(--m-route-exit) both;
+}
+
+/* 4 · fixed chrome never travels: .tabs and .demo-badge live outside #app;
+   the recipe CTA stays viewport-anchored and only fades. */
+@keyframes m-route-fade{from{opacity:0}}
+#app.m-route > .screen:not(.m-route-out) > .cta{
+  animation:m-route-fade var(--m-route-in) var(--m-route-curve) backwards;
+}
+
+/* 5 · reduced motion and the data-motion="off" kill switch: instant swap,
+   nothing left hidden by a fill-mode, no ghost left on top of the new screen */
+@media (prefers-reduced-motion:reduce){
+  #app > .screen > *,#app > .m-route-out{animation:none !important}
+  #app > .m-route-out{display:none}
+}
+html[data-motion="off"] #app > .m-route-out{display:none}

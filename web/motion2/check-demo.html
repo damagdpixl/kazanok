@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f1e7">
+<title>check.css — демо</title>
+<style>
+/* ---- page chrome: the paper theme from index.html, 390px ---- */
+:root{
+  color-scheme:light;
+  --cream:#f6f1e7; --paper:#fffaf0; --sand:#e8dfcc;
+  --ink:#22252a; --muted:#565a50; --dim:#6b6f63;
+  --sage:#6b7f5e; --sage-dk:#4f6044; --terra:#c4643f; --terra-ink:#a9502c;
+  --body:"Trebuchet MS",Verdana,"Segoe UI",sans-serif;
+  --display:ui-rounded,"Segoe UI Black","Arial Black",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  min-height:100dvh; display:grid; place-items:start center; padding:24px 0 64px;
+  font:17px/1.55 var(--body); color:var(--ink);
+  background:radial-gradient(rgba(34,37,42,.075) 1px,transparent 1.2px) 0 0/22px 22px,var(--cream);
+}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--terra-ink);outline-offset:3px;border-radius:2px}
+.phone{width:390px}
+.head{padding:0 22px 18px}
+.eyebrow{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+h1{margin:4px 0 0;font:900 33px/1.02 var(--display);letter-spacing:-.025em}
+.sub{margin:8px 0 0;font-size:15px;color:var(--muted)}
+
+/* cards, pinned notes, exactly like the app */
+.card{
+  position:relative; background:var(--paper); border:2px solid var(--ink); border-radius:3px;
+  box-shadow:8px 8px 0 var(--ink); transform:rotate(var(--tilt,-1.2deg));
+}
+.group{margin:0 22px 26px;overflow:visible}
+.group:nth-of-type(2n){--tilt:.8deg}
+.group-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 4px}
+.group-head h2{margin:0;font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.group-count{font-size:13px;font-weight:700;background:var(--sand);border:2px solid var(--ink);border-radius:2px;padding:2px 7px;color:var(--ink)}
+
+.s-item{display:flex;align-items:center;gap:10px;min-height:58px;padding:5px 16px;border-top:2px dotted rgba(34,37,42,.2)}
+.check{width:44px;height:44px;flex:none;display:grid;place-items:center}
+.check .box{
+  width:28px;height:28px;border-radius:50%;border:2px solid var(--ink);
+  background:var(--paper);color:var(--paper);display:grid;place-items:center;
+  font-size:14px;font-weight:800;
+}
+.check.on .box{background:var(--sage);border-color:var(--ink);box-shadow:inset 0 0 0 2px var(--paper),2px 2px 0 var(--ink);rotate:-5deg}
+.s-main{flex:1;min-width:0}
+.s-name{display:block;font-size:15.5px;font-weight:500;overflow-wrap:anywhere}
+.s-name.done{text-decoration:line-through;text-decoration-color:var(--terra);text-decoration-thickness:2px;color:var(--dim)}
+.s-qty{display:block;font-size:13px;color:var(--muted);margin-top:1px}
+
+.pantry{
+  flex:none;min-height:44px;display:inline-flex;align-items:center;gap:6px;padding:0 10px;
+  border:2px solid var(--ink);border-radius:2px;background:var(--paper);box-shadow:2px 2px 0 var(--ink);
+  font-size:13px;font-weight:700;color:var(--ink);white-space:nowrap;
+}
+.pantry .sw{position:relative;width:26px;height:15px;flex:none;background:var(--sand);border:2px solid var(--ink);border-radius:999px}
+.pantry .sw::after{content:"";position:absolute;left:1px;top:1px;width:9px;height:9px;border-radius:50%;background:var(--ink)}
+.pantry.on{background:var(--sage-dk);border-color:var(--ink);color:var(--paper)}
+.pantry.on .sw{background:var(--paper)}
+.pantry.on .sw::after{transform:translateX(10px);background:var(--sage-dk)}
+
+/* demo controls */
+.bench{margin:0 22px;padding:14px 16px;display:grid;gap:12px}
+.bench p{margin:0;font-size:13px;line-height:1.5;color:var(--muted)}
+.bench output{font:700 12px/1.4 ui-monospace,Consolas,monospace;color:var(--terra-ink)}
+.bench button{
+  justify-self:start;min-height:44px;padding:0 14px;border:2px solid var(--ink);border-radius:3px;
+  background:var(--paper);box-shadow:3px 3px 0 var(--ink);font:800 14px/1 var(--display);
+}
+.bench button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+</style>
+<link rel="stylesheet" href="check.css">
+</head>
+<body>
+<div class="phone">
+  <header class="head">
+    <div class="eyebrow">check.css</div>
+    <h1>Покупки</h1>
+    <p class="sub">Тапни будь-що. Список перебудовується повністю, як у застосунку.</p>
+  </header>
+  <main id="list"></main>
+  <section class="bench card">
+    <p>Кнопка нижче перемальовує список <b>без тапу</b>. Нічого не блимає — це і є правило повтору.</p>
+    <output id="say">подія: —</output>
+    <button id="remount" type="button">Перемалювати без тапу</button>
+  </section>
+</div>
+
+<script>
+'use strict';
+/* Same shape the app builds: .group > .group-head + .s-item > .check(.box) + .s-main + .pantry(.sw).
+   The whole tree is rebuilt on every tap — that is what the module is designed for. */
+const DATA = [
+  { g:'Овочі',   items:[['Помідори','600 г'],['Огірки','3 шт'],['Зелена цибуля','1 пучок']] },
+  { g:'Молочне', items:[['Молоко 2.5%','1 л'],['Сир кисломолочний','400 г']] },
+  { g:'Інше',    items:[['Хліб','1 буханка'],['Олія оливкова','1 пляшка'],['Сіль морська','1 пачка']] }
+].map(g => ({ g:g.g, items:g.items.map(([name,qty]) => ({ name, qty, done:false, pantry:false })) }));
+
+const list = document.getElementById('list');
+const say  = document.getElementById('say');
+
+let tap = null;      // { gi, kind } — consumed by exactly one render
+let groupTap = -1;   // gi whose last item just got checked
+
+function row(it, gi, ii) {
+  const t = tap && tap.gi === gi && tap.ii === ii ? tap.kind : '';
+  return `<div class="s-item" data-g="${gi}" data-i="${ii}"${t ? ` data-tap="${t}"` : ''}>
+    <button class="check${it.done ? ' on' : ''}" type="button" role="checkbox"
+            aria-checked="${it.done}" aria-label="Куплено: ${it.name}">
+      <span class="box" aria-hidden="true">✓</span>
+    </button>
+    <div class="s-main">
+      <span class="s-name${it.done ? ' done' : ''}">${it.name}</span>
+      <span class="s-qty">${it.qty}</span>
+    </div>
+    <button class="pantry${it.pantry ? ' on' : ''}" type="button"
+            aria-pressed="${it.pantry}" aria-label="Є вдома: ${it.name}">
+      <span class="sw" aria-hidden="true"></span><span>є вдома</span>
+    </button>
+  </div>`;
+}
+
+function render() {
+  // innerHTML is safe here: DATA is a literal in this file, no user input, no fetch.
+  list.innerHTML = DATA.map((grp, gi) => {
+    const done = grp.items.filter(i => i.done).length;
+    return `<section class="card group"${groupTap === gi ? ' data-tap="group-done"' : ''}>
+      <div class="group-head"><h2>${grp.g}</h2>
+        <span class="group-count">${done}/${grp.items.length}</span></div>
+      ${grp.items.map((it, ii) => row(it, gi, ii)).join('')}
+    </section>`;
+  }).join('');
+  tap = null;      // one shot: the next render, whatever caused it, is silent
+  groupTap = -1;
+}
+
+list.addEventListener('click', e => {
+  const el = e.target.closest('.s-item');
+  if (!el) return;
+  const gi = +el.dataset.g, ii = +el.dataset.i, it = DATA[gi].items[ii];
+
+  if (e.target.closest('.pantry')) {
+    it.pantry = !it.pantry;
+    tap = { gi, ii, kind:'pantry' };
+    say.textContent = 'подія: є вдома · ' + it.name;
+  } else {
+    it.done = !it.done;
+    tap = { gi, ii, kind: it.done ? 'check' : 'uncheck' };
+    if (it.done && DATA[gi].items.every(x => x.done)) groupTap = gi;
+    say.textContent = 'подія: ' + (it.done ? 'закреслено' : 'вернуто') + ' · ' + it.name;
+  }
+  render();
+});
+
+document.getElementById('remount').addEventListener('click', () => {
+  say.textContent = 'подія: перемальовано без тапу — тиша';
+  render();
+});
+
+render();
+</script>
+</body>
+</html>

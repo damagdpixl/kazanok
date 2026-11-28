@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cooker — motion perf probe</title>
+<style>
+  :root{color-scheme:dark;--bg:#0b0c10;--ink:#f5f7fb;--mut:#a3acbe;--acc:#f5b454;--line:rgba(255,255,255,.14)}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif;padding:16px}
+  main{max-width:390px;margin:0 auto}
+  h1{font-size:17px;margin:0 0 2px}
+  .sub{color:var(--mut);font-size:12px;margin-bottom:12px}
+  .meta{font-size:11px;color:var(--acc);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-bottom:10px}
+  button{font:inherit;background:var(--acc);color:#241303;border:0;border-radius:8px;padding:7px 12px;font-weight:700;cursor:pointer}
+  button:disabled{opacity:.5;cursor:default}
+  table{border-collapse:collapse;width:100%;font-size:11px;margin-top:10px;font-variant-numeric:tabular-nums}
+  th,td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line)}
+  th{color:var(--mut);font-weight:600}
+  td:nth-child(n+3),th:nth-child(n+3){text-align:right}
+  .pass{color:#7fe0a0}.limit{color:#f5b454}.fail{color:#ff6f6f}
+  #stage{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-top:10px;contain:layout style}
+  .tile{height:44px;border-radius:6px;border:1px solid var(--line);background:linear-gradient(135deg,#262b38,#161a23);overflow:hidden}
+  .tile i{display:block;width:60%;height:4px;margin:8px 6px;border-radius:2px;background:var(--acc)}
+  .tile b{display:block;width:40%;height:4px;margin:0 6px;border-radius:2px;background:#596174}
+  #log{font-size:11px;color:var(--mut);margin-top:8px;min-height:2em}
+  .note{font-size:10px;color:var(--mut);margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
+  @keyframes pp-move{from{transform:translateY(14px);opacity:.35}to{transform:none;opacity:1}}
+  @keyframes pp-shadow{from{box-shadow:0 0 0 rgba(245,180,84,0)}to{box-shadow:0 0 26px rgba(245,180,84,.55)}}
+  @keyframes pp-width{from{width:34%}to{width:92%}}
+  .p-move{animation:pp-move 1500ms linear infinite alternate}
+  .p-shadow{animation:pp-shadow 1500ms linear infinite alternate}
+  .p-width{animation:pp-width 1500ms linear infinite alternate}
+</style>
+</head>
+<body>
+<main>
+  <h1>Cooker · motion perf probe</h1>
+  <div class="sub">20 / 40 / 80 tiles · transform+opacity vs box-shadow vs width · rAF frame deltas</div>
+  <div class="meta" id="meta">CPU throttle: unknown — driver must call <code>setProbeMeta()</code> or set it manually.</div>
+  <button id="go">Run 9 cases (3 passes each)</button>
+  <div id="log">Idle.</div>
+  <table>
+    <thead><tr><th>elements</th><th>property</th><th>p50 frame ms</th><th>dropped %</th><th>verdict</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div id="stage" aria-hidden="true"></div>
+  <p class="note">Method: 390px viewport, DPR 2, CDP CPU throttle 4×. Each case runs 1.7 s of continuous CSS animation; first 200 ms discarded. p50 = median of rAF deltas. Dropped = Σ max(0, round(delta/16.67)−1) over frames; dropped% = dropped/(frames+dropped), i.e. missed vsyncs, not slow callback count. Median of three passes after one discarded warm-up case. Verdict: PASS ≤20 ms p50 and ≤10% dropped; LIMIT ≤34 ms and ≤30%; FAIL otherwise. No <code>will-change</code> — raw cost of the property.</p>
+</main>
+<script>
+const DURATION = 1700, WARMUP = 200, REFRESH = 1000 / 60, PASSES = 3;
+const CASES = [
+  { n: 20, key: 'p-move',   prop: 'transform + opacity' },
+  { n: 40, key: 'p-move',   prop: 'transform + opacity' },
+  { n: 80, key: 'p-move',   prop: 'transform + opacity' },
+  { n: 20, key: 'p-shadow', prop: 'box-shadow' },
+  { n: 40, key: 'p-shadow', prop: 'box-shadow' },
+  { n: 80, key: 'p-shadow', prop: 'box-shadow' },
+  { n: 20, key: 'p-width',  prop: 'width' },
+  { n: 40, key: 'p-width',  prop: 'width' },
+  { n: 80, key: 'p-width',  prop: 'width' }
+];
+const stage = document.getElementById('stage');
+const rows = document.getElementById('rows');
+const log = document.getElementById('log');
+let meta = null;
+window.setProbeMeta = m => {
+  meta = m;
+  document.getElementById('meta').textContent =
+    `CPU throttle: ${m.cpuRate === 1 ? 'NONE (unthrottled)' : '×' + m.cpuRate}` +
+    ` · viewport ${m.width}×${m.height} @${m.dpr}x · Chrome ${m.ua}` +
+    (m.verified ? ` · verified ${m.ratio.toFixed(1)}× slower JS` : ' · throttling NOT verified');
+};
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const nextFrame = () => new Promise(r => requestAnimationFrame(r));
+
+function build(n, key) {
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < n; i++) {
+    const d = document.createElement('div');
+    d.className = 'tile ' + key;
+    d.innerHTML = '<i></i><b></b>';
+    frag.append(d);
+  }
+  stage.replaceChildren(frag);
+  void stage.offsetHeight; // flush layout before the clock starts
+}
+
+function sample() {
+  return new Promise(resolve => {
+    const deltas = [];
+    let start = 0, prev = 0;
+    function tick(ts) {
+      if (!start) { start = prev = ts; requestAnimationFrame(tick); return; }
+      const dt = ts - prev;
+      prev = ts;
+      if (ts - start >= WARMUP) deltas.push(dt);
+      if (ts - start < DURATION) requestAnimationFrame(tick);
+      else {
+        const s = deltas.slice().sort((a, b) => a - b);
+        const p50 = s.length ? s[Math.floor(s.length / 2)] : 0;
+        let skipped = 0;
+        for (const d of deltas) skipped += Math.max(0, Math.round(d / REFRESH) - 1);
+        resolve({
+          p50: +p50.toFixed(1),
+          dropped: +(100 * skipped / (deltas.length + skipped)).toFixed(1),
+          frames: deltas.length
+        });
+      }
+    }
+    requestAnimationFrame(tick);
+  });
+}
+
+function verdict(r) {
+  if (r.p50 <= 20 && r.dropped <= 10) return ['PASS', 'pass'];
+  if (r.p50 <= 34 && r.dropped <= 30) return ['LIMIT', 'limit'];
+  return ['FAIL', 'fail'];
+}
+
+window.__results = [];
+async function runAll() {
+  document.getElementById('go').disabled = true;
+  window.__results = [];
+  // Throwaway warm-up absorbs the first compile/raster pass under throttling.
+  build(40, 'p-move');
+  await sample();
+  stage.replaceChildren();
+  await sleep(150);
+  const median = a => { const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+  for (const c of CASES) {
+    const passes = [];
+    for (let p = 0; p < PASSES; p++) {
+      build(c.n, c.key);
+      passes.push(await sample());
+      log.textContent = `${c.n} ${c.prop} — pass ${p + 1}/${PASSES}`;
+      stage.replaceChildren();
+      await sleep(150);
+    }
+    const worst = { p50: median(passes.map(r => r.p50)), dropped: median(passes.map(r => r.dropped)),
+                    frames: median(passes.map(r => r.frames)) };
+    const [v, cls] = verdict(worst);
+    const out = { n: c.n, prop: c.prop, p50: worst.p50, dropped: worst.dropped, verdict: v, frames: worst.frames };
+    window.__results.push(out);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${c.n}</td><td>${c.prop}</td><td>${out.p50}</td><td>${out.dropped}</td><td class="${cls}">${v}</td>`;
+    rows.append(tr);
+  }
+  stage.replaceChildren();
+  log.textContent = `Done — ${window.__results.length} cases. JSON in window.__results.`;
+  document.getElementById('go').disabled = false;
+  return window.__results;
+}
+window.__runAll = runAll;
+document.getElementById('go').onclick = runAll;
+</script>
+</body>
+</html>

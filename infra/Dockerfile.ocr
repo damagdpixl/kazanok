@@ -1,0 +1,30 @@
+# syntax=docker/dockerfile:1
+# OCR sidecar image. Build context = repository root (compose sets context: .):
+#   docker build -f infra/Dockerfile.ocr -t cooker-ocr .
+FROM python:3.12-slim
+
+# libgl1/libglib2.0-0: opencv (rapidocr/zxing stack) imports libGL even headless.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV PYTHONUNBUFFERED=1
+# The sidecar defaults to 127.0.0.1, which inside a container means "nobody else can reach me".
+ENV OCR_HOST=0.0.0.0
+WORKDIR /app
+
+COPY ocr/ /app/
+# Conditional: ocr/ may be stdlib-only, and the image must not fail to build over a missing file.
+RUN if [ -s /app/requirements.txt ]; then pip install --no-cache-dir -r /app/requirements.txt; fi
+
+RUN useradd --create-home --uid 10002 --shell /usr/sbin/nologin ocr && chown -R ocr:ocr /app
+USER ocr
+
+EXPOSE 8801
+# urllib instead of curl: keeps the image free of an extra package.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+    CMD ["python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8801/health', timeout=4)"]
+
+# The sidecar's entrypoint is owned by ocr/. If it is not server.py, change this line
+# or override `command:` in docker-compose.yml.
+CMD ["python", "server.py"]

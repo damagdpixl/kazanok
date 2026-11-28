@@ -1,0 +1,141 @@
+/* motion.css — physical motion layer for Cooker Mini App.
+   Load after the base <style> in web/index.html. CSS only: no layout, colour,
+   markup or JS changes.
+
+   Curves, and the one job each does:
+     --ease-press   cubic-bezier(.2,.8,.2,1)     finger-down: fast in, no drift
+     --ease-out     cubic-bezier(.22,1,.36,1)    release + entrances: decelerate
+     --ease-sheet   cubic-bezier(.32,.72,0,1)    drawer + switch thumb: heavy start, long settle
+   Press is 90ms, release 180ms — never symmetrical. */
+
+:root{
+  --ease-press:cubic-bezier(.2,.8,.2,1);
+  --ease-out:cubic-bezier(.22,1,.36,1);
+  --ease-sheet:cubic-bezier(.32,.72,0,1);
+  --press-scale:.985;
+  --dur-press:90ms;
+  --dur-release:180ms;
+}
+
+/* ---------- 1. tap feedback ---------- */
+/* Buttons and tappable cards share one vocabulary: scale .985 + collapsed
+   shadow while held, slower settle on release. */
+.btn,.iconbtn,.chip,.seg-btn,.tab,.check,.pantry,.tool,.pick,
+.plan-dish,.plan-x,.plan-empty,.hero-card,.rcard,.qa,.capture,.receipt{
+  -webkit-tap-highlight-color:transparent;
+  transition:
+    transform var(--dur-release) var(--ease-out),
+    box-shadow var(--dur-release) var(--ease-out),
+    border-color var(--dur-release) ease,
+    background-color var(--dur-release) ease;
+}
+.btn:active,.iconbtn:active,.chip:active,.seg-btn:active,.tab:active,
+.check:active,.pantry:active,.tool:active,.pick:active,.plan-dish:active,
+.plan-x:active,.plan-empty:active,.hero-card:active,.rcard:active,
+.qa:active,.capture:active,.receipt:active{
+  transform:scale(var(--press-scale));
+  transition-duration:var(--dur-press);
+  transition-timing-function:var(--ease-press);
+}
+
+/* Shadow collapses toward the surface, it does not just shrink. */
+.hero-card:active,.rcard:active,.qa:active,.capture:active,.receipt:active{
+  box-shadow:0 3px 10px rgba(0,0,0,.16);
+}
+.btn.primary:active{box-shadow:0 2px 8px rgba(245,150,60,.12)}
+
+/* Pantry switch: the thumb is the only thing that travels, and it travels
+   on the drawer curve so the toggle feels weighted. */
+.pantry .sw::after{transition:transform 240ms var(--ease-sheet),background-color var(--dur-release) ease}
+.pantry .sw{transition:background-color var(--dur-release) ease}
+
+/* ---------- 2. list entrance ---------- */
+/* First 12 rows rise 6px and fade, 22ms apart. Later rows stay put: a long
+   shopping list should not visibly cascade. */
+@keyframes rise-in{
+  from{opacity:0;transform:translateY(6px)}
+  to{opacity:1;transform:none}
+}
+.rcard:nth-child(-n+12),
+.group .s-item:nth-child(n+2):nth-child(-n+13){
+  animation:rise-in 220ms var(--ease-out) var(--d,0ms) backwards;
+}
+/* shortcut: markup has no --i, so the stagger is enumerated as --d; upgrade
+   if rows ever get an inline index. */
+.rcard:nth-child(1),.group .s-item:nth-child(2){--d:0ms}
+.rcard:nth-child(2),.group .s-item:nth-child(3){--d:22ms}
+.rcard:nth-child(3),.group .s-item:nth-child(4){--d:44ms}
+.rcard:nth-child(4),.group .s-item:nth-child(5){--d:66ms}
+.rcard:nth-child(5),.group .s-item:nth-child(6){--d:88ms}
+.rcard:nth-child(6),.group .s-item:nth-child(7){--d:110ms}
+.rcard:nth-child(7),.group .s-item:nth-child(8){--d:132ms}
+.rcard:nth-child(8),.group .s-item:nth-child(9){--d:154ms}
+.rcard:nth-child(9),.group .s-item:nth-child(10){--d:176ms}
+.rcard:nth-child(10),.group .s-item:nth-child(11){--d:198ms}
+.rcard:nth-child(11),.group .s-item:nth-child(12){--d:220ms}
+.rcard:nth-child(12),.group .s-item:nth-child(13){--d:242ms}
+
+/* ---------- 3. bottom sheet ---------- */
+/* Entrance only: the app removes the overlay without an exit hook. The sheet
+   overshoots 6px, settles back, backdrop fades underneath it. */
+@keyframes veil-in{
+  from{opacity:0}
+  to{opacity:1}
+}
+@keyframes sheet-in{
+  0%{transform:translateY(100%);opacity:0}
+  62%{transform:translateY(-6px);opacity:1}
+  100%{transform:translateY(0)}
+}
+.overlay{animation:veil-in 200ms var(--ease-out) both}
+.sheet{animation:sheet-in 340ms var(--ease-sheet) both}
+
+/* ---------- 4. checkbox tick ---------- */
+/* The ✓ is a text node, so the box itself carries the pop; 140ms is enough
+   to read as a snap, short enough not to delay the next tap. */
+@keyframes tick-pop{
+  0%{transform:scale(.6) rotate(-12deg)}
+  55%{transform:scale(1.06) rotate(3deg)}
+  100%{transform:none}
+}
+.check.on .box{animation:tick-pop 140ms var(--ease-out) both}
+
+/* ---------- 5. numbers ---------- */
+/* Values are painted as text, so CSS cannot know they changed. Pressing the
+   value gives a two-frame blink instead. shortcut: plain spans only see
+   :active on WebKit when an ancestor is clickable; upgrade with a JS tick. */
+@keyframes num-flicker{
+  0%{opacity:1}
+  30%{opacity:.55}
+  55%{opacity:1}
+  72%{opacity:.7}
+  100%{opacity:1}
+}
+.big-money:active,.bar-top b:active,.k b:active,.r-right b:active{
+  animation:num-flicker 160ms steps(1,end);
+}
+
+/* ---------- 6. skeleton ---------- */
+/* One sweep per 1.8s, then a rest. Not a constant pulse. */
+@keyframes sk-sweep{
+  0%{background-position:0% 0}
+  55%,100%{background-position:-200% 0}
+}
+.sk{animation:sk-sweep 1.8s linear infinite}
+
+/* ---------- 7. reduced motion ---------- */
+/* Kill every animation, transition and entrance delay: state changes are
+   instant and nothing is left holding an opacity:0 keyframe. */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    animation:none !important;
+    transition:none !important;
+    scroll-behavior:auto !important;
+  }
+  .btn:active,.iconbtn:active,.chip:active,.seg-btn:active,.tab:active,
+  .check:active,.pantry:active,.tool:active,.pick:active,.plan-dish:active,
+  .plan-x:active,.plan-empty:active,.hero-card:active,.rcard:active,
+  .qa:active,.capture:active,.receipt:active{
+    transform:none !important;
+  }
+}

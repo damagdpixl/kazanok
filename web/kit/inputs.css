@@ -1,0 +1,55 @@
+/* Cooker input kit. CSS only; local scope tokens, no fonts/images/network. */
+:where(.ck-in-search,.ck-in-qty,.ck-seg,.ck-chip,.ck-in-add,.ck-in-field){
+  --ck-bg:rgba(255,255,255,.06); --ck-line:rgba(255,255,255,.14);
+  --ck-ink:#f5f7fb; --ck-dim:#b7bfd0; --ck-acc:#f5b454; --ck-acc2:#ff8a3d;
+}
+
+/* @component search | source https://uiverse.io/alexruix/slippery-frog-10 | author Alex Ruiz (@alexruix) | licence MIT | use search field with CSS icon + clear button */
+.ck-in-search{position:relative;display:flex}
+.ck-in-search__field{width:100%;min-height:48px;padding:0 48px 0 44px;border:1px solid var(--ck-line);border-radius:16px;background:var(--ck-bg);color:var(--ck-ink);font-size:16px}
+.ck-in-search__field::placeholder{color:var(--ck-dim)}
+.ck-in-search__field::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+.ck-in-search__icon{position:absolute;left:16px;top:17px;width:13px;height:13px;border:2px solid var(--ck-dim);border-radius:50%;pointer-events:none}
+.ck-in-search__icon::after{content:"";position:absolute;right:-5px;bottom:-3px;width:7px;height:2px;border-radius:2px;background:var(--ck-dim);transform:rotate(45deg)}
+.ck-in-search__clear{position:absolute;right:4px;top:2px;display:none;place-items:center;width:44px;height:44px;border:0;border-radius:12px;background:transparent;color:var(--ck-dim);font-size:22px;line-height:1;cursor:pointer}
+.ck-in-search:has(.ck-in-search__field:not(:placeholder-shown)) .ck-in-search__clear{display:grid}
+.ck-in-search__field:focus-visible,.ck-in-search__clear:focus-visible{outline:2px solid var(--ck-acc);outline-offset:2px}
+
+/* @component quantity | source https://uiverse.io/vinodjangid07/pretty-octopus-33 | author Vinod Jangid (@vinodjangid07) | licence MIT | use numeric quantity with native +/- steppers */
+.ck-in-qty{display:inline-flex;align-items:center;border:1px solid var(--ck-line);border-radius:16px;background:var(--ck-bg)}
+.ck-in-qty__num{width:82px;min-height:48px;padding:0 6px 0 14px;border:0;background:transparent;color:var(--ck-ink);font-size:16px;font-variant-numeric:tabular-nums}
+.ck-in-qty__num::-webkit-inner-spin-button{width:28px;height:44px;opacity:.9;cursor:pointer}
+.ck-in-qty__unit{display:grid;place-items:center;width:44px;height:44px;color:var(--ck-dim);font-size:14px;pointer-events:none}
+.ck-in-qty:focus-within{border-color:var(--ck-acc)}
+.ck-in-qty__num:focus-visible{outline:2px solid var(--ck-acc);outline-offset:-2px;border-radius:12px}
+
+/* @component segmented | source https://uiverse.io/Pradeepsaranbishnoi/slimy-warthog-37 | author Pradeep Saran (@Pradeepsaranbishnoi) | licence MIT | use radio-based Всі/Солоні/Солодкі filter */
+.ck-seg{display:flex;gap:4px;padding:4px;border:1px solid var(--ck-line);border-radius:16px;background:var(--ck-bg)}
+.ck-seg__item{position:relative;flex:1;min-width:0;min-height:44px}
+.ck-seg__input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.ck-seg__label{display:grid;place-items:center;min-height:44px;padding:0 6px;border-radius:12px;color:var(--ck-dim);font-size:14px;font-weight:700;white-space:nowrap;cursor:pointer}
+.ck-seg__input:checked+.ck-seg__label{background:linear-gradient(135deg,var(--ck-acc),var(--ck-acc2));color:#241303}
+.ck-seg__input:focus-visible+.ck-seg__label{outline:2px solid var(--ck-acc);outline-offset:2px}
+
+/* @component chip | source https://uiverse.io/mihocsaszilard/rare-fox-73 | author Szilard Mihocs (@mihocsaszilard) | licence MIT | use removable ingredient chip */
+.ck-chip{display:inline-flex;align-items:center;height:44px;padding-left:14px;border:1px solid var(--ck-line);border-radius:999px;background:var(--ck-bg);color:var(--ck-ink);font-size:14px}
+.ck-chip__x{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:var(--ck-dim);cursor:pointer}
+.ck-chip__x::before{content:"×";font-size:20px;line-height:1}
+.ck-chip__x:hover{color:#ff9a9a}
+.ck-chip__x:focus-visible{outline:2px solid var(--ck-acc);outline-offset:-4px}
+
+/* @component add-row | source https://uiverse.io/Yaya12085/yellow-goat-62 | author Yaya12085 | licence MIT | use inline add-product row: text + round unit + button */
+.ck-in-add{display:flex;align-items:center;gap:8px;width:100%;max-width:100%}
+.ck-in-add__text{flex:1 1 0;width:0;min-width:0;min-height:48px;padding:0 14px;border:1px solid var(--ck-line);border-radius:16px;background:var(--ck-bg);color:var(--ck-ink);font-size:16px}
+.ck-in-add__text::placeholder{color:var(--ck-dim)}
+.ck-in-add__round{flex:none;width:44px;height:44px;border:1px solid var(--ck-line);border-radius:50%;background:var(--ck-bg);color:var(--ck-acc);font-size:13px;font-weight:800;cursor:pointer}
+.ck-in-add__go{flex:none;min-height:48px;padding:0 16px;border:0;border-radius:16px;background:linear-gradient(135deg,var(--ck-acc),var(--ck-acc2));color:#241303;font-size:15px;font-weight:800;cursor:pointer}
+.ck-in-add :is(input,button):focus-visible{outline:2px solid var(--ck-acc);outline-offset:2px}
+
+/* @component field | source https://uiverse.io/Javierrocadev/nasty-jellyfish-18 | author Javier Rocamora (@Javierrocadev) | licence MIT | use select / date field matching the text inputs */
+.ck-in-field{position:relative;display:flex;align-items:center}
+.ck-in-field select,.ck-in-field input{width:100%;min-height:48px;padding:0 42px 0 14px;border:1px solid var(--ck-line);border-radius:16px;background:var(--ck-bg);color:var(--ck-ink);font-size:16px;appearance:none}
+.ck-in-field option{background:#161a26;color:var(--ck-ink)}
+.ck-in-field::after{content:"";position:absolute;right:18px;width:8px;height:8px;border-right:2px solid var(--ck-dim);border-bottom:2px solid var(--ck-dim);transform:rotate(45deg) translateY(-2px);pointer-events:none}
+.ck-in-field input[type=date]::-webkit-calendar-picker-indicator{position:absolute;right:10px;width:36px;height:44px;opacity:0;cursor:pointer}
+.ck-in-field :is(select,input):focus-visible{outline:2px solid var(--ck-acc);outline-offset:2px}

@@ -1,0 +1,45 @@
+/* scroll.css — two enhancement-only motion classes for Cooker.
+   No JS, no assets. Base state is always the final, readable state:
+   an unsupported WebView simply shows static content, never blank cards. */
+
+/* 1. clip-path cover wipe — basic shapes work on iOS 7+ / Chrome 24+.
+   Put .ck-cover-wipe on the .cover, not the card, so the card shadow survives. */
+.ck-cover-wipe {
+  animation: ck-cover-wipe 520ms cubic-bezier(.22, 1, .36, 1) both;
+}
+
+@keyframes ck-cover-wipe {
+  from { clip-path: inset(0 0 100% 0); }
+  to   { clip-path: inset(0); }
+}
+
+/* 2. Scroll-driven entrance — Chrome 115 / Safari 26 / Firefox 159.
+   Chrome guidance: check animation-range too, to exclude partial support.
+   iOS <=18.7 ignores the @supports block entirely => content stays visible. */
+@supports ((animation-timeline: view()) and (animation-range: entry)) {
+  .ck-scroll-in {
+    animation: ck-scroll-in linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 35%;
+  }
+
+  @keyframes ck-scroll-in {
+    from { opacity: .35; transform: translateY(8px); }
+    to   { opacity: 1; transform: none; }
+  }
+}
+
+/* Duration-only clamps do not stop scrubbed timelines: kill both. */
+@media (prefers-reduced-motion: reduce) {
+  .ck-cover-wipe,
+  .ck-scroll-in {
+    animation: none !important;
+    animation-timeline: none !important;
+    clip-path: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* shortcut: no IntersectionObserver fallback — on old WebViews the static
+   card is the fallback; upgrade only if scroll motion becomes load-bearing. */

@@ -1,0 +1,137 @@
+/* check.css — Cooker motion · checking things off, one-handed, in a shop.
+   Load after index.html's <style> (or any variant theme): the resting look is
+   the theme's, this file owns what happens on tap. Motion only.
+   Contract: transform/opacity + one paint-only exception (the strike wipes with
+   background-size: no reflow, no text metric change). 320ms ceiling, no loops,
+   and every state's default IS its final frame — a re-render restarts nothing.
+   Hooks and the replay rule: check.md. */
+
+/* Tokens on the list scope, so the theme's --sage/--terra resolve here. */
+.group{
+  --m-check-ink:var(--sage,#6b7f5e);
+  --m-check-strike:var(--terra,#c4643f);
+  --m-check-ease:cubic-bezier(.22,1,.36,1);
+  --m-check-stamp:180ms;
+  --m-check-wipe:220ms;
+  --m-check-rev:120ms;
+  --m-check-sw:10px; /* thumb travel, matches the theme's translateX(10px) */
+}
+
+/* ---------- a · the stamp ------------------------------------------------ */
+/* The theme parks a checked box at -5deg; the stamp lands level. */
+.check.on .box{rotate:none}
+.check .box{position:relative}
+
+/* The theme's own ck-tick fires on every re-render (the noise this module
+   exists to kill) — off. The [data-tap] rule below is the only way back in. */
+.check.on .box{animation:none}
+
+@keyframes m-check-stamp{
+  0%{transform:scale(1.25) rotate(-8deg)}
+  70%{transform:scale(.98) rotate(.8deg)} /* the bite, 2% — not a bounce */
+  100%{transform:none}
+}
+[data-tap="check"] .check .box{
+  animation:m-check-stamp var(--m-check-stamp) var(--m-check-ease) both;
+}
+
+/* ink spread: a fixed ring that only changes opacity, so it never reflows */
+.check .box::before{
+  content:"";position:absolute;inset:-7px;border-radius:inherit;
+  border:2px solid var(--m-check-ink);opacity:0;pointer-events:none;
+}
+@keyframes m-check-ink{0%{opacity:.55}100%{opacity:0}}
+[data-tap="check"] .check.on .box::before{
+  animation:m-check-ink var(--m-check-stamp) linear both;
+}
+
+/* ---------- d · uncheck: 120ms, no stamp, no ring ------------------------ */
+@keyframes m-check-unstamp{0%{transform:scale(.9)}100%{transform:none}}
+[data-tap="uncheck"] .check .box{
+  animation:m-check-unstamp var(--m-check-rev) var(--m-check-ease) both;
+}
+
+/* ---------- b · hand-drawn strike, wiped left → right -------------------- */
+.s-name{position:relative}
+.s-name.done{text-decoration:none} /* the drawn line replaces the printed one */
+.s-name::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(transparent calc(50% - 1px),
+    var(--m-check-strike) calc(50% - 1px),
+    var(--m-check-strike) calc(50% + 1px),transparent calc(50% + 1px));
+  background-size:0 100%; /* fallback, pre-`lh` browsers */
+  background-size:0 1lh;  /* one tile per line box, so wrapped names strike per line */
+}
+.s-name.done::after{
+  background-size:100% 100%;
+  background-size:100% 1lh;
+}
+@keyframes m-check-wipe{0%{background-size:0 1lh}100%{background-size:100% 1lh}}
+@keyframes m-check-wipe-out{0%{background-size:100% 1lh}100%{background-size:0 1lh}}
+[data-tap="check"] .s-name.done::after{
+  animation:m-check-wipe var(--m-check-wipe) 60ms var(--m-check-ease) both;
+}
+[data-tap="uncheck"] .s-name::after{
+  animation:m-check-wipe-out var(--m-check-rev) var(--m-check-ease) both;
+}
+
+/* ---------- c · the quantity steps back ---------------------------------- */
+.s-item:has(.check.on) .s-qty{opacity:.6}
+@keyframes m-check-qty{0%{opacity:1}100%{opacity:.6}}
+@keyframes m-check-qty-back{0%{opacity:.6}100%{opacity:1}}
+[data-tap="check"] .s-qty{animation:m-check-qty 160ms 90ms var(--m-check-ease) both}
+[data-tap="uncheck"] .s-qty{
+  animation:m-check-qty-back var(--m-check-rev) var(--m-check-ease) both;
+}
+
+/* ---------- e · pantry: thumb squashes 2px, label crossfades ------------- */
+/* Same for the theme's per-render ck-thumb. */
+.pantry.on .sw::after{animation:none}
+@keyframes m-check-thumb{
+  0%{transform:translateX(0) scaleY(1)}
+  45%{transform:translateX(calc(var(--m-check-sw) / 2)) scaleY(.78)} /* 9px → 7px */
+  100%{transform:translateX(var(--m-check-sw)) scaleY(1)}
+}
+[data-tap="pantry"] .pantry.on .sw::after{
+  animation:m-check-thumb 140ms var(--m-check-ease) both;
+}
+[data-tap="pantry"] .pantry:not(.on) .sw::after{
+  animation:m-check-thumb 140ms var(--m-check-ease) reverse both;
+}
+@keyframes m-check-label{0%{opacity:.35}100%{opacity:1}}
+[data-tap="pantry"] .pantry span:last-child{animation:m-check-label 90ms linear both}
+
+/* ---------- f · group counter ticks when it moves ------------------------ */
+@keyframes m-check-tick{0%{transform:scale(1)}40%{transform:scale(1.14)}100%{transform:none}}
+.group:has([data-tap="check"]) .group-count,
+.group:has([data-tap="uncheck"]) .group-count{
+  animation:m-check-tick 90ms var(--m-check-ease) both;
+}
+
+/* ---------- g · whole group done: one wobble, one badge pop -------------- */
+.group-head h2{position:relative}
+.group-head h2::after{
+  content:"✓";position:absolute;left:100%;top:50%;translate:0 -50%;margin-left:7px;
+  width:16px;height:16px;display:grid;place-items:center;border-radius:50%;
+  background:var(--m-check-ink);color:var(--paper,#fffaf0);
+  font:800 10px/1 var(--display,inherit);letter-spacing:0;
+  opacity:0;transform:scale(.4);pointer-events:none;
+}
+.group:not(:has(.check:not(.on))) .group-head h2::after{opacity:1;transform:none}
+@keyframes m-check-wobble{0%{rotate:0}35%{rotate:-1deg}100%{rotate:0}}
+@keyframes m-check-badge{
+  0%{opacity:0;transform:scale(.4)}
+  60%{opacity:1;transform:scale(1.2)} /* the single overshoot */
+  100%{opacity:1;transform:none}
+}
+[data-tap="group-done"] .group-head{animation:m-check-wobble 260ms var(--m-check-ease) both}
+[data-tap="group-done"] .group-head h2::after{
+  animation:m-check-badge 260ms var(--m-check-ease) both;
+}
+
+@media (prefers-reduced-motion:reduce){
+  /* `.01ms` + fill:both snaps to the final frame, so nothing is lost */
+  [data-tap] *,[data-tap] *::before,[data-tap] *::after{
+    animation-duration:.01ms !important;animation-delay:0ms !important;
+  }
+}

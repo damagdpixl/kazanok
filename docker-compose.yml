@@ -1,0 +1,74 @@
+name: cooker
+
+services:
+  cooker:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.server
+    image: cooker-server:local
+    container_name: cooker
+    env_file: .env
+    environment:
+      # Container paths win over the host paths in .env.
+      COOKER_DATA_DIR: /data
+      # SQLite lives in a named volume, not on the Windows bind mount: WAL on 9p/virtiofs
+      # is the documented way this project would corrupt its own database.
+      COOKER_DB_PATH: /db/cooker.db
+      COOKER_VAULT_DIR: /vault
+      COOKER_OCR_URL: http://ocr:8801
+      # Inside the container the process must listen on all interfaces, or the published port
+      # maps to nothing (the default 127.0.0.1 is right only for a local `cargo run`).
+      HOST: 0.0.0.0
+      # The container is the tunnel-facing build: no dev-key login there.
+      PROD: "1"
+      COOKER_DEV_KEY: ${COOKER_DEV_KEY}
+      TZ: Europe/Warsaw
+    ports:
+      - "127.0.0.1:8790:8790" # loopback only: the tunnel is the public door
+    volumes:
+      - ./data:/data
+      - cooker-db:/db
+      - type: bind
+        source: C:/Users/Admin/Documents/Obsidian/Default/00 Cooking
+        target: /vault
+        read_only: false
+    depends_on:
+      ocr:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [cooker]
+
+  ocr:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.ocr
+    image: cooker-ocr:local
+    container_name: cooker-ocr
+    environment:
+      TZ: Europe/Warsaw
+      # ~31 s for a 1600 px receipt on the homelab CPU; the old 10 s default killed every upload.
+      OCR_TIMEOUT: "120"
+      OCR_MAX_SIDE: "1600"
+      OMP_NUM_THREADS: "4"
+    ports:
+      - "127.0.0.1:8801:8801"
+    volumes:
+      # The server posts {"image_path": "/data/receipts/x.jpg"}; the sidecar has to see it.
+      - ./data:/data:ro
+    # Same probe as the image HEALTHCHECK, repeated so `depends_on` is readable from this file.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8801/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+    networks: [cooker]
+
+networks:
+  cooker:
+    name: cooker_net
+
+volumes:
+  cooker-db:
+    name: cooker-db

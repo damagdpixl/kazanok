@@ -1,0 +1,77 @@
+/* m-nav — app chrome motion. Append after web/index.html <style>; no JS in the app.
+   Hooks: --tab-index on .tabs (unitless 0..4), .is-scrolled / .is-sheet-open on body. */
+:root{
+  --m-nav-in:90ms; --m-nav-out:160ms; --m-nav-dim:120ms;
+  --m-nav-press:cubic-bezier(.2,.8,.2,1); --m-nav-enter:cubic-bezier(.22,1,.36,1);
+  --m-nav-count:5; --m-nav-gap:5px; --m-nav-pad:7px;
+}
+
+/* 1 — one 2px ink rule slides between tabs in 220ms; icons lift 1px, dim to 45%. */
+.tabs{--m-nav-lift:0px;--m-nav-tab:calc((100% - 2*var(--m-nav-pad) - (var(--m-nav-count) - 1)*var(--m-nav-gap))/var(--m-nav-count))}
+.tabs::after{
+  content:"";position:absolute;left:var(--m-nav-pad);bottom:env(safe-area-inset-bottom);
+  width:var(--m-nav-tab);height:2px;background:var(--ink);pointer-events:none;
+  transform:translateX(calc(100% * var(--tab-index,0) + var(--m-nav-gap) * var(--tab-index,0)));
+  transition:transform 220ms var(--m-nav-enter);
+}
+.tab svg{transition:transform var(--m-nav-dim) var(--m-nav-press),opacity var(--m-nav-dim) linear}
+.tab:not([aria-current="page"]) svg{opacity:.45}
+.tab[aria-current="page"] svg{opacity:1;transform:translateY(-1px)}
+
+/* 2 — tab tap: 2px sink + scale(.94), ink flash; 90ms in / 160ms out. */
+.tab{
+  -webkit-tap-highlight-color:transparent;transform:translateY(var(--m-nav-lift));
+  transition:transform var(--m-nav-out) var(--m-nav-enter),background-color var(--m-nav-out) var(--m-nav-enter),color var(--m-nav-dim) linear;
+}
+.tab[aria-current="page"]{--m-nav-lift:-3px}
+.tab:active{
+  transform:translateY(calc(var(--m-nav-lift) + 2px)) scale(.94);
+  background:var(--ink);color:var(--paper);transition-duration:var(--m-nav-in);
+}
+.tab:active svg{opacity:1}
+
+/* 3 — sheet: bar rises 4px. bottom/height/padding untouched, so the safe-area gutter stays. */
+body.is-sheet-open .tabs,.tabs.is-sheet-open{transform:translateY(-4px);transition:transform var(--m-nav-out) var(--m-nav-enter)}
+
+/* 4 — header: scroll-timeline drives title scale 1 -> .86 and subtitle fade. */
+@keyframes m-nav-title{to{transform:scale(.86)}}
+@keyframes m-nav-sub{to{opacity:0;transform:translateY(-2px)}}
+.page-head h1{transform-origin:left center}
+@supports (animation-timeline: scroll()){
+  .page-head h1{
+    animation-name:m-nav-title;animation-duration:auto;animation-timing-function:linear;animation-fill-mode:both;
+    animation-timeline:scroll(root block);animation-range:0 140px;
+  }
+  .page-head .sub{
+    animation-name:m-nav-sub;animation-duration:auto;animation-timing-function:linear;animation-fill-mode:both;
+    animation-timeline:scroll(root block);animation-range:0 90px;
+  }
+}
+/* fallback: same end state, driven by .is-scrolled instead of a timeline. */
+@supports not (animation-timeline: scroll()){
+  .page-head h1{transition:transform var(--m-nav-out) var(--m-nav-enter)}
+  .page-head .sub{transition:opacity var(--m-nav-dim) linear,transform var(--m-nav-dim) linear}
+  body.is-scrolled .page-head h1,.page-head.is-scrolled h1{transform:scale(.86)}
+  body.is-scrolled .page-head .sub,.page-head.is-scrolled .sub{opacity:0;transform:translateY(-2px)}
+}
+
+/* 5 — buttons: 2px sink; hard shadow snaps (never animated), transform 90ms in / 160ms out. */
+.btn,.iconbtn{-webkit-tap-highlight-color:transparent;transition:transform var(--m-nav-out) var(--m-nav-enter)}
+.btn:active,.iconbtn:active{transform:translate(2px,2px);transition-duration:var(--m-nav-in)}
+.btn:active{box-shadow:3px 3px 0 var(--ink)}
+.iconbtn:active{box-shadow:1px 1px 0 var(--ink)}
+
+/* 6 — haptics contract (parent wires JS; no calls here). Helpers tap()/note() already
+   exist at index.html:789-790 and already guard tg.HapticFeedback + try/catch: reuse them.
+   tap('light')    = tg.HapticFeedback.impactOccurred('light')  — .tab switch in setActive(), reversible UI.
+   tap('medium')   = impactOccurred('medium') — commits: save/add and delete-confirm handlers.
+   note('success') = notificationOccurred('success') — completed write alongside toast().
+   note('warning') = notificationOccurred('warning') — destructive arm/confirm.
+   One call per state-changing handler, after the change succeeds; never from CSS :active. */
+@media (prefers-reduced-motion: reduce){
+  .tabs::after,.tab,.tab svg,.btn,.iconbtn,.page-head h1,.page-head .sub{transition:none}
+  .page-head h1,.page-head .sub{animation:none}
+  body.is-scrolled .page-head h1,.page-head.is-scrolled h1{transform:none}
+  body.is-scrolled .page-head .sub,.page-head.is-scrolled .sub{transform:none}
+  .tab:active,.btn:active,.iconbtn:active{transform:none}
+}

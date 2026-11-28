@@ -1,0 +1,93 @@
+/* Cooker card/row kit — CSS only, no fonts/images/JS. Prefixes: .ck-card-*, .ck-row-*. */
+:root{
+  --ck-ink:#f5f7fb;--ck-muted:#b7bfd0;--ck-dim:#a3acbe;
+  --ck-line:rgba(255,255,255,.14);
+  --ck-acc:#f5b454;--ck-acc-ink:#241303;
+  --ck-surface:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.032));
+  --ck-radius:22px;
+}
+:where([class^="ck-card"],[class^="ck-row"],[class*="ck-card-"] *,[class*="ck-row-"] *):focus-visible{
+  outline:2px solid var(--ck-acc);outline-offset:2px;border-radius:6px;
+}
+@media (prefers-reduced-motion:reduce){
+  :where([class^="ck-card"],[class^="ck-row"],[class*="ck-card-"] *,[class*="ck-row-"] *){
+    animation:none !important;transition:none !important;
+  }
+}
+
+/* @component recipe-emoji-card | source: https://uiverse.io/dovatgabriel/smooth-fish-45 · MIT | author: Gabriel | use: Cooker recipe grid + today's dish card */
+/* licence: MIT (Uiverse element). Adapted: photo box -> emoji cover; white card -> Cooker dark glass. */
+.ck-card-recipe{
+  display:flex;flex-direction:column;overflow:hidden;
+  border:1px solid var(--ck-line);border-radius:var(--ck-radius);
+  background:var(--ck-surface);color:var(--ck-ink);
+  text-decoration:none;transition:transform .15s ease,border-color .15s ease;
+}
+.ck-card-recipe__cover{
+  display:grid;place-items:center;height:112px;
+  background:
+    radial-gradient(120% 120% at 12% 0%,hsl(var(--h,220) 82% 60% / .9),transparent 60%),
+    radial-gradient(120% 120% at 95% 105%,hsl(calc(var(--h,220) + 52) 85% 56% / .85),transparent 62%),
+    linear-gradient(150deg,hsl(var(--h,220) 42% 22%),hsl(calc(var(--h,220) + 40) 38% 9%));
+}
+.ck-card-recipe__emoji{font-size:46px;line-height:1;filter:drop-shadow(0 8px 18px rgba(0,0,0,.4))}
+.ck-card-recipe__body{padding:12px 13px 13px}
+.ck-card-recipe__title{font-size:15.5px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.ck-card-recipe__meta{margin-top:6px;font-size:12.5px;color:var(--ck-muted)}
+.ck-card-recipe:active{transform:scale(.985)}
+@media (hover:hover){.ck-card-recipe:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.22)}}
+
+/* @component shopping-row | source: https://uiverse.io/naufal_3198/cold-moose-88 · MIT | author: Kepin Kepinn | use: Cooker shopping-list rows */
+/* licence: MIT (Uiverse element). Adapted: light checklist -> dark row; native checkbox gets a 44px hit area + trailing quantity. */
+.ck-row-shop{display:flex;align-items:center;gap:10px;min-height:56px;padding:5px 16px;border-top:1px solid rgba(255,255,255,.06);cursor:pointer}
+.ck-row-shop__check{appearance:none;flex:none;width:44px;height:44px;display:grid;place-items:center;background:none;border:0;cursor:pointer}
+.ck-row-shop__check::before{content:"";width:26px;height:26px;border-radius:9px;border:1.5px solid rgba(255,255,255,.34);display:grid;place-items:center;font-size:14px;font-weight:800;color:var(--ck-acc-ink);transition:background .15s ease,border-color .15s ease}
+.ck-row-shop__check:checked::before{content:"✓";background:var(--ck-acc);border-color:var(--ck-acc)}
+.ck-row-shop__name{flex:1;min-width:0;font-size:15.5px;overflow-wrap:anywhere}
+.ck-row-shop__qty{flex:none;font-size:12.5px;font-weight:600;color:var(--ck-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ck-row-shop__check:checked ~ .ck-row-shop__name{text-decoration:line-through;color:var(--ck-dim)}
+.ck-row-shop__check:checked ~ .ck-row-shop__qty{opacity:.6}
+@media (hover:hover){.ck-row-shop:hover{background:rgba(255,255,255,.04)}}
+
+/* @component spend-stat-card | source: https://uiverse.io/Yaya12085/silent-donkey-69 · MIT | author: Yaya Mohamed | use: Cooker month-spend total on Today and Receipts */
+/* licence: MIT (Uiverse element). Adapted: grey border -> Cooker glass surface; copy switched to PLN spend. */
+.ck-card-stat{padding:16px 18px;border:1px solid var(--ck-line);border-radius:var(--ck-radius);background:var(--ck-surface);color:var(--ck-ink)}
+.ck-card-stat__label{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ck-muted)}
+.ck-card-stat__value{margin-top:6px;font-size:34px;font-weight:800;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
+.ck-card-stat__note{margin-top:6px;font-size:13px;color:var(--ck-muted)}
+.ck-card-stat__note b{color:var(--ck-acc);font-weight:700}
+
+/* @component plan-scroll-strip | source: https://freefrontend.com/css-scroll-effects/ · MIT | author: inescodes (CodePen) | use: Cooker planned-dishes strip on Plan/Today */
+/* licence: MIT (FreeFrontend labels the snippet MIT; original: https://codepen.io/inescodes/pen/KKaowNX). Adapted: sticky photo deck -> snap scroller with emoji tiles; no images. */
+.ck-card-strip{display:flex;gap:10px;margin:0 -20px;padding:4px 20px 10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.ck-card-strip::-webkit-scrollbar{display:none}
+.ck-card-strip__item{flex:none;min-width:132px;min-height:84px;scroll-snap-align:start;display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--ck-line);border-radius:16px;background:var(--ck-surface);color:var(--ck-ink);text-align:left;cursor:pointer;font:inherit}
+.ck-card-strip__emoji{width:44px;height:44px;flex:none;border-radius:14px;display:grid;place-items:center;font-size:22px;background:linear-gradient(140deg,hsl(var(--h,220) 70% 46% / .55),hsl(calc(var(--h,220) + 50) 70% 30% / .55))}
+.ck-card-strip__meta{min-width:0}
+.ck-card-strip__day{display:block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ck-muted)}
+.ck-card-strip__dish{display:block;max-width:74px;margin-top:2px;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ck-card-strip__item:active{transform:scale(.97)}
+
+/* @component receipt-detail-row | source: https://uiverse.io/SivarajRathinam/curly-rabbit-26 · MIT | author: Sivaraj Rathinam | use: Cooker receipt item expandable detail */
+/* licence: MIT (Uiverse element). Adapted: radio accordion -> native <details>/<summary>, still zero JS; added price + meta chips. */
+.ck-row-detail{border-bottom:1px solid rgba(255,255,255,.07)}
+.ck-row-detail__summary{display:flex;align-items:center;gap:12px;min-height:56px;list-style:none;cursor:pointer}
+.ck-row-detail__summary::-webkit-details-marker{display:none}
+.ck-row-detail__name{flex:1;min-width:0;font-size:15.5px;font-weight:600;overflow-wrap:anywhere}
+.ck-row-detail__price{flex:none;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.ck-row-detail__chev{width:44px;height:44px;flex:none;display:grid;place-items:center;font-size:18px;color:var(--ck-muted);transition:transform .15s ease}
+.ck-row-detail[open] .ck-row-detail__chev{transform:rotate(180deg)}
+.ck-row-detail__body{padding:0 56px 14px 0;font-size:13px;color:var(--ck-muted);line-height:1.5}
+.ck-row-detail__body b{color:var(--ck-ink)}
+.ck-row-detail__facts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.ck-row-detail__fact{padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.06);font-size:12px}
+
+/* @component empty-state-card | source: https://uiverse.io/ZstarPanda0210/wise-monkey-27 · MIT | author: Pnda | use: Cooker empty receipts, shopping list and search results */
+/* licence: MIT (Uiverse element). Adapted: success notification -> empty state with emoji icon, hint and 44px action. */
+.ck-card-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:34px 18px;text-align:center;border:1px dashed rgba(245,180,84,.32);border-radius:var(--ck-radius);background:rgba(245,180,84,.045);color:var(--ck-ink)}
+.ck-card-empty__icon{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;font-size:28px;background:rgba(245,180,84,.14)}
+.ck-card-empty__title{font-size:16px;font-weight:700}
+.ck-card-empty__text{max-width:28ch;font-size:14px;line-height:1.5;color:var(--ck-muted)}
+.ck-card-empty__action{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin-top:12px;padding:0 16px;border:1px solid var(--ck-line);border-radius:14px;background:rgba(255,255,255,.06);color:var(--ck-ink);font-size:14px;font-weight:700;text-decoration:none;cursor:pointer}
+.ck-card-empty__action:active{transform:scale(.97)}
+@media (hover:hover){.ck-card-empty__action:hover{background:rgba(245,180,84,.16);border-color:rgba(245,180,84,.4)}}

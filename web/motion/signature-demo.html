@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Signature Motion Demo — Cooker</title>
+<style>
+:root{
+  --bg:#0b0c10; --ink:#f5f7fb; --muted:#a3abbd; --dim:#8892a0;
+  --acc:#f5b454; --acc2:#ff8a3d; --h:220; --acc-ink:#241303;
+  --line:rgba(255,255,255,.14);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  min-height:100dvh;
+  font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  color:var(--ink);
+  background:radial-gradient(1100px 620px at 88% -12%,rgba(139,123,255,.16),transparent 62%),radial-gradient(900px 520px at -5% 12%,rgba(255,150,60,.10),transparent 58%),radial-gradient(800px 700px at 50% 112%,rgba(64,210,170,.07),transparent 62%),var(--bg);
+  background-attachment:fixed;
+  overflow-x:hidden;
+}
+#app{
+  max-width:390px;
+  margin:0 auto;
+  padding:16px;
+}
+h1{font-size:22px;font-weight:700;margin:0 0 8px}
+h2{font-size:18px;font-weight:600;margin:0 0 6px}
+p{margin:0;color:var(--muted);font-size:14.5px;line-height:1.5}
+section{margin-bottom:28px}
+.ck-section-head{margin:0 0 18px}
+.ck-section-head p{color:var(--dim);font-size:12px;font-weight:600;text-transform:uppercase}
+
+.card{
+  background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.032));
+  border:1px solid var(--line);
+  border-radius:22px;
+  backdrop-filter:blur(20px) saturate(150%);
+  -webkit-backdrop-filter:blur(20px) saturate(150%);
+  box-shadow:0 10px 34px rgba(0,0,0,.22);
+}
+.pad{padding:16px}
+.ck-feed{
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+.ck-feed .hero-card,.ck-feed .hero{
+  background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.04));
+  border-width:2px;
+  border-color:var(--acc);
+}
+.ck-feed .hero-card{
+  position:relative;
+  overflow:hidden;
+}
+.ck-feed .hero{
+  position:relative;
+  overflow:hidden;
+}
+.rcard{
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  transition:transform .15s ease,border-color .15s ease;
+}
+.rcard .cover{height:112px}
+.rcard .cover::before{width:96px;height:96px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.18),rgba(255,255,255,0) 66%);content:'';position:absolute}
+.rcard-body{padding:12px 13px 13px}
+.rcard-body h3{font-size:17px;font-weight:700;letter-spacing:-.01em;margin:0}
+.rcard .meta{margin-top:6px;font-size:12.5px;color:var(--muted)}
+.rcard .go{margin-top:8px;font-size:14px;color:var(--acc);font-weight:600}
+
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.grid > *{min-height:160px}
+
+/* Recipe feed entrance demo grid */
+.ck-feed-entrance .hero-card{z-index:1}
+.ck-feed .rcard:nth-child(n+2){margin-top:0}
+
+/* Cover (from app) */
+.cover{position:relative;display:grid;place-items:center;overflow:hidden;
+  background:radial-gradient(130% 120% at 12% 0%,hsl(var(--h,220) 82% 60% / .92) 0%,transparent 58%),radial-gradient(120% 130% at 95% 105%,hsl(calc(var(--h,220) + 52) 85% 56% / .9) 0%,transparent 60%),linear-gradient(150deg,hsl(var(--h,220) 42% 22%),hsl(calc(var(--h,220) + 40) 38% 9%));
+}
+.cover::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.32));pointer-events:none}
+.emoji{position:relative;z-index:1;font-size:64px;line-height:1;filter:drop-shadow(0 10px 24px rgba(0,0,0,.45))}
+
+/* Hero card body (from app) */
+.hero-body{padding:14px 16px 16px}
+.hero-meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.hero-meta .tag{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;background:rgba(255,255,255,.08);color:var(--muted)}
+.hero-meta .tag.acc{background:rgba(245,180,84,.13);color:var(--acc)}
+.hero-body h2{font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:0 0 4px}
+.hero-body .go{display:inline-block;margin-top:4px;font-size:14px;font-weight:600;color:var(--acc)}
+.rcard .cover{height:112px}
+.rcard .emoji{font-size:46px}
+
+/* Button styles */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:48px;padding:0 18px;border-radius:16px;
+  font-weight:700;font-size:16px;border:1px solid transparent;
+  transition:transform .12s ease,filter .15s ease,background .15s ease;
+}
+.btn:active{transform:scale(.985)}
+.btn.primary{background:linear-gradient(135deg,var(--acc),var(--acc2));color:var(--acc-ink);box-shadow:0 10px 30px rgba(245,150,60,.22)}
+.btn.ghost{background:rgba(255,255,255,.06);border-color:var(--line);color:var(--ink)}
+.btn.danger{background:rgba(255,110,110,.1);border-color:rgba(255,110,110,.26);color:#ffa3a3}
+
+/* Sheet styles */
+.ck-overlay{
+  position:fixed;inset:0;
+  display:flex;align-items:flex-end;justify-content:center;
+  background:rgba(0,0,0,0.5);
+  backdrop-filter:blur(4px);
+}
+.ck-sheet{
+  width:100%;max-width:560px;
+  background:linear-gradient(180deg,#161a26,#0e1017);
+  border:1px solid var(--line);
+  border-bottom:0;
+  border-radius:28px 28px 0 0;
+  padding:16px 20px;
+}
+.ck-sheet .handle{
+  width:40px;height:4px;border-radius:2px;
+  background:rgba(255,255,255,.2);
+  margin:6px auto 12px
+}
+.ck-sheet-btns{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.sheet-primary{order:3}
+
+/* OCR styles */
+.ck-ocr{
+  padding:16px;text-align:center;
+  border:2px dashed var(--line);
+  border-radius:16px;
+  background:rgba(255,255,255,.03);
+}
+.ck-ocr p{margin:4px 0 0;color:var(--muted)}
+.ck-ocr-state{
+  margin-top:10px;padding:12px 16px;border-radius:12px;font-weight:600
+}
+.ck-ocr-scanning .ck-ocr-state{background:rgba(245,180,84,.08);border-color:var(--acc)}
+.ck-ocr-ok .ck-ocr-state{background:rgba(74,222,128,.15);border-color:rgba(74,222,128,.32);color:#8ff0b0}
+.ck-ocr-fail .ck-ocr-state{background:rgba(255,111,111,.12);border-color:rgba(255,111,111,.26);color:#ffa3a3}
+</style>
+<link rel="stylesheet" href="signature.css">
+</head>
+<body>
+<main id="app">
+  <h1>Моменти руху Cooker</h1>
+  <p class="muted-line">CSS-only демо трьох сигнатурних анімацій</p>
+
+  <!-- 1. Recipe Feed Entrance -->
+  <section class="ck-feed-entrance">
+    <h2>1. Вхід ленти рецептів</h2>
+    <p class="ck-section-head">Hero-картка входить окремо, решта — з 24мс затримкою, максимум 8 елементів</p>
+    <div class="ck-feed">
+      <a href="#/recipe/first" class="hero-card pad">
+        <div class="cover">
+          <span class="emoji" aria-hidden="true">🍳</span>
+        </div>
+        <h3>Шеф-стайл ризотто</h3>
+        <div class="meta">15 хв · 4 порції</div>
+        <span class="go">Дивитись рецепт →</span>
+      </a>
+      <a href="#/recipe/second" class="rcard pad">
+        <div class="cover"><span class="emoji" aria-hidden="true">🥘</span></div>
+        <h3>Коронований курячий підйомний суп</h3>
+        <div class="meta">25 хв · 6 порцій</div>
+        <span class="go">Дивитись рецепт →</span>
+      </a>
+      <a href="#/recipe/third" class="rcard pad">
+        <div class="cover"><span class="emoji" aria-hidden="true">🍝</span></div>
+        <h3>Домашня паула з мініатюрами</h3>
+        <div class="meta">18 хв · 3 порції</div>
+        <span class="go">Дивитись рецепт →</span>
+      </a>
+      <a href="#/recipe/fourth" class="rcard pad">
+        <div class="cover"><span class="emoji" aria-hidden="true">🥗</span></div>
+        <h3>Сезонна салатна страва</h3>
+        <div class="meta">12 хв · 4 порції</div>
+        <span class="go">Дивитись рецепт →</span>
+      </a>
+      <a href="#/recipe/fifth" class="rcard pad">
+        <div class="cover"><span class="emoji" aria-hidden="true">🌮</span></div>
+        <h3>Традиційний тако бікіни</h3>
+        <div class="meta">30 хв · 5 порцій</div>
+        <span class="go">Дивитись рецепт →</span>
+      </a>
+      <a href="#/recipe/sixth" class="rcard pad">
+        <div class="cover"><span class="emoji" aria-hidden="true">🍲</span></div>
+        <h3>Грибний гуляш з гречкою</h3>
+        <div class="meta">40 хв · 6 порцій</div>
+        <span class="go">Дивитись рецепт →</span>
+      </a>
+      <a href="#/recipe/seventh" class="rcard pad">
+        <div class="cover"><span class="emoji" aria-hidden="true">🍕</span></div>
+        <h3>Настрипний піца з морепродуктами</h3>
+        <div class="meta">45 хв · 8 порцій</div>
+        <span class="go">Дивитись рецепт →</span>
+      </a>
+      <a href="#/recipe/eighth" class="rcard pad">
+        <div class="cover"><span class="emoji" aria-hidden="true">🥧</span></div>
+        <h3>Яблучний тарт з коришею</h3>
+        <div class="meta">55 хв · 6 порцій</div>
+        <span class="go">Дивитись рецепт →</span>
+      </a>
+    </div>
+  </section>
+
+  <!-- 2. Receipt OCR Lifecycle -->
+  <section>
+    <h2>2. OCR життєвий цикл</h2>
+    <p class="ck-section-head">Сканування → успіх/невдача. Класи: .ck-ocr, .ck-ocr-scanning, .ck-ocr-ok, .ck-ocr-fail</p>
+    <div class="ck-ocr ck-ocr-scanning">
+      <p><strong>Оберіть файл чи зробіть фото чека</strong></p>
+      <p class="muted-line">Життєвий цикл: синхронний прогін сканування → стемп ін успіх або шок у невдачу</p>
+      <div class="ck-ocr-state">Сканування... (лінійний прогін)</div>
+    </div>
+    <br>
+    <div class="ck-ocr" style="max-width:320px;margin:0 auto" onclick="this.classList.remove('ck-ocr-fail');this.classList.add('ck-ocr-ok');setTimeout(()=>{this.classList.remove('ck-ocr-ok')},2000);">
+      <p><strong>Успішний розпізнаний чек</strong></p>
+      <p class="muted-line">Клікніть щоб побачити анімацію успіху</p>
+      <div class="ck-ocr-state">✓ Розпізнано: 12 позицій, сума 487.50 грн</div>
+    </div>
+    <br>
+    <div class="ck-ocr" style="max-width:320px;margin:0 auto" onclick="this.classList.remove('ck-ocr-ok');this.classList.add('ck-ocr-fail');setTimeout(()=>{this.classList.remove('ck-ocr-fail')},2500);">
+      <p><strong>Не вдалося розпізнати чек</strong></p>
+      <p class="muted-line">Клікніть щоб побачити анімацію невдачі</p>
+      <div class="ck-ocr-state">спробувати ще</div>
+    </div>
+  </section>
+
+  <!-- 3. Bottom Sheet Choreography -->
+  <section id="sheets">
+    <h2>3. Хід листа (bottom sheet)</h2>
+    <p class="ck-section-head">Трансформація листа, фідбек 60% тривалості, кнопка підстрибує через 60мс</p>
+    <button class="btn danger sheet-trigger" type="button">Відкрити лист</button>
+  </section>
+</main>
+
+<script>
+const sheetTrigger = document.querySelector('.sheet-trigger');
+const app = document.getElementById('app');
+
+sheetTrigger.addEventListener('click', () => {
+  const overlay = document.createElement('div');
+  overlay.className = 'ck-overlay';
+  
+  const sheet = document.createElement('div');
+  sheet.className = 'ck-sheet';
+  
+  const handle = document.createElement('div');
+  handle.className = 'handle';
+  handle.setAttribute('aria-hidden', 'true');
+  
+  const title = document.createElement('h2');
+  title.textContent = 'Додати продукт до списку покупок';
+  
+  const body = document.createElement('div');
+  body.className = 'sheet-body';
+  body.innerHTML = '<p class="sheet-p">Скажіть, що купувати — система не дасть забути про необхідне.</p>';
+  
+  const btns = document.createElement('div');
+  btns.className = 'ck-sheet-btns';
+  
+  const cancel = document.createElement('button');
+  cancel.className = 'btn ghost';
+  cancel.textContent = 'Скасувати';
+  cancel.onclick = () => overlay.remove();
+  
+  const addBtn = document.createElement('button');
+  addBtn.className = 'btn primary sheet-primary';
+  addBtn.textContent = 'Додати';
+  addBtn.onclick = () => { addBtn.disabled = true; addBtn.textContent = 'Додаю...'; setTimeout(() => overlay.remove(), 1200); };
+  
+  btns.append(cancel, addBtn);
+  sheet.append(handle, title, body, btns);
+  overlay.appendChild(sheet);
+  document.body.appendChild(overlay);
+  
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) overlay.remove();
+  });
+});
+</script>
+</body>
+</html>

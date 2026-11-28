@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Cooker Motion Demo</title>
+  <link rel="stylesheet" href="load.css">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg:#f6f1e7; --bg2:#efe8da;
+      --cream:#f6f1e7; --paper:#fffaf0; --sand:#e8dfcc;
+      --ink:#22252a; --muted:#565a50; --dim:#6b6f63;
+      --acc:#a9502c; --acc2:#c4643f; --acc-ink:#fffaf0;
+    }
+    body { min-height: 100dvh; margin: 0; font: 17px/1.5 -apple-system, "Segoe UI Variable", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+    #app { max-width: 390px; margin: 0 auto; padding: 44px 16px 88px; }
+    .demo-badge { position: fixed; top: 0; left: 0; right: 0; height: 24px; z-index: 60; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #ffd08e; background: linear-gradient(90deg, rgba(245,180,84,.05), rgba(245,180,84,.16), rgba(245,180,84,.05)); border-bottom: 1px solid rgba(245,180,84,.22); backdrop-filter: blur(12px); }
+    .demo-badge[hidden] { display: none; }
+    .screen { display: flex; flex-direction: column; gap: 16px; }
+    .page-head { margin: 0 0 2px; }
+    .page-head h1 { font-size: 31px; line-height: 1.06; letter-spacing: -.03em; font-weight: 800; }
+    .page-head .sub { margin-top: 6px; color: var(--muted); font-size: 15px; }
+    .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--dim); }
+    .row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .between { justify-content: space-between; }
+    .small { font-size: 13px; }
+    .muted { color: var(--muted); }
+    .card { background: linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.032)); border: 1px solid rgba(34,37,42,.18); border-radius: 22px; backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%); box-shadow: 0 10px 34px rgba(0,0,0,.22); min-width: 0; }
+    .pad { padding: 18px; }
+    .card-title { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+    .empty { grid-column: 1/-1; padding: 34px 18px; text-align: center; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 14px; }
+    .empty .e { font-size: 34px; line-height: 1; }
+    .empty b { color: var(--ink); font-size: 16px; }
+    .empty .btn { margin-top: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 13px; }
+    .rcard { display: flex; flex-direction: column; overflow: hidden; transition: transform .15s ease, border-color .15s ease; }
+    .rcard .cover { height: 112px; }
+    .rcard .cover { background: linear-gradient(100deg, rgba(255,255,255,.05) 30%, rgba(255,255,255,.08) 50%, rgba(255,255,255,.05) 70%); background-size: 200% 100%; }
+    .cta { position: fixed; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 20; display: flex; justify-content: center; padding: 10px 20px; background: rgba(10,12,18,.88); border-top: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%); }
+    .cta .btn { max-width: 300px; width: 100%; }
+  </style>
+</head>
+<body>
+  <label class="demo-badge" for="demo-toggle">Сервіс cooker — демо-режим</label>
+  <input type="checkbox" id="demo-toggle" hidden>
+
+  <div id="app">
+    <div class="screen">
+      <div class="page-head">
+        <h1>Обираємо сторівку на сьогодні</h1>
+        <p class="sub">Спеціальні пропозиції, які вам полубляться</p>
+      </div>
+
+      <!-- Skeleton cards -->
+      <div class="grid">
+        <article class="rcard m-load-skel"><div class="cover"></div><div class="rcard-body"><h3 class="rcard-body-title">Борщ</h3><div class="rcard-body-meta">15′</div></div></article>
+        <article class="rcard m-load-skel"><div class="cover"></div><div class="rcard-body"><h3 class="rcard-body-title">Пельмежі</h3><div class="rcard-body-meta">20′</div></div></article>
+        <article class="rcard m-load-skel"><div class="cover"></div><div class="rcard-body"><h3 class="rcard-body-title">Салат</h3><div class="rcard-body-meta">10′</div></div></article>
+        <article class="rcard m-load-skel"><div class="cover"></div><div class="rcard-body"><h3 class="rcard-body-title">Суп</h3><div class="rcard-body-meta">12′</div></div></article>
+        <article class="rcard m-load-skel"><div class="cover"></div><div class="rcard-body"><h3 class="rcard-body-title">Компот</h3><div class="rcard-body-meta">8′</div></div></article>
+      </div>
+
+      <!-- Empty state placeholder (no recipes yet) -->
+      <aside class="empty m-load-empty">
+        <svg aria-hidden="true" viewBox="0 0 100 100"><path class="e" d="M50 5 L45 15 L55 15 Z M50 95 L45 85 L55 85 Z M10 50 Q 25 30 40 50 Q 55 70 70 50 Q 85 30 100 50 Q 75 70 50 95 Z"/></svg>
+        <span class="e">На сьогодні страва не обрана</span>
+        <a class="btn m-load-pulse" href="#" style="color: var(--acc);">Обрати в плані</a>
+      </aside>
+
+      <!-- Generate/sync button -->
+      <button class="m-load-btn" id="generateBtn" aria-label="Генерировать рецепт">
+        <span>Генерирувати</span>
+        <span class="m-load-progress"></span>
+      </button>
+
+      <!-- Pull-to-refresh tab -->
+      <div class="m-load-pull-tab" id="pullTab" aria-label="Подолайте вниз, щоб оновити">Подолайте вниз, щоб оновити</div>
+    </div>
+  </div>
+
+  <script>
+    // Demo interaction: toggle empty/have-data
+    const btn = document.getElementById('generateBtn');
+    const empty = document.querySelector('.empty');
+    const skeletons = document.querySelectorAll('.m-load-skel');
+    const pullTab = document.getElementById('pullTab');
+
+    btn.addEventListener('click', () => {
+      btn.classList.add('is-loading');
+      btn.disabled = true;
+      btn.style.setProperty('--progress-width', '100%');
+      btn.style.setProperty('--progress-done', '1');
+
+      // Simulate async and show content after 1.2s
+      setTimeout(() => {
+        btn.classList.remove('is-loading');
+        btn.classList.add('is-done');
+        btn.disabled = false;
+        skeletons.forEach(el => el.style.display = 'none');
+        empty.style.display = 'none';
+        btn.style.display = 'none';
+        pullTab.style.display = 'none';
+      }, 1200);
+    });
+
+    // Pull-tab curl on click (future gesture)
+    pullTab.addEventListener('click', () => {
+      pullTab.classList.toggle('is-curled');
+    });
+  </script>
+</body>
+</html>

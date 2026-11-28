@@ -1,0 +1,20 @@
+# secrets and runtime state
+.env
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# heavy or generated
+vendor/
+target/
+web/assets/dishes/raw/
+reports/screens/
+__pycache__/
+*.pyc
+web/screenshot*.png
+
+# personal fiscal receipts (card numbers, NIP, transactions) — never in git
+чеки/
+reports/council/
+.venv/

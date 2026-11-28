@@ -1,0 +1,72 @@
+/* receipt.css — paper-out-of-a-till lifecycle, 390px light paper UI.
+   States: is-scanning / is-ok / is-fail on .m-receipt, is-tearing on .receipt.
+   Transform/opacity/clip-path only; the 1.6s scan loop is the one long loop. */
+:root{
+  --m-receipt-paper:#f4f0e4;--m-receipt-ink:#221e18;--m-receipt-rule:#a9a08a;
+  --m-receipt-red:#a33b2b;
+  --m-receipt-out:cubic-bezier(.22,1,.36,1);--m-receipt-in:cubic-bezier(.3,0,1,1);
+}
+@property --m-receipt-total{syntax:"<integer>";inherits:true;initial-value:0}
+
+/* capture: dashed frame + travelling dash while uploading */
+.m-receipt .capture{position:relative;overflow:hidden;border:2px dashed var(--m-receipt-rule)}
+.m-receipt .capture::before{content:"";position:absolute;left:-12px;right:0;bottom:0;height:2px;opacity:0;pointer-events:none;background:repeating-linear-gradient(90deg,var(--m-receipt-ink) 0 6px,transparent 6px 12px)}
+@keyframes m-receipt-dash{to{transform:translateX(12px)}}
+.m-receipt.is-scanning .capture::before{opacity:1;animation:m-receipt-dash 1.6s linear infinite}
+
+/* OCR: 2px beam + three ink dots, 1.6s */
+.m-receipt .capture::after{content:"";position:absolute;inset:0;opacity:0;pointer-events:none;background:linear-gradient(180deg,var(--m-receipt-ink) 0 2px,transparent 2px)}
+.m-receipt .capture .sub::after{content:"";display:inline-block;width:18px;height:4px;margin-left:6px;vertical-align:middle;opacity:0;background:radial-gradient(circle at 2px 2px,var(--m-receipt-ink) 0 2px,transparent 2.5px) 0 0/8px 4px repeat-x}
+@keyframes m-receipt-beam{from{transform:translateY(-100%)}to{transform:translateY(100%)}}
+@keyframes m-receipt-dots{0%,100%{opacity:.25}50%{opacity:1}}
+.m-receipt.is-scanning .capture::after{opacity:1;animation:m-receipt-beam 1.6s linear infinite}
+.m-receipt.is-scanning .capture .sub::after{animation:m-receipt-dots 1.6s ease-in-out infinite}
+
+/* receipt list first paint: 20ms stagger, capped at 12 rows */
+@keyframes m-receipt-row-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.m-receipt .r-list>.receipt:not(.is-tearing){animation:m-receipt-row-in 220ms var(--m-receipt-out) var(--m-receipt-d,0ms) both}
+.m-receipt .r-list>.receipt:nth-child(2){--m-receipt-d:20ms}
+.m-receipt .r-list>.receipt:nth-child(3){--m-receipt-d:40ms}
+.m-receipt .r-list>.receipt:nth-child(4){--m-receipt-d:60ms}
+.m-receipt .r-list>.receipt:nth-child(5){--m-receipt-d:80ms}
+.m-receipt .r-list>.receipt:nth-child(6){--m-receipt-d:100ms}
+.m-receipt .r-list>.receipt:nth-child(7){--m-receipt-d:120ms}
+.m-receipt .r-list>.receipt:nth-child(8){--m-receipt-d:140ms}
+.m-receipt .r-list>.receipt:nth-child(9){--m-receipt-d:160ms}
+.m-receipt .r-list>.receipt:nth-child(10){--m-receipt-d:180ms}
+.m-receipt .r-list>.receipt:nth-child(11){--m-receipt-d:200ms}
+.m-receipt .r-list>.receipt:nth-child(n+12){--m-receipt-d:220ms}
+
+/* success: printed slip, once — new receipt is first (unshifted) */
+@keyframes m-receipt-print{from{clip-path:inset(0 0 100% 0);transform:translateY(-6px)}to{clip-path:inset(0 0 0 0);transform:none}}
+.m-receipt.is-ok .r-list>.receipt:first-child:not(.is-tearing){animation:m-receipt-print 340ms var(--m-receipt-out) 0ms both}
+
+/* failure: 2 cycles of 4px shake + red stamp 1.2 -> 1 in 200ms */
+.m-receipt .cap-ico{position:relative}
+@keyframes m-receipt-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+@keyframes m-receipt-stamp{from{opacity:0;transform:scale(1.2) rotate(-8deg)}to{opacity:1;transform:scale(1) rotate(-8deg)}}
+.m-receipt.is-fail .capture{animation:m-receipt-shake 200ms ease-in-out 2 both}
+.m-receipt.is-fail .cap-ico::after{content:"ПОМИЛКА";position:absolute;inset:-8px -12px;display:grid;place-items:center;border:2px solid var(--m-receipt-red);background:var(--m-receipt-paper);color:var(--m-receipt-red);font:700 9px/1 monospace;letter-spacing:.02em;pointer-events:none;animation:m-receipt-stamp 200ms var(--m-receipt-out) both}
+
+/* tear: two paper halves, ±10px, 240ms; the row box itself never changes */
+.m-receipt .receipt{position:relative}
+.m-receipt .receipt.is-tearing::before,.m-receipt .receipt.is-tearing::after{content:"";position:absolute;left:0;right:0;height:50%;z-index:0;pointer-events:none;background:var(--m-receipt-paper);border:1px solid var(--m-receipt-rule);animation-duration:240ms;animation-timing-function:var(--m-receipt-in);animation-fill-mode:both}
+.m-receipt .receipt.is-tearing::before{top:0;clip-path:polygon(0 0,100% 0,100% 92%,0 100%);animation-name:m-receipt-tear-top}
+.m-receipt .receipt.is-tearing::after{bottom:0;clip-path:polygon(0 6%,100% 0,100% 100%,0 100%);animation-name:m-receipt-tear-bottom}
+.m-receipt .receipt.is-tearing>*{position:relative;z-index:1;animation:m-receipt-hide 240ms both}
+@keyframes m-receipt-tear-top{to{transform:translateY(-10px);opacity:0}}
+@keyframes m-receipt-tear-bottom{to{transform:translateY(10px);opacity:0}}
+@keyframes m-receipt-hide{to{opacity:0}}
+
+/* detail total: count up once; target is an inline integer --m-receipt-target */
+@keyframes m-receipt-count{from{--m-receipt-total:0}to{--m-receipt-total:var(--m-receipt-target,0)}}
+.m-receipt .total-card .m-receipt-count{--m-receipt-total:0;animation:m-receipt-count 340ms var(--m-receipt-out) both;font-size:0}
+.m-receipt .total-card .m-receipt-count::after{counter-reset:m-receipt-n var(--m-receipt-total);content:counter(m-receipt-n) " zł";font-size:30px;font-variant-numeric:tabular-nums}
+
+/* reduced motion: end states only, no movement */
+@media (prefers-reduced-motion:reduce){
+  .m-receipt *,.m-receipt *::before,.m-receipt *::after{animation:none!important;transition:none!important}
+  .m-receipt .capture::before,.m-receipt .capture::after,.m-receipt.is-scanning .capture::after,.m-receipt .capture .sub::after{opacity:0!important}
+  .m-receipt .receipt.is-tearing::before,.m-receipt .receipt.is-tearing::after{display:none}
+  .m-receipt .total-card .m-receipt-count{--m-receipt-total:var(--m-receipt-target,0)}
+}

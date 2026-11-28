@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Receipt motion — Cooker</title>
+<link rel="stylesheet" href="receipt.css">
+<style>
+:root{--paper:#f4f0e4;--ink:#221e18;--rule:#a9a08a;--red:#a33b2b}
+*{box-sizing:border-box}
+body{max-width:390px;margin:0 auto;padding:16px 16px 40px;background:#e9e4d5;color:var(--ink);font:14px/1.4 ui-monospace,"Consolas",monospace}
+h1{font-size:20px;margin:0 0 2px}h2{font-size:10px;letter-spacing:.16em;text-transform:uppercase;margin:22px 0 8px;color:#6a6354}
+.hint{margin:0;color:#6a6354;font-size:12px}
+section{display:block}
+.card{background:var(--paper);border:1px solid var(--rule);box-shadow:2px 2px 0 rgba(34,30,24,.16);padding:12px}
+.capture{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px}
+.cap-ico{width:48px;height:48px;flex:none;display:grid;place-items:center;border:1px solid var(--rule);font-size:20px}
+.capture b{display:block;font-size:14px}
+.capture .sub{display:block;font-size:11px;color:#6a6354}
+.chev{margin-left:auto;font-size:18px;color:#6a6354}
+.row{display:flex;gap:8px;margin-top:10px}
+.btn{min-height:40px;padding:0 10px;border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);font:700 11px/1 ui-monospace,monospace;text-transform:uppercase;cursor:pointer}
+.btn:active{transform:translate(1px,1px)}
+.r-list{display:flex;flex-direction:column;gap:10px}
+.receipt{display:flex;align-items:center;gap:10px;min-height:74px}
+.store-dot{width:38px;height:38px;flex:none;display:grid;place-items:center;border:1.5px solid var(--ink);font-weight:800}
+.r-main{flex:1;min-width:0}
+.r-main b{display:block;font-size:13px;text-transform:uppercase}
+.r-main span{font-size:11px;color:#6a6354}
+.r-right b{font-size:13px;font-variant-numeric:tabular-nums}
+.x{width:34px;height:34px;flex:none;border:1px solid var(--rule);background:transparent;color:var(--red);font-size:17px;cursor:pointer}
+.eyebrow{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#6a6354}
+.big-money{margin-top:4px}
+</style>
+</head>
+<body>
+<div class="m-receipt" id="app">
+  <h1>Чеки · lifecycle</h1>
+  <p class="hint">Папір виходить із каси: скан → друк → розрив.</p>
+
+  <section>
+    <h2>1 · Сканування та помилка</h2>
+    <button class="card capture" id="cap" type="button">
+      <span class="cap-ico" aria-hidden="true">📷</span>
+      <span><b>Сфотографувати чек</b><span class="sub">Камера або галерея · JPG, PNG</span></span>
+      <span class="chev" aria-hidden="true">›</span>
+    </button>
+    <div class="row">
+      <button class="btn" id="btn-scan" type="button">Сканувати 1.6 s</button>
+      <button class="btn" id="btn-fail" type="button">Помилка</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>2 · Список чеків</h2>
+    <div class="r-list" id="list">
+      <div class="card receipt">
+        <span class="store-dot" aria-hidden="true">А</span>
+        <span class="r-main"><b>Ашан</b><span>12 лис · 4 позиції</span></span>
+        <span class="r-right"><b>187,40 zł</b></span>
+        <button class="x" type="button" aria-label="Видалити чек">×</button>
+      </div>
+      <div class="card receipt">
+        <span class="store-dot" aria-hidden="true">Ж</span>
+        <span class="r-main"><b>Жабка</b><span>10 лис · 2 позиції</span></span>
+        <span class="r-right"><b>42,90 zł</b></span>
+        <button class="x" type="button" aria-label="Видалити чек">×</button>
+      </div>
+      <div class="card receipt">
+        <span class="store-dot" aria-hidden="true">С</span>
+        <span class="r-main"><b>Спар</b><span>8 лис · 7 позицій</span></span>
+        <span class="r-right"><b>96,15 zł</b></span>
+        <button class="x" type="button" aria-label="Видалити чек">×</button>
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn" id="btn-add" type="button">Додати чек</button>
+      <button class="btn" id="btn-tear" type="button">Розірвати перший</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>3 · Деталі · сума</h2>
+    <div class="card pad total-card">
+      <span class="eyebrow">Разом за чеком</span>
+      <div class="big-money"><span class="m-receipt-count" style="--m-receipt-target:187" aria-label="187,40 zł">187,40 zł</span></div>
+    </div>
+    <div class="row"><button class="btn" id="btn-count" type="button">Відкрити ще раз</button></div>
+  </section>
+</div>
+<script>
+const app = document.getElementById('app');
+const list = document.getElementById('list');
+let timer = 0;
+function reset(){ clearTimeout(timer); app.classList.remove('is-scanning','is-ok','is-fail'); }
+function row(store, date, total){
+  // shortcut: innerHTML holds static literals only, never user input; upgrade to DOM nodes if data becomes dynamic
+  const el = document.createElement('div');
+  el.className = 'card receipt';
+  el.innerHTML = '<span class="store-dot" aria-hidden="true">' + store[0] + '</span>'+
+    '<span class="r-main"><b>'+store+'</b><span>'+date+'</span></span>'+
+    '<span class="r-right"><b>'+total+'</b></span>'+
+    '<button class="x" type="button" aria-label="Видалити чек">×</button>';
+  el.querySelector('.x').onclick = () => {
+    if (el.classList.contains('is-tearing')) return;
+    el.classList.add('is-tearing');
+    setTimeout(() => el.remove(), 240); // remove only after the tear ends
+  };
+  return el;
+}
+function ok(){
+  list.prepend(row('НОВИЙ МАГАЗИН','сьогодні · 3 позиції','187,40 zł'));
+  app.classList.add('is-ok');
+  timer = setTimeout(() => app.classList.remove('is-ok'), 500);
+}
+document.getElementById('btn-scan').onclick = () => {
+  reset(); app.classList.add('is-scanning');
+  timer = setTimeout(() => { app.classList.remove('is-scanning'); ok(); }, 1600);
+};
+document.getElementById('btn-fail').onclick = () => {
+  reset(); app.classList.add('is-fail');
+  timer = setTimeout(() => app.classList.remove('is-fail'), 1500);
+};
+document.getElementById('btn-add').onclick = () => { reset(); ok(); };
+document.getElementById('btn-tear').onclick = () => {
+  const r = list.querySelector('.receipt:not(.is-tearing)');
+  if (r) r.querySelector('.x').click();
+};
+document.getElementById('btn-count').onclick = () => {
+  const c = document.querySelector('.m-receipt-count');
+  c.style.animation = 'none'; void c.offsetWidth; c.style.animation = '';
+};
+</script>
+</body>
+</html>

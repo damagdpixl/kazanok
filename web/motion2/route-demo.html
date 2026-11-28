@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>m-route — демо</title>
+<style>
+:root{color-scheme:light;--paper:#fffaf0;--cream:#f6f1e7;--sand:#e8dfcc;--ink:#22252a;--muted:#565a50;
+  --dim:#6b6f63;--terra:#a9502c;--sage:#4f6044;--tabbar:62px}
+*{box-sizing:border-box}
+body{margin:0 auto;width:390px;max-width:100%;min-height:100dvh;
+  background:radial-gradient(rgba(34,37,42,.075) 1px,transparent 1.2px) 0 0/22px 22px,var(--cream);
+  color:var(--ink);font:16px/1.5 "Trebuchet MS",Verdana,sans-serif}
+.demo-bar{position:sticky;top:0;z-index:40;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;
+  padding:8px 14px;background:var(--cream);border-bottom:2px solid var(--ink)}
+.demo-bar .eyebrow{font:800 11px/1.2 Verdana,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.drow{display:flex;align-items:center;gap:8px;margin-left:auto}
+.demo-bar .state{flex:1 0 100%;font-size:11.5px;font-weight:700;line-height:1.3;color:var(--ink)}
+.dbtn{width:34px;height:34px;border:2px solid var(--ink);background:var(--paper);box-shadow:2px 2px 0 var(--ink);
+  font:800 15px/1 ui-rounded,Arial,sans-serif;color:var(--ink)}
+.dchk{display:flex;align-items:center;gap:5px;font-size:11.5px;line-height:1;font-weight:700;color:var(--muted)}
+.dchk input{margin:0;accent-color:var(--terra)}
+#app{padding:16px 18px 150px}
+.screen{display:flex;flex-direction:column;gap:16px}
+.page-head h1{font:900 31px/1.04 ui-rounded,"Segoe UI Black",Arial,sans-serif;letter-spacing:-.025em}
+.page-head .sub{margin-top:6px;font-size:14.5px;color:var(--muted)}
+.card{display:block;position:relative;background:var(--paper);border:2px solid var(--ink);border-radius:3px;
+  box-shadow:10px 10px 0 var(--ink);transform:rotate(var(--tilt,-1.2deg));color:inherit;text-decoration:none}
+.screen>.card:nth-child(2n),.grid>.card:nth-child(2n),.qa-grid>.card:nth-child(2n){--tilt:.8deg}
+.pad{display:block;padding:15px}
+.cover{display:grid;place-items:center;height:112px;background:hsl(var(--h,28) 26% 86%);
+  border-bottom:2px solid var(--ink);overflow:hidden}
+.emoji{font-size:42px;line-height:1;filter:grayscale(1) contrast(1.4) brightness(.62);mix-blend-mode:multiply}
+.hero .cover{height:150px}.hero .emoji{font-size:56px}
+.hero h2{font:900 24px/1.1 ui-rounded,Arial,sans-serif;margin:8px 0 0}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{border:2px solid var(--ink);border-radius:2px;padding:2px 7px;font-size:11.5px;font-weight:700;background:var(--sand)}
+.tag.acc{background:var(--terra);color:var(--paper)}
+.go{display:inline-block;margin-top:9px;color:var(--terra);font-size:13.5px;font-weight:700}
+.qa-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.qa{display:flex;align-items:center;gap:9px;padding:11px}
+.ico{width:34px;height:34px;flex:none;display:grid;place-items:center;border:2px solid var(--ink);
+  border-radius:3px;box-shadow:2px 2px 0 var(--ink);background:var(--paper);filter:grayscale(1)}
+.qa b{display:block;font-size:14.5px}
+.qa .sub{display:block;font-size:12px;color:var(--muted)}
+.eyebrow{font-size:11.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.big-money{display:block;margin-top:4px;font:900 30px/1 ui-rounded,Arial,sans-serif;letter-spacing:-.03em}
+.muted-line{display:block;margin-top:8px;font-size:13.5px;color:var(--muted)}
+.card-title{display:block;font:900 16px/1.2 ui-rounded,Arial,sans-serif;margin-bottom:6px}
+.input{width:100%;min-height:46px;padding:0 12px;border:2px solid var(--ink);border-radius:3px;
+  background:var(--cream);color:var(--ink);font:16px "Trebuchet MS",Verdana,sans-serif}
+.chips{display:flex;gap:8px}
+.chip{min-height:38px;padding:0 13px;border:2px solid var(--ink);background:var(--paper);
+  box-shadow:3px 3px 0 var(--ink);font:800 13px ui-rounded,Arial,sans-serif}
+.chip[aria-pressed="true"]{background:var(--sage);color:var(--paper)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.rcard-body{display:block;padding:10px 11px 12px}
+.rcard h3{font:900 14.5px/1.2 ui-rounded,Arial,sans-serif}
+.meta{display:block;margin-top:4px;font-size:12px;color:var(--muted)}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.iconbtn{width:44px;height:44px;display:grid;place-items:center;border:2px solid var(--ink);border-radius:3px;
+  background:var(--paper);box-shadow:3px 3px 0 var(--ink);font-size:18px;color:var(--ink);text-decoration:none}
+.ctx{font-size:11.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.rhero .cover{height:170px}.rhero-body{display:block;padding:13px 16px 16px}
+.rhero h1{font:900 26px/1.08 ui-rounded,Arial,sans-serif;margin:8px 0 0}
+.seg{display:flex;gap:4px;padding:4px;border:2px solid var(--ink);border-radius:3px;background:var(--sand);
+  box-shadow:4px 4px 0 var(--ink)}
+.seg-btn{flex:1;min-height:40px;border:2px solid transparent;border-radius:2px;background:none;
+  font:800 14px ui-rounded,Arial,sans-serif;color:var(--muted)}
+.seg-btn[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.ing{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:2px dotted rgba(34,37,42,.22);font-size:15px}
+.ing:last-child{border-bottom:0}
+.ing-qty{font-weight:800;white-space:nowrap}
+.steps{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:14px;color:var(--muted)}
+.cta{position:fixed;left:0;right:0;bottom:calc(var(--tabbar) + env(safe-area-inset-bottom));z-index:20;
+  width:390px;max-width:100%;margin:0 auto;padding:9px 18px;background:var(--cream);border-top:2px solid var(--ink)}
+.btn{width:100%;min-height:46px;border:2px solid var(--ink);border-radius:3px;background:var(--terra);
+  box-shadow:4px 4px 0 var(--ink);font:900 15px ui-rounded,Arial,sans-serif;color:var(--paper)}
+.plan-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:2px dotted rgba(34,37,42,.2)}
+.plan-row:last-child{border-bottom:0}
+.plan-row.today{box-shadow:inset 4px 0 0 var(--terra)}
+.plan-day{width:44px;flex:none;text-align:center;font-size:11.5px;color:var(--dim)}
+.plan-day b{display:block;font:900 13px/1.2 ui-rounded,Arial,sans-serif;color:var(--ink)}
+.plan-emoji{width:34px;height:34px;flex:none;display:grid;place-items:center;border:2px solid var(--ink);
+  border-radius:3px;background:hsl(var(--h,28) 26% 86%);filter:grayscale(1);font-size:16px}
+.plan-name{flex:1;min-width:0;font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;width:390px;max-width:100%;margin:0 auto;
+  display:flex;gap:5px;padding:8px 7px calc(6px + env(safe-area-inset-bottom));
+  background:var(--cream);border-top:2px solid var(--ink)}
+.tab{flex:1;min-height:46px;display:flex;align-items:center;justify-content:center;border:2px solid var(--ink);
+  border-radius:4px;background:var(--paper);box-shadow:0 3px 0 var(--ink);font-size:12px;font-weight:700;
+  color:var(--ink);text-decoration:none}
+.tab[aria-current="page"]{background:var(--sage);color:var(--paper);transform:translateY(-3px);box-shadow:0 6px 0 var(--ink)}
+</style>
+<link rel="stylesheet" href="route.css">
+</head>
+<body>
+
+<div class="demo-bar">
+  <span class="eyebrow">m-route</span>
+  <span class="drow">
+    <button class="dbtn" id="prev" type="button" aria-label="Назад">←</button>
+    <button class="dbtn" id="next" type="button" aria-label="Вперед">→</button>
+    <label class="dchk"><input type="checkbox" id="anim" checked> анімація</label>
+  </span>
+  <span class="state" id="state">старт · без класів</span>
+</div>
+
+<main id="app" aria-live="polite"></main>
+
+<nav class="tabs" aria-label="Розділи">
+  <a class="tab" data-tab="today" href="#/today">Сьогодні</a>
+  <a class="tab" data-tab="recipes" href="#/recipes">Рецепти</a>
+  <a class="tab" data-tab="plan" href="#/plan">План</a>
+</nav>
+
+<script>
+const app = document.getElementById('app');
+const stateEl = document.getElementById('state');
+const animEl = document.getElementById('anim');
+const tabs = [...document.querySelectorAll('.tab')];
+const RING = ['today', 'recipes', 'recipe/borsch', 'plan'];
+const TITLES = {today: 'Сьогодні', recipes: 'Рецепти', 'recipe/borsch': 'Рецепт', plan: 'План'};
+const depthOf = k => k.startsWith('recipe/') ? 1 : 0;
+const href = k => `href="#/${k}" data-go="${k}"`;
+
+const tpl = html => {          // static templates from this file only, never user input
+  const t = document.createElement('template');
+  t.innerHTML = html.trim();
+  return t.content.firstElementChild;
+};
+const rcard = (h, emoji, title, meta, to) => `
+  <${to ? 'a' : 'div'} class="card rcard" ${to ? href(to) : ''} style="--h:${h}">
+    <span class="cover"><span class="emoji">${emoji}</span></span>
+    <span class="rcard-body"><h3>${title}</h3><span class="meta">${meta}</span></span>
+  </${to ? 'a' : 'div'}>`;
+const ing = (name, qty) => `<div class="ing"><span>${name}</span><span class="ing-qty">${qty}</span></div>`;
+const planRow = (wd, date, emoji, name, h, today) => `
+  <div class="plan-row${today ? ' today' : ''}">
+    <div class="plan-day"><b>${wd}</b>${date}</div>
+    <span class="plan-emoji" style="--h:${h}">${emoji}</span>
+    <span class="plan-name">${name}</span>
+  </div>`;
+
+const SCREENS = {
+  today: () => tpl(`
+    <div class="screen">
+      <header class="page-head"><h1>Сьогодні</h1><p class="sub">субота, 28 листопада</p></header>
+      <a class="card hero" ${href('recipe/borsch')} style="--h:18">
+        <span class="cover"><span class="emoji">🍲</span></span>
+        <span class="pad">
+          <span class="tags"><span class="tag acc">солоне</span><span class="tag">~90 хв</span><span class="tag">4 порції</span></span>
+          <h2>Борщ</h2>
+          <span class="go">Дивитись рецепт →</span>
+        </span>
+      </a>
+      <div class="qa-grid">
+        <a class="card qa" ${href('recipes')}><span class="ico">📖</span><span><b>Рецепти</b><span class="sub">12 у колекції</span></span></a>
+        <a class="card qa" ${href('plan')}><span class="ico">🗓</span><span><b>План</b><span class="sub">5 страв</span></span></a>
+      </div>
+      <section class="card pad">
+        <span class="eyebrow">Витрати за листопад</span>
+        <span class="big-money">1 248,60 zł</span>
+        <span class="muted-line">48 чеків · молочне та овочі — половина суми.</span>
+      </section>
+    </div>`),
+
+  recipes: () => tpl(`
+    <div class="screen">
+      <header class="page-head"><h1>Рецепти</h1><p class="sub">12 рецептів</p></header>
+      <input class="input" type="search" placeholder="Пошук рецепта…" aria-label="Пошук рецепта">
+      <div class="chips">
+        <button class="chip" type="button" aria-pressed="true">Всі</button>
+        <button class="chip" type="button">Солоні</button>
+        <button class="chip" type="button">Солодкі</button>
+      </div>
+      <div class="grid">
+        ${rcard(18, '🍲', 'Борщ', '~90 хв · 4 порції', 'recipe/borsch')}
+        ${rcard(120, '🍝', 'Паста Карбонара', '~30 хв · 2 порції')}
+        ${rcard(40, '🥞', 'Сирники', '~20 хв · 2 порції')}
+        ${rcard(90, '🥗', 'Грецький салат', '~15 хв · 2 порції')}
+      </div>
+    </div>`),
+
+  'recipe/borsch': () => tpl(`
+    <div class="screen recipe">
+      <div class="topbar">
+        <a class="iconbtn" ${href('recipes')} aria-label="Назад до рецептів">←</a>
+        <span class="ctx">Рецепт</span>
+      </div>
+      <div class="card rhero" style="--h:18">
+        <span class="cover"><span class="emoji">🍲</span></span>
+        <span class="rhero-body">
+          <span class="tags"><span class="tag acc">солоне</span><span class="tag">~90 хв</span><span class="tag">4 порції</span></span>
+          <h1>Борщ</h1>
+        </span>
+      </div>
+      <div class="seg">
+        <button class="seg-btn" type="button" aria-pressed="true">×1</button>
+        <button class="seg-btn" type="button">×2</button>
+        <button class="seg-btn" type="button">×4</button>
+      </div>
+      <section class="card pad">
+        <span class="card-title">Інгредієнти</span>
+        ${ing('яловичина', '500 г')}${ing('буряк', '2 шт')}${ing('капуста', '300 г')}${ing('сметана', '100 г')}
+      </section>
+      <section class="card pad">
+        <span class="card-title">Приготування</span>
+        <ol class="steps">
+          <li>Залий м’ясо 2 л води, вари 60 хвилин, знімаючи піну.</li>
+          <li>Додай картоплю і капусту, вари 10 хвилин.</li>
+          <li>Додай засмажку з буряка, моркви й томатної пасти.</li>
+        </ol>
+      </section>
+      <div class="cta"><button class="btn" type="button">Додати в список покупок</button></div>
+    </div>`),
+
+  plan: () => tpl(`
+    <div class="screen">
+      <header class="page-head"><h1>План</h1><p class="sub">25 листопада – 1 грудня</p></header>
+      <div class="card plan">
+        ${planRow('Пн', '25 лис', '🍝', 'Паста Карбонара', 120)}
+        ${planRow('Вт', '26 лис', '🥗', 'Грецький салат', 90)}
+        ${planRow('Ср', '27 лис', '🍄', 'Грибний суп', 40)}
+        ${planRow('Чт', '28 лис', '🍲', 'Борщ', 18, true)}
+        ${planRow('Пт', '29 лис', '🍗', 'Курка теріякі', 30)}
+      </div>
+      <section class="card pad">
+        <span class="eyebrow">Тиждень</span>
+        <span class="muted-line">5 страв · 3 з них уже в списку покупок.</span>
+      </section>
+    </div>`)
+};
+
+let cur = '';
+let depth = 0;
+let ghost = null;
+let exitT = 0;
+let clearT = 0;
+
+function nav(key) {
+  if (!SCREENS[key] || key === cur) return;
+  const to = depthOf(key);
+  const dir = to - depth;
+  const anim = animEl.checked;
+  const from = cur ? TITLES[cur] : 'старт';
+
+  clearTimeout(exitT);
+  if (ghost) { ghost.remove(); ghost = null; }
+  const old = app.firstElementChild;
+  if (old) {
+    if (anim) {
+      old.classList.add('m-route-out');
+      ghost = old;
+      exitT = setTimeout(() => { old.remove(); ghost = null; }, 90);
+    } else {
+      old.remove();
+    }
+  }
+
+  clearTimeout(clearT);
+  if (anim) {
+    app.classList.toggle('m-route-fwd', dir > 0);
+    app.classList.toggle('m-route-back', dir < 0);
+    app.classList.add('m-route');
+    clearT = setTimeout(() => app.classList.remove('m-route', 'm-route-fwd', 'm-route-back'), 220);
+  } else {
+    app.classList.remove('m-route', 'm-route-fwd', 'm-route-back');
+  }
+
+  app.append(SCREENS[key]());
+  cur = key;
+  depth = to;
+  stateEl.textContent = from + ' → ' + TITLES[key] + ' · ' +
+    (dir > 0 ? 'вперед +8px' : dir < 0 ? 'назад −8px' : 'без зсуву');
+  const tab = key === 'recipe/borsch' ? 'recipes' : key;
+  tabs.forEach(t => t.dataset.tab === tab ? t.setAttribute('aria-current', 'page') : t.removeAttribute('aria-current'));
+  scrollTo(0, 0);
+}
+
+app.addEventListener('click', e => {
+  const a = e.target.closest('[data-go]');
+  if (!a) return;
+  e.preventDefault();
+  nav(a.dataset.go);
+});
+tabs.forEach(t => t.addEventListener('click', e => { e.preventDefault(); nav(t.dataset.tab); }));
+document.getElementById('next').onclick = () => nav(RING[(RING.indexOf(cur) + 1) % RING.length]);
+document.getElementById('prev').onclick = () => nav(RING[(RING.indexOf(cur) - 1 + RING.length) % RING.length]);
+animEl.onchange = () => {
+  if (!animEl.checked) app.classList.remove('m-route', 'm-route-fwd', 'm-route-back');
+  stateEl.textContent = animEl.checked ? 'анімація увімкнена' : 'класи не додаються · кінцевий макет';
+};
+
+app.append(SCREENS.today());
+cur = 'today';
+tabs[0].setAttribute('aria-current', 'page');
+</script>
+</body>
+</html>

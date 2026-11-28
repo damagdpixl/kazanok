@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cooker — кіт полів вводу</title>
+<link rel="stylesheet" href="inputs.css">
+<style>
+  body{margin:0;min-height:100dvh;background:#0b0c10;color:#f5f7fb;
+    font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+  main{width:390px;max-width:100%;box-sizing:border-box;margin:0 auto;padding:24px 20px 48px}
+  h1{font-size:24px;letter-spacing:-.02em;margin:0 0 4px}
+  p.sub{margin:0 0 24px;color:#a3acbe;font-size:13px}
+  section{margin:0 0 22px}
+  h2{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:#a3acbe;margin:0 0 10px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .note{color:#a3acbe;font-size:12px;margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Поля вводу</h1>
+  <p class="sub">Демо компонентів · 390 px · без JavaScript</p>
+
+  <section>
+    <h2>Пошук</h2>
+    <form class="ck-in-search" role="search">
+      <span class="ck-in-search__icon" aria-hidden="true"></span>
+      <input class="ck-in-search__field" type="search" name="q"
+             placeholder="Пошук рецепта…" aria-label="Пошук рецепта">
+      <button class="ck-in-search__clear" type="reset" aria-label="Очистити пошук">×</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Кількість</h2>
+    <div class="ck-in-qty">
+      <input class="ck-in-qty__num" type="number" min="0" step="1" value="2"
+             inputmode="numeric" aria-label="Кількість">
+      <span class="ck-in-qty__unit" aria-hidden="true">шт</span>
+    </div>
+    <p class="note">Стрілки +/- — нативний лічильник браузера.</p>
+  </section>
+
+  <section>
+    <h2>Тип страви</h2>
+    <div class="ck-seg" role="radiogroup" aria-label="Тип страви">
+      <div class="ck-seg__item"><input class="ck-seg__input" type="radio" name="kind" id="seg-all" checked><label class="ck-seg__label" for="seg-all">Всі</label></div>
+      <div class="ck-seg__item"><input class="ck-seg__input" type="radio" name="kind" id="seg-salty"><label class="ck-seg__label" for="seg-salty">Солоні</label></div>
+      <div class="ck-seg__item"><input class="ck-seg__input" type="radio" name="kind" id="seg-sweet"><label class="ck-seg__label" for="seg-sweet">Солодкі</label></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Інгредієнти</h2>
+    <div class="chips">
+      <span class="ck-chip">Цибуля<button class="ck-chip__x" type="button" aria-label="Видалити Цибулю"></button></span>
+      <span class="ck-chip">Олія<button class="ck-chip__x" type="button" aria-label="Видалити Олію"></button></span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Додати продукт</h2>
+    <form class="ck-in-add">
+      <input class="ck-in-add__text" type="text" placeholder="Назва продукту…" aria-label="Назва продукту">
+      <button class="ck-in-add__round" type="button" aria-label="Одиниця: грами">г</button>
+      <button class="ck-in-add__go" type="submit">Додати</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Категорія та дата</h2>
+    <div class="ck-in-field">
+      <select aria-label="Категорія">
+        <option>Овочі</option><option>Молочні</option><option>Інше</option>
+      </select>
+    </div>
+    <div class="ck-in-field" style="margin-top:10px">
+      <input type="date" value="2026-11-28" aria-label="Дата покупки">
+    </div>
+  </section>
+</main>
+</body>
+</html>

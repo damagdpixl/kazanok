@@ -1,0 +1,118 @@
+/* ============================================================
+   cooker :: kit/nav.css — harvested navigation / sheet / toast kit
+   All patterns adapted from open-source UI elements published under the MIT
+   License on uiverse.io (site footer: "All content (UI elements) on this site
+   are published under the MIT License"). Author + per-component source URL are
+   kept in the header comment of every block. CSS-only: no JS, no runtime network,
+   no external fonts/images. Targets >=44px, safe-area insets, dark surfaces.
+   ============================================================ */
+
+/* @component ck-nav-tabs | source uiverse · MIT https://uiverse.io/mymiamo/yellow-rattlesnake-26 | author mymiamo | use app-shell: adapted 5-destination bottom nav */
+.ck-nav-tabs{position:fixed;inset:auto 0 0;z-index:30;display:flex;gap:2px;
+  padding:8px 10px calc(8px + env(safe-area-inset-bottom));
+  background:var(--ck-veil,rgba(11,12,16,.82));border-top:1px solid var(--ck-line,rgba(255,255,255,.14));
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.ck-nav-tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  min-height:56px;padding:6px 4px;border-radius:16px;text-decoration:none;
+  color:var(--ck-dim,#a3acbe);font-size:11px;font-weight:700}
+.ck-nav-tab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round}
+.ck-nav-tab[aria-current=page]{color:var(--ck-acc,#f5b454);
+  background:var(--ck-acc-soft,rgba(245,180,84,.12));box-shadow:inset 0 0 0 1px rgba(245,180,84,.24)}
+.ck-nav-tab:active{transform:scale(.94)}
+
+/* @component ck-nav-pillbar | source uiverse · MIT https://uiverse.io/zanina-yassine/curly-shrimp-52 | author zanina-yassine | use recipe: adapted expanding segmented control */
+.ck-nav-pillbar{display:flex;gap:4px;padding:4px;border-radius:999px;
+  background:var(--ck-soft,rgba(255,255,255,.06));border:1px solid var(--ck-line,rgba(255,255,255,.14))}
+.ck-nav-pill{flex:1;display:grid;grid-auto-flow:column;place-items:center;gap:6px;min-height:44px;
+  padding:0 10px;border-radius:999px;text-decoration:none;color:var(--ck-muted,#b7bfd0);
+  font-size:14px;font-weight:700;
+  transition:flex-grow .16s cubic-bezier(.4,0,.2,1),background .16s,color .16s}
+.ck-nav-pill svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;
+  stroke-linecap:round;stroke-linejoin:round}
+.ck-nav-pill span{max-width:0;overflow:hidden;white-space:nowrap;opacity:0;
+  transition:max-width .16s cubic-bezier(.4,0,.2,1),opacity .16s}
+.ck-nav-pill[aria-current=page]{flex:2.6;color:var(--ck-acc-ink,#241303);
+  background:var(--ck-acc,#f5b454)}
+.ck-nav-pill[aria-current=page] span{max-width:9rem;opacity:1}
+
+/* @component ck-sheet | source uiverse · MIT https://uiverse.io/Yaya12085/foolish-dog-36 | author Yaya12085 | use plan: adapted day-picker sheet with pinned actions */
+.ck-sheet-overlay{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;
+  justify-content:center;background:rgba(4,6,12,.78)}
+.ck-sheet{width:100%;max-width:480px;max-height:84dvh;display:flex;flex-direction:column;
+  background:var(--ck-surface,#161a26);border:1px solid var(--ck-line,rgba(255,255,255,.14));
+  border-bottom:0;border-radius:22px 22px 0 0;box-shadow:0 -12px 30px rgba(0,0,0,.45)}
+.ck-sheet-grab{flex:none;width:44px;height:5px;margin:10px auto 6px;border-radius:999px;
+  background:rgba(255,255,255,.22)}
+.ck-sheet-scroll{min-height:0;padding:8px 20px 20px;overflow-y:auto;overscroll-behavior:contain}
+.ck-sheet-actions{flex:none;display:flex;gap:10px;padding:12px 20px
+  calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--ck-line,rgba(255,255,255,.14));
+  background:var(--ck-surface,#161a26)}
+.ck-sheet-actions .ck-btn{flex:1}
+.ck-btn{min-height:48px;padding:0 16px;border-radius:16px;font-size:15px;font-weight:700;
+  display:inline-flex;align-items:center;justify-content:center}
+.ck-btn-primary{color:var(--ck-acc-ink,#241303);background:var(--ck-acc,#f5b454)}
+.ck-btn-ghost{background:rgba(255,255,255,.06);border:1px solid var(--ck-line,rgba(255,255,255,.14))}
+
+/* @component ck-toast-stack | source uiverse · MIT https://uiverse.io/PriyanshuGupta28/sour-rat-57 | author PriyanshuGupta28 | use shell: adapted zero-shift stacked feedback */
+.ck-toast-stack{position:fixed;left:50%;translate:-50% 0;
+  bottom:calc(84px + env(safe-area-inset-bottom));z-index:50;
+  width:min(360px,calc(100vw - 32px));height:0;display:flex;flex-direction:column-reverse;
+  align-items:center;pointer-events:none}
+.ck-toast{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:10px;
+  padding:11px 16px;border-radius:999px;background:rgba(26,30,42,.94);
+  border:1px solid var(--ck-line,rgba(255,255,255,.14));color:var(--ck-ink,#f5f7fb);
+  font-size:13.5px;font-weight:600;box-shadow:0 12px 30px rgba(0,0,0,.45);
+  transition:transform .16s cubic-bezier(.32,.72,0,1),opacity .16s}
+.ck-toast:nth-last-child(1){transform:translateY(0);opacity:1}
+.ck-toast:nth-last-child(2){transform:translateY(calc(-100% - 8px))}
+.ck-toast:nth-last-child(3){transform:translateY(calc(-200% - 16px));opacity:.6}
+.ck-toast:nth-last-child(n+4){transform:translateY(calc(-300% - 24px));opacity:0;scale:.94}
+.ck-toast{animation:ck-toast-in .16s ease}
+@keyframes ck-toast-in{from{translate:0 12px}to{translate:0 0}}
+
+/* @component ck-nav-shrink | source uiverse · MIT https://uiverse.io/mamyapro123/funny-gecko-82 | author mamyapro123 | use lists: adapted sticky 52px shrinking header */
+.ck-nav-shrink{position:sticky;top:0;z-index:30;padding-top:env(safe-area-inset-top);
+  background:var(--ck-veil,rgba(11,12,16,.94));border-bottom:1px solid transparent}
+.ck-nav-shrink-row{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 16px}
+.ck-nav-shrink-title{font-size:18px;font-weight:800;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
+.ck-nav-shrink-kicker{font-size:11px;font-weight:700;letter-spacing:.09em;
+  text-transform:uppercase;color:var(--ck-dim,#a3acbe)}
+.ck-nav-large{padding:0 16px 14px}
+.ck-nav-large h1{font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.05}
+.ck-nav-large p{margin-top:4px;color:var(--ck-muted,#b7bfd0);font-size:14px}
+@supports (animation-timeline:scroll()){
+  .ck-nav-shrink{animation:ck-nav-settle linear both;animation-timeline:scroll(root block);
+    animation-range:0 72px}
+}
+@keyframes ck-nav-settle{
+  from{background:transparent;box-shadow:none}
+  to{background:var(--ck-bg,#0b0c10);box-shadow:0 6px 16px rgba(0,0,0,.3)}}
+
+/* @component ck-nav-crumbs | source uiverse · MIT https://uiverse.io/Admin12121/shy-gecko-42 | author Admin12121 | use recipe: adapted breadcrumb + back header */
+.ck-nav-crumbs{display:flex;align-items:center;gap:2px;min-height:44px;padding:0;margin:0;
+  list-style:none;font-size:14px}
+.ck-nav-crumbs li{display:flex;align-items:center;gap:2px;min-width:0}
+.ck-nav-crumbs li+li::before{content:"›";padding:0 6px;color:var(--ck-dim,#a3acbe);font-size:18px;
+  line-height:1}
+.ck-nav-crumbs a{display:inline-flex;align-items:center;min-height:44px;max-width:96px;
+  color:var(--ck-muted,#b7bfd0);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ck-nav-crumbs [aria-current=page]{color:var(--ck-acc,#f5b454);font-weight:800}
+.ck-nav-back{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:16px;
+  background:rgba(255,255,255,.06);border:1px solid var(--ck-line,rgba(255,255,255,.14));
+  color:var(--ck-ink,#f5f7fb)}
+.ck-nav-back svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;
+  stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- shared: 44px targets already above; focus + motion ---------- */
+.ck-nav-tab:focus-visible,.ck-nav-pill:focus-visible,.ck-nav-crumbs a:focus-visible,
+.ck-nav-back:focus-visible,.ck-btn:focus-visible,.ck-toast:focus-visible{
+  outline:2px solid var(--ck-acc,#f5b454);outline-offset:2px}
+.ck-nav-pill:active,.ck-nav-back:active,.ck-btn:active{scale:.98}
+@media (prefers-reduced-motion:reduce){
+  .ck-nav-tab,.ck-nav-pill,.ck-nav-pill span,.ck-toast{transition:none;animation:none}
+  .ck-nav-shrink{animation:none}
+}
+/* shortcut: icons are inline SVG (none shipped) — swap for the app's own sheet;
+   MIT attribution in each block must survive any refactor. */

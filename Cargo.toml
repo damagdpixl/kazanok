@@ -1,0 +1,8 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/cooker-core",
+  "crates/cooker-domain",
+  "crates/cooker-tg",
+  "crates/cooker-server",
+]

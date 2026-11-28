@@ -1,0 +1,117 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>m-sheet — паперові аркуші</title>
+<style>
+:root{color-scheme:light;--paper:#fffaf0;--cream:#f6f1e7;--sand:#e8dfcc;--ink:#22252a;--muted:#565a50;--danger:#a33a24;--terra-ink:#a9502c}
+*{box-sizing:border-box}
+body{margin:0;background:#d8d0c0;font-family:"Trebuchet MS",Verdana,sans-serif;color:var(--ink)}
+.phone{position:relative;width:390px;max-width:100vw;min-height:760px;margin:0 auto;overflow:hidden;background:var(--cream);border-inline:2px solid var(--ink)}
+header{padding:24px 22px 8px}
+h1{font:900 27px/1.05 ui-rounded,"Segoe UI Black",sans-serif;letter-spacing:-.02em;margin:0}
+header p{font-size:14px;color:var(--muted);margin:8px 0 20px}
+.stack{display:flex;flex-direction:column;gap:12px;padding:0 22px}
+.btn{min-height:48px;padding:0 20px;border:2px solid var(--ink);border-radius:3px;background:var(--paper);color:var(--ink);box-shadow:5px 5px 0 var(--ink);font:900 16px/1 ui-rounded,"Segoe UI Black",sans-serif}
+.btn:active{transform:translate(2px,2px);box-shadow:3px 3px 0 var(--ink)}
+.btn.ghost{background:var(--paper)}
+.btn.primary{background:var(--terra-ink);color:var(--paper)}
+.btn.danger{background:var(--danger);color:var(--paper)}
+.btn:focus-visible{outline:3px solid var(--terra-ink);outline-offset:3px}
+.note{font-size:12.5px;color:var(--muted);padding:0 22px;line-height:1.5}
+.phone .overlay{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;background:rgba(34,37,42,.45)}
+.phone .sheet{width:100%;max-height:70%;overflow:auto;padding:10px 20px calc(20px + env(safe-area-inset-bottom));background:var(--paper);border:2px solid var(--ink);border-bottom:0;border-radius:6px 6px 0 0}
+.handle{width:44px;height:4px;border-radius:0;background:var(--ink);margin:4px auto 14px}
+.sheet-title{font:900 22px/1.1 ui-rounded,"Segoe UI Black",sans-serif;margin:0}
+.sheet-sub{font-size:14px;color:var(--muted);margin:4px 0 0}
+.sheet-body{margin-top:6px}
+.sheet-p{font-size:14.5px;color:var(--muted);line-height:1.55;margin:10px 0 0}
+.sheet-btns{display:flex;flex-direction:column;gap:10px;margin-top:20px}
+.phone .toasts{position:absolute;left:0;right:0;bottom:18px;padding:0 16px;pointer-events:none;z-index:50}
+.phone .toast{background:var(--paper);border:2px solid var(--ink);border-radius:2px;color:var(--ink);box-shadow:5px 5px 0 var(--ink);font:700 13.5px/1 "Trebuchet MS",sans-serif}
+</style>
+<link rel="stylesheet" href="sheet.css">
+<div class="phone">
+  <header>
+    <h1>Паперові аркуші</h1>
+    <p>390px · sheet.css · звичайний аркуш, підтвердження й три тости.</p>
+  </header>
+  <div class="stack">
+    <button class="btn primary" id="open-normal">Відкрити аркуш</button>
+    <button class="btn primary" id="open-confirm">Відкрити підтвердження</button>
+    <button class="btn ghost" id="add-toast">Додати тост</button>
+  </div>
+  <p class="note">Тост натискається сам зникає через 2,8 c; «Натисни ще раз» — друга і остання перевірка.</p>
+  <div id="sheets"></div>
+  <div id="toasts" class="toasts m-sheet-toasts" role="status" aria-live="polite"></div>
+</div>
+<script>
+const sheets = document.getElementById('sheets');
+const toasts = document.getElementById('toasts');
+const closeSheet = el => {
+  if (!el || el.classList.contains('is-closing')) return;
+  el.classList.remove('is-open');
+  el.classList.add('is-closing');
+  setTimeout(() => el.remove(), 200);
+};
+function openSheet({title, sub, body, actions}) {
+  const el = document.createElement('div');
+  el.className = 'overlay m-sheet-overlay';
+  el.innerHTML = '<div class="sheet m-sheet-surface" role="dialog" aria-modal="true" aria-label="' + title + '">' +
+    '<div class="handle m-sheet-handle" aria-hidden="true"></div>' +
+    '<h2 class="sheet-title">' + title + '</h2>' +
+    (sub ? '<p class="sheet-sub">' + sub + '</p>' : '') +
+    (body || '') + (actions || '') + '</div>';
+  sheets.append(el);
+  el.classList.add('is-open'); // keyframe starts at 0% even mid-frame; rAF is throttled in background tabs
+  el.addEventListener('click', e => { if (e.target === el) closeSheet(el); });
+  requestAnimationFrame(() => el.querySelector('button')?.focus());
+  return el;
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeSheet(sheets.lastElementChild);
+});
+function toast(msg) {
+  const el = document.createElement('div');
+  el.className = 'toast m-sheet-toast';
+  el.textContent = msg;
+  toasts.append(el);
+  setTimeout(() => {
+    el.classList.add('is-leaving');
+    setTimeout(() => el.remove(), 140);
+  }, 2660);
+}
+document.getElementById('open-normal').onclick = () => {
+  const actions = '<div class="sheet-btns"><button class="btn ghost" type="button">Гаразд</button></div>';
+  const el = openSheet({title: 'Додано до плану', sub: 'Четвер, 28 листопада',
+    body: '<div class="sheet-body"><p class="sheet-p">Паста з томатами потрапила до плану на вечерю.</p></div>', actions});
+  el.querySelector('button').onclick = () => closeSheet(el);
+};
+document.getElementById('open-confirm').onclick = () => {
+  const label = 'Видалити чек';
+  const actions = '<div class="sheet-btns">' +
+    '<button class="btn ghost" type="button" data-cancel>Скасувати</button>' +
+    '<button class="btn danger m-sheet-arm" type="button" data-ok>' + label + '</button></div>';
+  const el = openSheet({title: 'Видалити чек?', sub: 'Дія без повернення',
+    body: '<div class="sheet-body"><p class="sheet-p">Чек «Ашан», 84,50 zł буде видалено зі списку.</p></div>', actions});
+  const ok = el.querySelector('[data-ok]');
+  let armed = false, timer;
+  const disarm = () => { clearTimeout(timer); armed = false; ok.classList.remove('is-armed'); ok.textContent = label; };
+  el.querySelector('[data-cancel]').onclick = () => { disarm(); closeSheet(el); };
+  ok.onclick = () => {
+    if (!armed) {
+      armed = true;
+      ok.classList.add('is-armed');
+      ok.textContent = 'Натисни ще раз';
+      timer = setTimeout(disarm, 4000);
+      return;
+    }
+    clearTimeout(timer);
+    closeSheet(el);
+    toast('Чек видалено');
+  };
+};
+document.getElementById('add-toast').onclick = () => toast('Збережено в покупки');
+['Збережено в покупки', 'Рецепт оновлено', 'Чек розпізнано'].forEach((msg, i) => {
+  setTimeout(() => toast(msg), 300 + i * 350);
+});
+</script>

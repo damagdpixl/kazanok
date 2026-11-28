@@ -1,0 +1,26 @@
+[package]
+name = "cooker-server"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "cooker-server"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8", features = ["multipart"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "time", "fs"] }
+tower = "0.5"
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+chrono = { version = "0.4", features = ["serde"] }
+reqwest = { version = "0.12", features = ["json", "rustls-tls", "multipart"] }
+sha2 = "0.10"
+hmac = "0.12"
+hex = "0.4"
+rand = "0.9"
+cooker-core = { path = "../cooker-core" }
+cooker-domain = { path = "../cooker-domain" }
+cooker-tg = { path = "../cooker-tg" }

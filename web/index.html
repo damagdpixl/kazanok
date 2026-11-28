@@ -1,0 +1,3029 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f1e7">
+<title>Cooker</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍳</text></svg>">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  color-scheme: dark;
+  --bg:#0b0c10; --bg2:#11141b;
+  --ink:#f5f7fb; --muted:#b7bfd0; --dim:#a3acbe;
+  --line:rgba(255,255,255,.14);
+  --glass:rgba(22,26,36,.55);
+  --acc:#f5b454; --acc2:#ff8a3d; --acc-ink:#241303;
+  --violet:#8b7bff;
+  --danger:#ff6f6f;
+  --shadow:0 18px 50px rgba(0,0,0,.35);
+  --tabbar:64px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  min-height:100dvh;
+  font:17px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color:var(--ink);
+  background:
+    radial-gradient(1100px 620px at 88% -12%, rgba(139,123,255,.16), transparent 62%),
+    radial-gradient(900px 520px at -5% 12%, rgba(255,150,60,.10), transparent 58%),
+    radial-gradient(800px 700px at 50% 112%, rgba(64,210,170,.07), transparent 62%),
+    var(--bg);
+  background-attachment:fixed;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+a{color:inherit;text-decoration:none}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+h1,h2,h3,p{margin:0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
+::selection{background:rgba(245,180,84,.3)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- shell ---------- */
+#app{
+  max-width:640px;
+  margin:0 auto;
+  padding:calc(20px + env(safe-area-inset-top)) 20px calc(88px + env(safe-area-inset-bottom));
+}
+body.demo #app{padding-top:calc(44px + env(safe-area-inset-top))}
+.demo-badge{
+  position:fixed;top:0;left:0;right:0;height:24px;z-index:60;
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+  color:#ffd08e;background:linear-gradient(90deg, rgba(245,180,84,.05), rgba(245,180,84,.16), rgba(245,180,84,.05));
+  border-bottom:1px solid rgba(245,180,84,.22);
+  backdrop-filter:blur(12px);
+}
+.demo-badge[hidden]{display:none}
+
+.screen{display:flex;flex-direction:column;gap:16px}
+.page-head{margin:0 0 2px}
+.page-head h1{font-size:31px;line-height:1.06;letter-spacing:-.03em;font-weight:800}
+.page-head .sub{margin-top:6px;color:var(--muted);font-size:15px}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
+.row{display:flex;align-items:center;gap:10px;min-width:0}
+.between{justify-content:space-between}
+.small{font-size:13px}
+.muted{color:var(--muted)}
+
+.card{
+  background:linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.032));
+  border:1px solid var(--line);
+  border-radius:22px;
+  backdrop-filter:blur(20px) saturate(150%);
+  -webkit-backdrop-filter:blur(20px) saturate(150%);
+  box-shadow:0 10px 34px rgba(0,0,0,.22);
+  min-width:0;
+}
+.pad{padding:18px}
+.card-title{font-size:17px;font-weight:700;letter-spacing:-.01em}
+.pill{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;background:rgba(245,180,84,.13);color:var(--acc)}
+.muted-line{font-size:14px;color:var(--muted);line-height:1.5;margin-top:10px}
+.subhead{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:16px 0 10px}
+.link{color:var(--acc);font-size:14px;font-weight:600;min-height:44px;display:inline-flex;align-items:center;gap:4px}
+
+/* ---------- buttons ---------- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:48px;padding:0 18px;border-radius:16px;
+  font-weight:700;font-size:16px;border:1px solid transparent;
+  transition:transform .12s ease, filter .15s ease, background .15s ease;
+}
+.btn:active{transform:scale(.985)}
+.btn.primary{background:linear-gradient(135deg,var(--acc),var(--acc2));color:var(--acc-ink);box-shadow:0 10px 30px rgba(245,150,60,.22)}
+.btn.ghost{background:rgba(255,255,255,.06);border-color:var(--line);color:var(--ink)}
+.btn.danger{background:rgba(255,110,110,.1);border-color:rgba(255,110,110,.26);color:#ffa3a3}
+.btn.wide{width:100%}
+.btn[disabled]{opacity:.55;pointer-events:none}
+.iconbtn{
+  width:44px;height:44px;flex:none;border-radius:14px;display:grid;place-items:center;
+  background:rgba(255,255,255,.06);border:1px solid var(--line);
+  font-size:20px;line-height:1;color:var(--ink);
+}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.topbar .ctx{font-size:11.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+
+/* ---------- covers ---------- */
+.cover{
+  position:relative;display:grid;place-items:center;overflow:hidden;
+  background:
+    radial-gradient(130% 120% at 12% 0%, hsl(var(--h,220) 82% 60% / .92) 0%, hsl(var(--h,220) 82% 55% / 0) 58%),
+    radial-gradient(120% 130% at 95% 105%, hsl(calc(var(--h,220) + 52) 85% 56% / .9) 0%, hsl(calc(var(--h,220) + 52) 85% 55% / 0) 60%),
+    linear-gradient(150deg, hsl(var(--h,220) 42% 22%), hsl(calc(var(--h,220) + 40) 38% 9%));
+}
+.cover::before{content:"";position:absolute;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.18),rgba(255,255,255,0) 66%)}
+.cover::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.32));pointer-events:none}
+/* dish photo: sits under the ink overlay, replaces the emoji stamp once it loads */
+.cover .photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
+.cover.has-photo .emoji{display:none}
+.emoji{position:relative;z-index:1;font-size:64px;line-height:1;filter:drop-shadow(0 10px 24px rgba(0,0,0,.45))}
+
+/* ---------- today ---------- */
+.hero-card{display:block;overflow:hidden;transition:transform .15s ease, border-color .15s ease}
+.hero-card .cover{height:158px}
+.hero-body{padding:16px 18px 18px}
+.hero-body h2{font-size:24px;line-height:1.15;letter-spacing:-.02em;font-weight:800;margin:10px 0 4px;overflow-wrap:anywhere}
+.hero-meta{display:flex;flex-wrap:wrap;gap:6px}
+.tag{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:999px;background:rgba(255,255,255,.07);color:var(--muted);font-size:12.5px;font-weight:600}
+.tag.acc{background:rgba(245,180,84,.14);color:var(--acc)}
+.go{display:inline-flex;align-items:center;margin-top:12px;color:var(--acc);font-size:14.5px;font-weight:700;min-height:24px}
+.qa-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.qa{display:flex;align-items:center;gap:10px;min-height:72px;padding:12px}
+.qa .ico{width:38px;height:38px;flex:none;border-radius:12px;display:grid;place-items:center;font-size:18px;background:rgba(245,180,84,.13)}
+.qa b{display:block;font-size:15px;font-weight:700;line-height:1.2}
+.qa .sub{display:block;margin-top:3px;font-size:12.5px;color:var(--muted)}
+.big-money{font-size:34px;font-weight:800;letter-spacing:-.02em;margin-top:10px;font-variant-numeric:tabular-nums}
+.bars{display:flex;flex-direction:column;gap:13px;margin-top:16px}
+.bar-top{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;margin-bottom:6px}
+.bar-top span{color:var(--muted)}
+.bar-top b{font-variant-numeric:tabular-nums;font-weight:600}
+.bar-track{height:8px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden}
+.bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+.bar-fill.alt{background:linear-gradient(90deg,var(--violet),#5d8bff)}
+.pchips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.pchip{font-size:13px;padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--muted)}
+.pchip::first-letter{text-transform:uppercase}
+
+/* ---------- recipes ---------- */
+.search{position:relative}
+.search .ico{position:absolute;left:17px;top:50%;width:12px;height:12px;margin-top:-8px;border:2px solid var(--dim);border-radius:50%;opacity:.85;pointer-events:none}
+.search .ico::after{content:"";position:absolute;width:2px;height:6px;border-radius:2px;background:var(--dim);right:-3px;bottom:-4px;transform:rotate(-45deg)}
+.search .input{padding-left:42px}
+.input{
+  width:100%;min-height:50px;padding:0 15px;border-radius:16px;
+  background:rgba(255,255,255,.065);border:1px solid rgba(255,255,255,.13);
+  color:var(--ink);font-size:16px;
+}
+.input::placeholder{color:var(--dim)}
+.input:focus{outline:none;border-color:rgba(245,180,84,.55);box-shadow:0 0 0 3px rgba(245,180,84,.14)}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
+.chips{display:flex;gap:8px;margin:0 -20px;padding:0 20px 2px;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  flex:none;min-height:44px;padding:0 17px;border-radius:999px;
+  background:rgba(255,255,255,.05);border:1px solid var(--line);
+  font-size:14.5px;font-weight:700;color:var(--muted);white-space:nowrap;
+}
+.chip[aria-pressed="true"]{background:var(--acc);border-color:transparent;color:var(--acc-ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:13px}
+.rcard{display:flex;flex-direction:column;overflow:hidden;transition:transform .15s ease, border-color .15s ease}
+.rcard .cover{height:112px}
+.rcard .cover::before{width:96px;height:96px}
+.rcard .emoji{font-size:46px}
+.rcard-body{padding:12px 13px 13px}
+.rcard-body h3{
+  font-size:15.5px;line-height:1.3;font-weight:700;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;
+  overflow-wrap:anywhere;
+}
+.rcard .meta{margin-top:6px;font-size:12.5px;color:var(--muted)}
+.empty{grid-column:1/-1;padding:34px 18px;text-align:center;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:8px;font-size:14px}
+.empty .e{font-size:34px;line-height:1}
+.empty b{color:var(--ink);font-size:16px}
+.empty .btn{margin-top:12px}
+
+/* ---------- recipe ---------- */
+.screen.recipe{padding-bottom:156px;gap:16px}
+.rhero{overflow:hidden}
+.rhero .cover{height:206px}
+.rhero-body{padding:16px 18px 18px}
+.rhero-body h1{font-size:27px;line-height:1.1;letter-spacing:-.02em;font-weight:800;margin:10px 0 6px;overflow-wrap:anywhere}
+.seg{display:flex;gap:4px;padding:4px;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:16px}
+.seg-btn{flex:1;min-height:44px;border-radius:12px;font-weight:800;font-size:15px;color:#c6ccd9;transition:background .15s ease}
+.seg-btn[aria-pressed="true"]{background:linear-gradient(135deg,var(--acc),var(--acc2));color:var(--acc-ink)}
+.ing-list{margin-top:4px}
+.ing{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px;border-bottom:1px solid rgba(255,255,255,.06);font-size:16px}
+.ing:last-child{border-bottom:0}
+.ing-name{color:var(--muted);overflow-wrap:anywhere}
+.ing-name::first-letter{text-transform:uppercase}
+.ing-qty{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.opt{font-style:normal;font-size:11.5px;color:var(--dim);margin-left:6px}
+.steps{list-style:none;counter-reset:s;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:14px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:28px 1fr;gap:10px;font-size:15.5px;color:var(--muted);line-height:1.5}
+.steps li::before{content:counter(s);width:28px;height:28px;border-radius:10px;display:grid;place-items:center;background:rgba(245,180,84,.13);color:var(--acc);font-size:13px;font-weight:800}
+.kbju{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.k{background:rgba(255,255,255,.04);border-radius:14px;padding:10px 4px;text-align:center}
+.k b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.k span{font-size:11.5px;color:var(--muted)}
+.cta{
+  position:fixed;left:0;right:0;bottom:calc(var(--tabbar) + env(safe-area-inset-bottom));
+  z-index:20;display:flex;justify-content:center;padding:10px 20px;
+  background:rgba(10,12,18,.88);border-top:1px solid var(--line);
+  backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%);
+}
+.cta .btn{max-width:600px;width:100%;pointer-events:auto;box-shadow:0 16px 40px rgba(0,0,0,.5),0 10px 30px rgba(245,150,60,.2)}
+
+/* ---------- plan ---------- */
+.plan{overflow:hidden}
+.plan-row{display:flex;align-items:center;gap:12px;min-height:72px;padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.06)}
+.plan-row:last-child{border-bottom:0}
+.plan-row.today{background:rgba(245,180,84,.06)}
+.plan-day{width:52px;flex:none;text-align:center}
+.plan-day b{display:block;font-size:14px;font-weight:800}
+.plan-day span{font-size:11px;color:var(--dim)}
+.plan-row.today .plan-day b,.plan-row.today .plan-day span{color:var(--acc)}
+.plan-dish{flex:1;display:flex;align-items:center;gap:12px;min-width:0;min-height:44px}
+.plan-emoji{
+  width:44px;height:44px;flex:none;border-radius:14px;display:grid;place-items:center;font-size:22px;
+  background:linear-gradient(140deg, hsl(var(--h,220) 70% 46% / .55), hsl(calc(var(--h,220) + 50) 70% 30% / .55));
+  border:1px solid rgba(255,255,255,.08);
+}
+/* photo thumb for pickers and plan rows (falls back to the emoji stamp) */
+.thumb{
+  width:44px;height:44px;flex:none;border-radius:8px;overflow:hidden;display:grid;place-items:center;
+  background:var(--sand);border:2px solid var(--ink);
+}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb .emoji{font-size:20px;line-height:1;filter:none}
+.thumb.has-photo .emoji{display:none}
+.plan-name{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plan-empty{
+  flex:1;min-height:44px;border:1px dashed rgba(255,255,255,.18);border-radius:14px;
+  color:var(--muted);font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;
+}
+.plan-x{width:44px;height:44px;flex:none;border-radius:12px;display:grid;place-items:center;color:var(--muted);font-size:20px}
+
+/* ---------- shopping ---------- */
+.tools{overflow:hidden}
+.tool{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:0 16px;border-bottom:1px solid rgba(255,255,255,.06);font-size:15.5px;font-weight:600;text-align:left}
+.tool:last-child{border-bottom:0}
+.tool .ico{width:36px;height:36px;flex:none;border-radius:12px;background:rgba(255,255,255,.06);display:grid;place-items:center;font-size:16px}
+.tool .chev{margin-left:auto;color:var(--dim);font-size:20px;line-height:1}
+.add-form{display:flex;gap:10px}
+.add-form .input{flex:1;min-width:0}
+.add-btn{width:52px;min-width:52px;padding:0;font-size:22px;font-weight:500;border-radius:16px}
+.group{overflow:hidden}
+.group-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 4px}
+.group-head h2{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.group-count{font-size:11.5px;font-weight:700;color:var(--dim);background:rgba(255,255,255,.06);padding:2px 8px;border-radius:999px}
+.s-item{display:flex;align-items:center;gap:10px;min-height:56px;padding:5px 16px;border-top:1px solid rgba(255,255,255,.05)}
+.check{width:44px;height:44px;flex:none;display:grid;place-items:center}
+.check .box{width:26px;height:26px;border-radius:9px;border:1.5px solid rgba(255,255,255,.28);display:grid;place-items:center;font-size:14px;font-weight:800;color:var(--acc-ink);transition:background .15s ease,border-color .15s ease}
+.check.on .box{background:var(--acc);border-color:var(--acc)}
+.s-main{flex:1;min-width:0}
+.s-name{display:block;font-size:15.5px;font-weight:500;overflow-wrap:anywhere}
+.s-name.done{text-decoration:line-through;color:var(--dim)}
+.s-qty{display:block;font-size:12px;color:var(--muted);margin-top:1px}
+.pantry{flex:none;min-height:44px;padding:0 11px;border-radius:999px;border:1px solid rgba(255,255,255,.13);font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap;transition:background .15s ease;display:inline-flex;align-items:center;gap:6px}
+.pantry .sw{width:24px;height:14px;flex:none;border-radius:999px;background:rgba(255,255,255,.12);position:relative}
+.pantry .sw::after{content:"";position:absolute;left:2px;top:2px;width:10px;height:10px;border-radius:50%;background:var(--dim);transition:transform .15s ease,background .15s ease}
+.pantry.on{background:rgba(74,222,128,.1);border-color:rgba(74,222,128,.32);color:#8ff0b0}
+.pantry.on .sw{background:rgba(74,222,128,.25)}
+.pantry.on .sw::after{transform:translateX(10px);background:#8ff0b0}
+
+/* ---------- receipts ---------- */
+.capture{
+  display:flex;align-items:center;gap:14px;width:100%;padding:16px;text-align:left;
+  border-style:dashed;border-color:rgba(245,180,84,.32);background:rgba(245,180,84,.045);
+}
+.cap-ico{width:48px;height:48px;flex:none;border-radius:16px;background:rgba(245,180,84,.15);display:grid;place-items:center;font-size:22px}
+.capture b{display:block;font-size:16px}
+.capture .sub{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+.capture .chev{margin-left:auto;color:var(--dim);font-size:20px}
+.r-list{display:flex;flex-direction:column;gap:10px}
+.receipt{display:flex;align-items:center;gap:12px;padding:14px;min-height:76px}
+.store-dot{
+  width:46px;height:46px;flex:none;border-radius:14px;display:grid;place-items:center;
+  font-weight:800;font-size:18px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.4);
+  background:linear-gradient(140deg, hsl(var(--h,220) 70% 46%), hsl(calc(var(--h,220) + 50) 70% 30%));
+}
+.r-main{flex:1;min-width:0}
+.r-main b{display:block;font-size:16px;overflow-wrap:anywhere}
+.r-main span{font-size:12.5px;color:var(--muted)}
+.r-right{text-align:right;flex:none}
+.r-right b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+.r-right span{color:var(--dim);font-size:18px;line-height:1}
+.detail h1{font-size:26px;line-height:1.1;letter-spacing:-.02em;font-weight:800;overflow-wrap:anywhere}
+.total-card .big-money{margin-top:6px}
+.item-ed{padding:12px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.item-ed:last-child{border-bottom:0;padding-bottom:2px}
+.item-ed .input{min-height:46px;font-size:15px;padding:0 12px}
+.item-ed-row{display:flex;gap:8px;margin-top:8px}
+.item-ed-row .num{width:78px;flex:none}
+.item-ed-row select{flex:1;min-width:0}
+
+/* ---------- tab bar ---------- */
+.tabs{
+  position:fixed;left:0;right:0;bottom:0;z-index:30;
+  display:flex;padding:6px 8px calc(6px + env(safe-area-inset-bottom));
+  background:rgba(10,12,18,.82);
+  border-top:1px solid var(--line);
+  backdrop-filter:blur(24px) saturate(170%);
+  -webkit-backdrop-filter:blur(24px) saturate(170%);
+}
+.tab{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  min-height:52px;border-radius:14px;color:var(--dim);font-size:10.5px;font-weight:600;
+}
+.tab svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tab[aria-current="page"]{color:var(--acc);background:rgba(245,180,84,.08)}
+
+/* ---------- sheet ---------- */
+.overlay{
+  position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;
+  background:rgba(0,0,0,.55);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+}
+.sheet{
+  width:100%;max-width:560px;max-height:84dvh;overflow:auto;
+  background:linear-gradient(180deg,#161a26,#0e1017);
+  border:1px solid var(--line);border-bottom:0;border-radius:28px 28px 0 0;
+  padding:10px 20px calc(20px + env(safe-area-inset-bottom));
+}
+.handle{width:40px;height:4px;border-radius:2px;background:rgba(255,255,255,.2);margin:4px auto 14px}
+.sheet-title{font-size:21px;font-weight:800;letter-spacing:-.01em}
+.sheet-sub{margin-top:4px;font-size:14px;color:var(--muted)}
+.sheet-body{margin-top:6px}
+.sheet-p{font-size:14.5px;color:var(--muted);line-height:1.55;margin-top:10px}
+.sheet-btns{display:flex;flex-direction:column;gap:10px;margin-top:20px}
+.pick-list{display:flex;flex-direction:column;gap:4px;margin-top:12px;max-height:none;overflow:visible}
+/* one scroll only: the sheet scrolls, the list does not (nested scrolling felt broken) */
+.pick{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 8px;border-radius:14px;text-align:left}
+.pick b{display:block;font-size:15.5px;font-weight:600}
+.pick span{display:block;font-size:12px;color:var(--muted);margin-top:1px}
+
+/* ---------- toasts / skeleton ---------- */
+.toasts{
+  position:fixed;left:0;right:0;bottom:calc(var(--tabbar) + env(safe-area-inset-bottom) + 18px);
+  z-index:50;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;padding:0 16px;
+}
+.toast{
+  max-width:92vw;padding:10px 16px;border-radius:999px;font-size:13.5px;font-weight:600;
+  background:rgba(26,30,42,.94);border:1px solid var(--line);color:var(--ink);
+  box-shadow:0 12px 34px rgba(0,0,0,.45);
+  animation:toastin .2s ease;
+}
+.sk{
+  border-radius:16px;
+  background:linear-gradient(100deg,rgba(255,255,255,.05) 30%,rgba(255,255,255,.10) 50%,rgba(255,255,255,.05) 70%);
+  background-size:200% 100%;
+  animation:shimmer 1.4s infinite linear;
+}
+@keyframes shimmer{to{background-position:-200% 0}}
+@keyframes toastin{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+
+@media (hover:hover){
+  .hero-card:hover,.rcard:hover{border-color:rgba(255,255,255,.17);transform:translateY(-1px)}
+  .btn:hover{filter:brightness(1.06)}
+  .pick:hover,.tool:hover{background:rgba(255,255,255,.05)}
+}
+@media (max-width:360px){
+  #app{padding-left:16px;padding-right:16px}
+  .page-head h1{font-size:27px}
+  .chips{margin:0 -16px;padding:0 16px 2px}
+}
+
+/* ===== theme: Стікери (warm Scandi paper) ===== */
+/* Стікери — warm Scandi paper. Overrides web/index.html only: no assets, no webfonts. */
+:root{
+  color-scheme:light;
+  --bg:#f6f1e7; --bg2:#efe8da;
+  --cream:#f6f1e7; --paper:#fffaf0; --sand:#e8dfcc;
+  --ink:#22252a; --muted:#565a50; --dim:#6b6f63;
+  --sage:#6b7f5e; --sage-dk:#4f6044; --terra:#c4643f; --terra-ink:#a9502c;
+  --acc:#a9502c; --acc2:#c4643f; --acc-ink:#fffaf0;
+  --violet:#6b7f5e; --danger:#a33a24;
+  --line:#22252a; --glass:transparent;
+  --shadow:10px 10px 0 #22252a;
+  --body:"Trebuchet MS",Verdana,"Segoe UI",sans-serif;
+  --display:ui-rounded,"Segoe UI Black","Arial Black",Arial,sans-serif;
+  --tabbar:79px;
+}
+body{
+  font-family:var(--body); font-size:17px; line-height:1.55; color:var(--ink);
+  background:radial-gradient(rgba(34,37,42,.075) 1px,transparent 1.2px) 0 0/22px 22px,var(--cream);
+  -webkit-font-smoothing:auto;
+}
+::selection{background:rgba(107,127,94,.35)}
+:focus-visible{outline:3px solid var(--terra-ink);outline-offset:3px;border-radius:2px}
+#app{padding:calc(22px + env(safe-area-inset-top)) 22px calc(96px + env(safe-area-inset-bottom))}
+body.demo #app{padding-top:calc(46px + env(safe-area-inset-top))}
+.demo-badge{
+  height:26px; font-size:13px; letter-spacing:.16em; color:var(--paper);
+  background:var(--terra-ink); border-bottom:2px solid var(--ink); backdrop-filter:none;
+}
+.screen{gap:18px}
+.page-head h1{font-family:var(--display);font-weight:900;font-size:33px;line-height:1.02;letter-spacing:-.025em}
+.page-head .sub{font-size:15px;color:var(--muted);margin-top:8px}
+.eyebrow,.subhead,.topbar .ctx{font-size:13px;letter-spacing:.1em;color:var(--muted)}
+.subhead{border-bottom:2px dotted rgba(34,37,42,.3);padding-bottom:5px}
+.link{color:var(--terra-ink);font-weight:700;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:4px}
+
+/* paper cards: 2px ink edge, 10px cut shadow, hand tilt */
+.card{
+  position:relative; background:var(--paper); border:2px solid var(--ink); border-radius:3px;
+  box-shadow:10px 10px 0 var(--ink); backdrop-filter:none; -webkit-backdrop-filter:none;
+  transform:rotate(var(--tilt,-1.2deg));
+}
+.qa:nth-child(2n),.rcard:nth-child(2n),.receipt:nth-child(2n),.screen>section.card:nth-of-type(2n){--tilt:.8deg}
+.card-title{font-family:var(--display);font-size:17px;font-weight:900;letter-spacing:-.01em}
+.pill{
+  height:auto;padding:5px 9px;border:2px solid var(--ink);border-radius:2px;background:var(--sand);
+  color:var(--ink);font:800 13px/1 var(--display);letter-spacing:.04em;text-transform:none;
+}
+.muted-line{font-size:14.5px;color:var(--muted);line-height:1.55}
+.pchip{font-size:13px;padding:5px 10px;border:2px solid var(--ink);border-radius:2px;background:var(--sand);color:var(--ink)}
+
+/* stickers: real text lifted onto the corner, plus tape on the notes */
+.hero-card{overflow:visible}
+.hero-card::after{
+  content:"сьогодні"; position:absolute; top:16px; right:-9px; z-index:2; padding:7px 11px;
+  background:var(--terra-ink); color:var(--paper); border:2px solid var(--ink); border-radius:2px;
+  box-shadow:3px 3px 0 var(--ink); transform:rotate(5deg);
+  font:800 13px/1 var(--display); letter-spacing:.02em;
+}
+.card>.row .pill{
+  position:absolute; top:-14px; right:-9px; z-index:2;
+  box-shadow:3px 3px 0 var(--ink); transform:rotate(3deg);
+}
+.group{overflow:visible}
+.group::before{
+  content:""; position:absolute; top:-11px; left:30px; z-index:2; width:74px; height:20px;
+  background:rgba(107,127,94,.42); border:2px solid var(--ink); transform:rotate(-3deg);
+}
+
+/* pressable blocks */
+.btn{
+  min-height:48px; padding:0 20px; border:2px solid var(--ink); border-radius:3px;
+  font-family:var(--display); font-weight:900; font-size:16px; letter-spacing:-.01em;
+  box-shadow:5px 5px 0 var(--ink); transition:transform .08s ease,box-shadow .08s ease;
+}
+.btn:active{transform:translate(2px,2px);box-shadow:3px 3px 0 var(--ink)}
+.btn.primary{background:var(--terra-ink);color:var(--paper)}
+.btn.ghost{background:var(--paper);color:var(--ink)}
+.btn.danger{background:var(--danger);border-color:var(--ink);color:var(--paper)}
+.btn[disabled]{opacity:.5}
+.iconbtn{
+  width:44px;height:44px;border:2px solid var(--ink);border-radius:3px;background:var(--paper);
+  color:var(--ink);box-shadow:3px 3px 0 var(--ink);font-size:19px;
+}
+.iconbtn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+
+/* covers print the emoji like a stamp on coloured paper, never a glossy tile */
+.cover{background:hsl(var(--h,220) 26% 86%);border-bottom:2px solid var(--ink)}
+.cover::before{width:116px;height:116px;border:2px dashed rgba(34,37,42,.25);background:none;border-radius:50%}
+.cover::after{background:repeating-linear-gradient(-45deg,rgba(34,37,42,.05) 0 2px,transparent 2px 10px)}
+.emoji{filter:grayscale(1) contrast(1.4) brightness(.62);mix-blend-mode:multiply;opacity:.9;text-shadow:none}
+.qa .ico,.tool .ico,.plan-emoji,.cap-ico{
+  background:var(--paper);border:2px solid var(--ink);border-radius:3px;box-shadow:2px 2px 0 var(--ink);
+  filter:grayscale(1);
+}
+.qa .ico{width:38px;height:38px;font-size:16px}
+
+/* today */
+.qa{padding:12px;gap:9px}
+.qa-grid{gap:16px}
+.hero-body h2{font-family:var(--display);font-size:25px;font-weight:900;line-height:1.1;letter-spacing:-.02em}
+.tag{
+  height:28px;padding:0 9px;border:2px solid var(--ink);border-radius:2px;
+  background:var(--paper);color:var(--ink);font-size:13px;font-weight:700;
+}
+.tag.acc{background:var(--terra-ink);color:var(--paper)}
+.go{color:var(--terra-ink);font-size:14.5px;font-weight:700}
+.qa b{font-size:15.5px}
+.qa .sub{font-size:13px}
+.big-money{font-family:var(--display);font-size:36px;font-weight:900;letter-spacing:-.03em}
+.bar-top{font-size:13.5px}
+.bar-track{height:10px;border:2px solid var(--ink);border-radius:0;background:var(--paper)}
+.bar-fill{background:var(--sage);border-radius:0}
+.bar-fill.alt{background:var(--terra)}
+
+/* recipes */
+.search .ico{border-color:var(--ink)}
+.search .ico::after{background:var(--ink)}
+.input{
+  min-height:50px;padding:0 14px;border:2px solid var(--ink);border-radius:3px;
+  background:var(--cream);color:var(--ink);font-size:16px;box-shadow:inset 3px 3px 0 rgba(34,37,42,.08);
+}
+.input::placeholder{color:var(--muted)}
+.input:focus{outline:none;border-color:var(--ink);box-shadow:inset 3px 3px 0 rgba(34,37,42,.08),0 0 0 3px var(--terra)}
+.chips{margin:0 -22px;padding:0 22px 4px}
+.chip{
+  min-height:44px;padding:0 15px;border:2px solid var(--ink);border-radius:2px;
+  background:var(--paper);color:var(--ink);font-size:14.5px;font-weight:700;box-shadow:3px 3px 0 var(--ink);
+}
+.chip[aria-pressed="true"]{background:var(--sage-dk);border-color:var(--ink);color:var(--paper);box-shadow:2px 2px 0 var(--ink)}
+.chip:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.grid{gap:20px}
+.rcard-body h3{font-family:var(--display);font-size:16.5px;font-weight:900;line-height:1.2;letter-spacing:-.01em}
+.rcard .meta{font-size:13px}
+.empty{
+  border:2px dashed rgba(34,37,42,.32);border-radius:3px;background:var(--paper);
+  color:var(--muted);font-size:14.5px;
+}
+.empty .e{filter:grayscale(1);opacity:.55}
+.empty b{font-family:var(--display);font-size:17px;color:var(--ink)}
+
+/* recipe detail */
+.rhero-body h1{font-family:var(--display);font-size:28px;font-weight:900;letter-spacing:-.02em}
+.seg{gap:4px;padding:4px;background:var(--sand);border:2px solid var(--ink);border-radius:3px;box-shadow:4px 4px 0 var(--ink)}
+.seg-btn{min-height:44px;border:2px solid transparent;border-radius:2px;background:none;color:var(--muted);font:800 15px var(--display)}
+.seg-btn[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.ing{border-bottom:2px dotted rgba(34,37,42,.22);font-size:16px}
+.ing-qty{font-family:var(--display);font-weight:900}
+.opt{font-size:13px}
+.steps li{font-size:15.5px}
+.steps li::before{
+  width:28px;height:28px;border:2px solid var(--ink);border-radius:3px;box-shadow:2px 2px 0 var(--ink);
+  background:var(--terra-ink);color:var(--paper);font:800 13px var(--display);
+}
+.kbju{gap:6px}
+.k{background:var(--sand);border:2px solid var(--ink);border-radius:3px;padding:9px 3px}
+.k b{font-family:var(--display);font-size:17px;font-weight:900}
+.k span{font-size:13px}
+.cta{background:var(--cream);border-top:2px solid var(--ink);backdrop-filter:none;-webkit-backdrop-filter:none}
+.cta .btn{box-shadow:4px 4px 0 var(--ink)}
+
+/* plan */
+.plan-row{border-bottom:2px dotted rgba(34,37,42,.2)}
+.plan-row.today{background:rgba(196,100,63,.1);box-shadow:inset 4px 0 0 var(--terra)}
+.plan-row.today .plan-day b,.plan-row.today .plan-day span{color:var(--terra-ink)}
+.plan-day b{font-family:var(--display);font-size:14px;font-weight:900}
+.plan-day span{font-size:13px;color:var(--dim)}
+.plan-empty{border:2px dashed rgba(34,37,42,.35);border-radius:2px;font-size:14px;color:var(--muted)}
+
+/* shopping as pinned notes */
+.tool{border-bottom:2px dotted rgba(34,37,42,.2);font-size:15.5px;min-height:60px}
+.group-head h2{font-size:13px;letter-spacing:.1em;color:var(--muted)}
+.group-count{font-size:13px;background:var(--sand);border:2px solid var(--ink);border-radius:2px;padding:2px 7px;color:var(--ink)}
+.s-item{border-top:2px dotted rgba(34,37,42,.2);min-height:58px}
+.s-qty{font-size:13px}
+.check .box{
+  width:28px;height:28px;border-radius:50%;border:2px solid var(--ink);
+  background:var(--paper);color:var(--paper);
+}
+.check.on .box{background:var(--sage);border-color:var(--ink);box-shadow:inset 0 0 0 2px var(--paper),2px 2px 0 var(--ink);rotate:-5deg}
+.s-name.done{text-decoration-color:var(--terra);text-decoration-thickness:2px}
+.pantry{
+  min-height:44px;padding:0 10px;border:2px solid var(--ink);border-radius:2px;background:var(--paper);
+  box-shadow:2px 2px 0 var(--ink);color:var(--ink);font-size:13px;font-weight:700;
+}
+.pantry .sw{width:26px;height:15px;background:var(--sand);border:2px solid var(--ink);border-radius:999px}
+.pantry .sw::after{left:1px;top:1px;width:9px;height:9px;background:var(--ink)}
+.pantry.on{background:var(--sage-dk);border-color:var(--ink);color:var(--paper)}
+.pantry.on .sw{background:var(--paper)}
+.pantry.on .sw::after{transform:translateX(10px);background:var(--sage-dk)}
+a.card:active,button.card:active{transform:rotate(var(--tilt,-1.2deg)) translate(2px,2px)}
+
+/* receipts */
+.capture{border:2px dashed var(--terra-ink);background:var(--paper)}
+.r-list{gap:18px}
+.receipt{min-height:80px}
+.store-dot{
+  border:2px solid var(--ink);border-radius:3px;box-shadow:2px 2px 0 var(--ink);text-shadow:none;
+  background:hsl(var(--h,220) 34% 26%);color:var(--paper);font-family:var(--display);font-weight:900;
+}
+.r-main span{font-size:13px}
+.detail h1{font-family:var(--display);font-size:27px;font-weight:900}
+.item-ed{border-bottom:2px dotted rgba(34,37,42,.2)}
+.item-ed .input{min-height:46px;font-size:15px}
+
+/* tabs: a shelf of little cards, the current one lifted */
+.tabs{
+  gap:5px;padding:9px 7px calc(7px + env(safe-area-inset-bottom));
+  background:var(--cream);border-top:2px solid var(--ink);box-shadow:0 -7px 0 var(--sand);
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+.tab{
+  min-height:52px;border:2px solid var(--ink);border-radius:4px;background:var(--paper);
+  box-shadow:0 3px 0 var(--ink);color:var(--ink);font-size:13px;font-weight:700;gap:2px;
+}
+.tab svg{width:22px;height:22px;stroke-width:2}
+.tab[aria-current="page"]{background:var(--sage-dk);color:var(--paper);transform:translateY(-3px);box-shadow:0 6px 0 var(--ink)}
+
+/* sheet */
+.overlay{background:rgba(34,37,42,.45);backdrop-filter:none;-webkit-backdrop-filter:none}
+.sheet{background:var(--paper);border:2px solid var(--ink);border-bottom:0;border-radius:6px 6px 0 0}
+.handle{width:44px;height:4px;border-radius:0;background:var(--ink)}
+.sheet-title{font-family:var(--display);font-size:22px;font-weight:900}
+.pick{border-radius:3px}
+.pick span{font-size:13px}
+
+/* toasts + dashed skeletons */
+.toast{
+  background:var(--paper);border:2px solid var(--ink);border-radius:2px;color:var(--ink);
+  box-shadow:5px 5px 0 var(--ink);font-size:13.5px;
+}
+.sk{
+  background:var(--paper);border:2px dashed rgba(34,37,42,.32);
+  border-radius:4px !important; /* skeleton blocks carry inline radii */
+  animation:none;
+}
+
+@media (hover:hover){
+  .hero-card:hover,.rcard:hover{transform:rotate(var(--tilt,-1.2deg)) translateY(-2px)}
+  .btn:hover{filter:brightness(.96)}
+  .pick:hover,.tool:hover{background:var(--sand)}
+  .tab:hover{background:var(--sand)}
+  .tab[aria-current="page"]:hover{background:var(--sage-dk)}
+}
+@media (max-width:360px){
+  #app{padding-left:18px;padding-right:18px}
+  .chips{margin:0 -18px;padding:0 18px 4px}
+  .page-head h1{font-size:28px}
+}
+
+
+/* ===== theme-fixes: measured contrast + chrome (motion2 audit) ===== */
+/* Стікери light-theme fixes. Load AFTER the inline <style> in web/index.html.
+   IDs match web/motion2/theme-audit.md. No !important: later sheet wins on
+   equal specificity, and every existing !important (sk radius) is untouched. */
+
+/* T1/T2 — plan dates: --dim measured 4.95:1 on paper but 4.40:1 on the
+   peach today row; selected-row label loses the accent but gains 13.15:1. */
+.plan-day span{color:var(--muted)}
+.plan-row.today .plan-day b,
+.plan-row.today .plan-day span{color:var(--ink)}
+
+/* T3 — remove "×": 6.79:1 -> 14.78:1 on paper, matches the ink icon style. */
+.plan-x{color:var(--ink)}
+
+/* T4 — .btn[disabled] opacity .5 blended primary text to 2.14:1;
+   a flat sand chip with --muted ink reads 5.33:1 and still looks inactive. */
+.btn[disabled]{
+  opacity:1;background:var(--sand);border-color:var(--dim);color:var(--muted);
+  box-shadow:none;cursor:not-allowed;
+}
+
+/* T5 — skeleton: paper fill 1.08:1 on cream, dashed edge 1.95:1;
+   --sand fill + --dim edge gives a visible 4.95:1 outline. */
+.sk{background:var(--sand);border-color:var(--dim)}
+
+/* T6 — Telegram header/background stay #0b0c10 (index.html:787, JS).
+   CSS cannot reach tg.setHeaderColor; no rule here by design. */
+
+/* T7 — faded emoji (1.93:1) now use the same dark ink stamp as covers (7.87:1). */
+.empty .e,
+.qa .ico,
+.tool .ico,
+.plan-emoji,
+.cap-ico{filter:grayscale(1) brightness(.62);opacity:1}
+
+/* T8 — checked tick: paper on sage 4.19:1 -> paper on --sage-dk 6.53:1. */
+.check.on .box{background:var(--sage-dk)}
+
+/* T9 — input focus ring: --terra 3.56:1 -> --terra-ink 4.82:1 on cream.
+   Restore an outline (the theme kills it) instead of fighting the two-layer shadow. */
+.input:focus{outline:3px solid var(--terra-ink);outline-offset:2px}
+
+
+/* ===== motion system (tokens + audited press/sheet/tick/toast) ===== */
+:root {
+
+  /* ---------- duration scale ---------- */
+
+  /* Rule: "Tooltip / micro-feedback 80-120ms" (duration table). */
+  --motion-instant: 80ms;
+
+  /* Rule: "Press/tap <150ms" (interactive feedback); mobile factor 0.8x. */
+  --motion-press: 90ms;
+
+  /* Rule: "Button / toggle 120-180ms" (duration table). */
+  --motion-quick: 120ms;
+
+  /* Rule: "Release/settle 200-300ms" scaled 0.8x for mobile -> ~180-240ms. */
+  --motion-base: 180ms;
+
+  /* Rule: "Card enter/exit 200-350ms" (duration table), upper end. */
+  --motion-slow: 350ms;
+
+  /* Rule: "Modal / dialog 300-400ms" (duration table); paper material 1.0x. */
+  --motion-dur-sheet: 340ms;
+
+  /* ---------- easing set ---------- */
+
+  /* Rule: "Press <150ms"; front-loaded, fast in, no drift on the way down. */
+  --motion-ease-press: cubic-bezier(.2, .8, .2, 1);
+
+  /* Rule: "Entrance=ease-out"; MD3 Emphasized (0.05,0.7,0.1,1) softened. */
+  --motion-ease-enter: cubic-bezier(.22, 1, .36, 1);
+
+  /* Rule: "Exit=ease-in"; MD3 Accelerate (0.3, 0, 1, 1) verbatim. */
+  --motion-ease-exit: cubic-bezier(.3, 0, 1, 1);
+
+  /* Rule: "Paper (cards, sheets) 1.0x, 3-5% overshoot": heavy start, long settle. */
+  --motion-ease-sheet: cubic-bezier(.32, .72, 0, 1);
+
+  /* Rule: "Bounce settle (0.175, 0.885, 0.32, 1.275)": capped, spice only. */
+  --motion-ease-overshoot: cubic-bezier(.175, .885, .32, 1.275);
+
+  /* ---------- stagger ---------- */
+
+  /* Rule: "Micro cascade 20-40ms" (stagger table). */
+  --motion-stagger-step: 22ms;
+
+  /* Rule: "Total stagger MUST stay <500ms"; 12 rows x 22ms = 242ms. */
+  --motion-stagger-cap: 242ms;
+
+  /* ---------- semantic shorthands ---------- */
+
+  /* Rule: "Card enter/exit 200-350ms" + "Entrance=ease-out". */
+  --motion-card-enter: 220ms var(--motion-ease-enter) both;
+
+  /* Rule: "Modal / dialog 300-400ms" + "Paper (cards, sheets) 1.0x". */
+  --motion-sheet: var(--motion-dur-sheet) var(--motion-ease-sheet) both;
+
+  /* Rule: "Feedback 2-5% overshoot" (overshoot budget), read as a tick pop. */
+  --motion-tick: 140ms var(--motion-ease-enter) both;
+
+  /* ---------- amplitude ---------- */
+
+  /* Rule: "Dark mode: reduce motion intensity 10-20%" — keep press shallow. */
+  --motion-press-scale: .985;
+
+  /* Rule: "Direct Entrance: offset 20-40px", scaled to a small viewport. */
+  --motion-enter-shift: 6px;
+
+  /* Rule: "Paper (cards, sheets) ... 3-5% overshoot" on the settle. */
+  --motion-sheet-settle: 6px;
+
+  /* ---------- ambient ---------- */
+
+  /* Rule: "Skeleton 1500-2000ms" + "Pause 2000-5000ms between sweeps". */
+  --motion-skeleton: 1.8s;
+}
+
+/* ck-motion — press 90ms · state 180ms · sheet 340ms
+   press  cubic-bezier(.2,.8,.2,1)     fast in, no drift
+   enter  cubic-bezier(.22,1,.36,1)    decelerate
+   exit   cubic-bezier(.3,0,1,1)       accelerate              */
+
+/* 1 · press: 3% down in 90ms, settle back in 180ms. Never one duration. */
+.btn,.tab,a.card,button.card{
+  -webkit-tap-highlight-color:transparent;
+  transition:transform 180ms cubic-bezier(.22,1,.36,1),
+             background-color 180ms cubic-bezier(.2,.8,.2,1),
+             border-color 180ms cubic-bezier(.22,1,.36,1),
+             color 180ms cubic-bezier(.2,.8,.2,1);
+}
+@media (hover:hover){
+  a.card:hover,button.card:hover{transition-duration:90ms}
+}
+.btn:active{transform:scale(.97);transition-duration:90ms}
+a.card:active,button.card:active{transform:scale(.985);transition-duration:80ms}
+.tab:active{transform:scale(.94);transition-duration:80ms}
+
+
+
+/* 4 · toast: 220ms in, 160ms out at 2.5s; JS still removes it at 2.8s. */
+/* toast motion now lives in motion2/sheet.css (is-leaving hook) */
+
+/* 5 · skeleton: 1.8s sweep; the existing `shimmer` keyframe already loops correctly. */
+.sk{animation-duration:1800ms}
+
+/* --- extras the audit deliberately left out of its conflict-free block --- */
+.seg-btn,.chip{transition:background-color 120ms cubic-bezier(.2,.8,.2,1),color 120ms cubic-bezier(.2,.8,.2,1),border-color 120ms cubic-bezier(.2,.8,.2,1)}
+.iconbtn:active{transform:scale(.92);transition:transform 80ms cubic-bezier(.2,.8,.2,1)}
+.input:focus{transition:border-color 120ms cubic-bezier(.22,1,.36,1),box-shadow 120ms cubic-bezier(.22,1,.36,1)}
+
+/* ===== motion2 modules (8 independent files, merged) ===== */
+/* --- motion2/route.css --- */
+/* m-route — screen change. Load after the app <style>; cards.css may come before or after.
+   CSS only: the parent toggles three classes, nothing else.
+   Hooks: .m-route (+ .m-route-fwd / .m-route-back) on #app, .m-route-out on the leaving .screen.
+   default = final: with no class every screen sits at its resting pose. */
+:root{
+  --m-route-in:140ms;
+  --m-route-out:90ms;
+  --m-route-step:16ms;
+  --m-route-rise:6px;
+  --m-route-shift:8px;
+  --m-route-curve:var(--motion-ease-sheet,cubic-bezier(.32,.72,0,1));
+  --m-route-exit:var(--motion-ease-press,cubic-bezier(.2,.8,.2,1));
+}
+
+/* 1 · entrance — each direct block of the new screen fades and rises once,
+   first eight only (RULES: one beat animates ≤8 elements, offscreen skipped).
+   `translate` (not `transform`) so a .card keeps its paper tilt and its press.
+   `backwards`, not `both`: a finished animation must not outrank the tilt. */
+@keyframes m-route-in{
+  from{opacity:0;translate:var(--m-route-x,0px) var(--m-route-rise)}
+  to{opacity:1;translate:0 0}
+}
+#app.m-route > .screen:not(.m-route-out) > :not(.cta,.sk):nth-child(-n+8){
+  animation:m-route-in var(--m-route-in) var(--m-route-curve) var(--m-route-d,0ms) backwards;
+}
+/* first four blocks step 16ms; the rest share the last step (48ms) */
+#app.m-route > .screen:not(.m-route-out) > :nth-child(2){--m-route-d:var(--m-route-step)}
+#app.m-route > .screen:not(.m-route-out) > :nth-child(3){--m-route-d:calc(var(--m-route-step) * 2)}
+#app.m-route > .screen:not(.m-route-out) > :nth-child(4),
+#app.m-route > .screen:not(.m-route-out) > :nth-child(n+5){--m-route-d:calc(var(--m-route-step) * 3)}
+/* cards.css staggers .rcard itself under .is-enter — one owner per grid */
+#app.m-route > .screen.is-enter:not(.m-route-out) > .grid{animation:none}
+
+/* 2 · direction — forward enters 8px right and travels left, back the reverse.
+   Class on #app, inherited into the blocks as --m-route-x. */
+#app.m-route-fwd{--m-route-x:var(--m-route-shift)}
+#app.m-route-back{--m-route-x:calc(var(--m-route-shift) * -1)}
+
+/* 3 · exit — the app holds the old screen 90ms and pins it over the new one.
+   Fade only: a transform here would re-anchor the fixed .cta carried inside it.
+   Curve drops fast in the first half, so both sheets are never near 50% at once. */
+#app{position:relative}
+@keyframes m-route-out{from{opacity:1}to{opacity:0}}
+#app > .m-route-out{
+  position:absolute;inset:0 0 auto;z-index:1;
+  padding:inherit;overflow:hidden;pointer-events:none;
+  animation:m-route-out var(--m-route-out) var(--m-route-exit) both;
+}
+
+/* 4 · fixed chrome never travels: .tabs and .demo-badge live outside #app;
+   the recipe CTA stays viewport-anchored and only fades. */
+@keyframes m-route-fade{from{opacity:0}}
+#app.m-route > .screen:not(.m-route-out) > .cta{
+  animation:m-route-fade var(--m-route-in) var(--m-route-curve) backwards;
+}
+
+/* 5 · reduced motion and the data-motion="off" kill switch: instant swap,
+   nothing left hidden by a fill-mode, no ghost left on top of the new screen */
+@media (prefers-reduced-motion:reduce){
+  #app > .screen > *,#app > .m-route-out{animation:none !important}
+  #app > .m-route-out{display:none}
+}
+html[data-motion="off"] #app > .m-route-out{display:none}
+
+/* --- motion2/cards.css --- */
+/* m-cards — recipe cards + recipe screen motion. Load after the app <style>.
+   Animates transform/opacity only; static ink-slab background, no JS, no
+   network, no infinite animation. Hooks: motion2/CONTRACT.md (is-* only). */
+:root{
+  --m-cards-press:var(--motion-press,90ms);
+  --m-cards-release:160ms;
+  --m-cards-step:20ms;
+}
+
+/* 1. Entrance — first 8 cards, 20ms step, backwards so the final state is the
+   app's tilted card, not `transform:none`. Screen-level `is-enter` is the
+   replay gate; `is-stagger` / inline `--i` (when JS wires them) override nth. */
+@keyframes m-cards-rise{
+  from{opacity:0;transform:translateY(8px) rotate(var(--tilt,-1.2deg))}
+  to{opacity:1;transform:translateY(0) rotate(var(--tilt,-1.2deg))}
+}
+.is-enter .rcard:nth-child(-n+8){
+  animation:m-cards-rise 240ms var(--motion-ease-enter,cubic-bezier(.22,1,.36,1))
+    calc(var(--i,0)*var(--m-cards-step)) backwards;
+}
+.is-enter .rcard:nth-child(1){--i:0}
+.is-enter .rcard:nth-child(2){--i:1}
+.is-enter .rcard:nth-child(3){--i:2}
+.is-enter .rcard:nth-child(4){--i:3}
+.is-enter .rcard:nth-child(5){--i:4}
+.is-enter .rcard:nth-child(6){--i:5}
+.is-enter .rcard:nth-child(7){--i:6}
+.is-enter .rcard:nth-child(8){--i:7}
+
+/* 2. Press — card sinks 2px while the ink slab slides 2px the other way:
+   the 10px hard shadow reads as 6px with no box-shadow transition.
+   `:active` is the zero-JS path; `is-press` is the contract hook.
+   shortcut: slab replaces the base box-shadow on these two cards only. */
+.card.rcard,.card.hero-card{
+  box-shadow:none;overflow:visible;
+  transition:transform var(--m-cards-release) var(--motion-ease-enter,cubic-bezier(.22,1,.36,1));
+}
+.card.rcard::before,.card.hero-card::before{
+  content:"";position:absolute;inset:0;z-index:-1;border-radius:3px;
+  background:var(--ink,#22252a);transform:translate(10px,10px);
+  transition:transform var(--m-cards-release) var(--motion-ease-enter,cubic-bezier(.22,1,.36,1));
+  pointer-events:none;
+}
+.card.rcard:active,.card.rcard.is-press,
+.card.hero-card:active,.card.hero-card.is-press{
+  transform:translate(2px,2px) rotate(var(--tilt,-1.2deg));
+  transition-duration:var(--m-cards-press);
+  transition-timing-function:var(--motion-ease-press,cubic-bezier(.2,.8,.2,1));
+}
+.card.rcard:active::before,.card.rcard.is-press::before,
+.card.hero-card:active::before,.card.hero-card.is-press::before{
+  transform:translate(8px,8px);
+  transition-duration:var(--m-cards-press);
+  transition-timing-function:var(--motion-ease-press,cubic-bezier(.2,.8,.2,1));
+}
+
+/* 3. Cover lifts like a paper stamp under the finger; released on its own. */
+.cover .emoji{transition:transform var(--m-cards-release) var(--motion-ease-enter,cubic-bezier(.22,1,.36,1))}
+.card.rcard:active .emoji,.card.rcard.is-press .emoji,
+.card.hero-card:active .emoji,.card.hero-card.is-press .emoji{
+  transform:rotate(1deg) scale(1.02);
+  transition-duration:var(--m-cards-press);
+  transition-timing-function:var(--motion-ease-press,cubic-bezier(.2,.8,.2,1));
+}
+
+/* 4. Search — `is-exit` collapses in 90ms, survivors get `is-enter` for a
+   120ms re-settle. The filter keeps leavers mounted for 90ms. */
+@keyframes m-cards-exit{
+  from{opacity:1;transform:rotate(var(--tilt,-1.2deg)) scale(1)}
+  to{opacity:0;transform:rotate(var(--tilt,-1.2deg)) scale(.96)}
+}
+.rcard.is-exit{
+  animation:m-cards-exit 90ms var(--motion-ease-exit,cubic-bezier(.3,0,1,1)) forwards;
+  pointer-events:none;
+}
+@keyframes m-cards-settle{
+  from{opacity:.6;transform:translateY(4px) rotate(var(--tilt,-1.2deg))}
+  to{opacity:1;transform:translateY(0) rotate(var(--tilt,-1.2deg))}
+}
+.rcard.is-enter{
+  animation:m-cards-settle 120ms var(--motion-ease-enter,cubic-bezier(.22,1,.36,1)) backwards;
+}
+
+/* 5. Portion switch — qty text flips on every re-render, 14ms per row. */
+@keyframes m-cards-flip{
+  from{opacity:0;transform:translateY(4px) scaleY(.6)}
+  to{opacity:1;transform:none}
+}
+.ing-qty{
+  display:inline-block;
+  animation:m-cards-flip 90ms var(--motion-ease-enter,cubic-bezier(.22,1,.36,1))
+    calc(var(--i,0)*14ms) backwards;
+}
+
+/* 6. Row reveal — first paint of the recipe screen only (scope: .is-enter). */
+@keyframes m-cards-row{
+  from{opacity:0;transform:translateY(6px)}
+  to{opacity:1;transform:none}
+}
+.is-enter .ing-list>.ing{
+  animation:m-cards-row 180ms var(--motion-ease-enter,cubic-bezier(.22,1,.36,1))
+    calc(var(--i,0)*16ms) backwards;
+}
+.ing:nth-child(1){--i:0}
+.ing:nth-child(2){--i:1}
+.ing:nth-child(3){--i:2}
+.ing:nth-child(4){--i:3}
+.ing:nth-child(5){--i:4}
+.ing:nth-child(6){--i:5}
+.ing:nth-child(7){--i:6}
+.ing:nth-child(n+8){--i:7}
+
+@media (prefers-reduced-motion:reduce){
+  .rcard,.hero-card,.rcard::before,.hero-card::before,.cover .emoji,
+  .ing,.ing-qty,.rcard.is-enter,.rcard.is-exit{
+    animation:none !important;transition:none !important;
+  }
+}
+html[data-motion=off] :is(.rcard,.hero-card){
+  animation:none !important;transition:none !important;opacity:1 !important;
+  transform:rotate(var(--tilt,-1.2deg)) !important;
+}
+html[data-motion=off] :is(.cover .emoji,.ing,.ing-qty){
+  animation:none !important;transition:none !important;opacity:1 !important;
+  transform:none !important;
+}
+
+/* --- motion2/check.css --- */
+/* check.css — Cooker motion · checking things off, one-handed, in a shop.
+   Load after index.html's <style> (or any variant theme): the resting look is
+   the theme's, this file owns what happens on tap. Motion only.
+   Contract: transform/opacity + one paint-only exception (the strike wipes with
+   background-size: no reflow, no text metric change). 320ms ceiling, no loops,
+   and every state's default IS its final frame — a re-render restarts nothing.
+   Hooks and the replay rule: check.md. */
+
+/* Tokens on the list scope, so the theme's --sage/--terra resolve here. */
+.group{
+  --m-check-ink:var(--sage,#6b7f5e);
+  --m-check-strike:var(--terra,#c4643f);
+  --m-check-ease:cubic-bezier(.22,1,.36,1);
+  --m-check-stamp:180ms;
+  --m-check-wipe:220ms;
+  --m-check-rev:120ms;
+  --m-check-sw:10px; /* thumb travel, matches the theme's translateX(10px) */
+}
+
+/* ---------- a · the stamp ------------------------------------------------ */
+/* The theme parks a checked box at -5deg; the stamp lands level. */
+.check.on .box{rotate:none}
+.check .box{position:relative}
+
+/* The theme's own ck-tick fires on every re-render (the noise this module
+   exists to kill) — off. The [data-tap] rule below is the only way back in. */
+.check.on .box{animation:none}
+
+@keyframes m-check-stamp{
+  0%{transform:scale(1.25) rotate(-8deg)}
+  70%{transform:scale(.98) rotate(.8deg)} /* the bite, 2% — not a bounce */
+  100%{transform:none}
+}
+[data-tap="check"] .check .box{
+  animation:m-check-stamp var(--m-check-stamp) var(--m-check-ease) both;
+}
+
+/* ink spread: a fixed ring that only changes opacity, so it never reflows */
+.check .box::before{
+  content:"";position:absolute;inset:-7px;border-radius:inherit;
+  border:2px solid var(--m-check-ink);opacity:0;pointer-events:none;
+}
+@keyframes m-check-ink{0%{opacity:.55}100%{opacity:0}}
+[data-tap="check"] .check.on .box::before{
+  animation:m-check-ink var(--m-check-stamp) linear both;
+}
+
+/* ---------- d · uncheck: 120ms, no stamp, no ring ------------------------ */
+@keyframes m-check-unstamp{0%{transform:scale(.9)}100%{transform:none}}
+[data-tap="uncheck"] .check .box{
+  animation:m-check-unstamp var(--m-check-rev) var(--m-check-ease) both;
+}
+
+/* ---------- b · hand-drawn strike, wiped left → right -------------------- */
+.s-name{position:relative}
+.s-name.done{text-decoration:none} /* the drawn line replaces the printed one */
+.s-name::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(transparent calc(50% - 1px),
+    var(--m-check-strike) calc(50% - 1px),
+    var(--m-check-strike) calc(50% + 1px),transparent calc(50% + 1px));
+  background-size:0 100%; /* fallback, pre-`lh` browsers */
+  background-size:0 1lh;  /* one tile per line box, so wrapped names strike per line */
+}
+.s-name.done::after{
+  background-size:100% 100%;
+  background-size:100% 1lh;
+}
+@keyframes m-check-wipe{0%{background-size:0 1lh}100%{background-size:100% 1lh}}
+@keyframes m-check-wipe-out{0%{background-size:100% 1lh}100%{background-size:0 1lh}}
+[data-tap="check"] .s-name.done::after{
+  animation:m-check-wipe var(--m-check-wipe) 60ms var(--m-check-ease) both;
+}
+[data-tap="uncheck"] .s-name::after{
+  animation:m-check-wipe-out var(--m-check-rev) var(--m-check-ease) both;
+}
+
+/* ---------- c · the quantity steps back ---------------------------------- */
+.s-item:has(.check.on) .s-qty{opacity:.6}
+@keyframes m-check-qty{0%{opacity:1}100%{opacity:.6}}
+@keyframes m-check-qty-back{0%{opacity:.6}100%{opacity:1}}
+[data-tap="check"] .s-qty{animation:m-check-qty 160ms 90ms var(--m-check-ease) both}
+[data-tap="uncheck"] .s-qty{
+  animation:m-check-qty-back var(--m-check-rev) var(--m-check-ease) both;
+}
+
+/* ---------- e · pantry: thumb squashes 2px, label crossfades ------------- */
+/* Same for the theme's per-render ck-thumb. */
+.pantry.on .sw::after{animation:none}
+@keyframes m-check-thumb{
+  0%{transform:translateX(0) scaleY(1)}
+  45%{transform:translateX(calc(var(--m-check-sw) / 2)) scaleY(.78)} /* 9px → 7px */
+  100%{transform:translateX(var(--m-check-sw)) scaleY(1)}
+}
+[data-tap="pantry"] .pantry.on .sw::after{
+  animation:m-check-thumb 140ms var(--m-check-ease) both;
+}
+[data-tap="pantry"] .pantry:not(.on) .sw::after{
+  animation:m-check-thumb 140ms var(--m-check-ease) reverse both;
+}
+@keyframes m-check-label{0%{opacity:.35}100%{opacity:1}}
+[data-tap="pantry"] .pantry span:last-child{animation:m-check-label 90ms linear both}
+
+/* ---------- f · group counter ticks when it moves ------------------------ */
+@keyframes m-check-tick{0%{transform:scale(1)}40%{transform:scale(1.14)}100%{transform:none}}
+.group:has([data-tap="check"]) .group-count,
+.group:has([data-tap="uncheck"]) .group-count{
+  animation:m-check-tick 90ms var(--m-check-ease) both;
+}
+
+/* ---------- g · whole group done: one wobble, one badge pop -------------- */
+.group-head h2{position:relative}
+.group-head h2::after{
+  content:"✓";position:absolute;left:100%;top:50%;translate:0 -50%;margin-left:7px;
+  width:16px;height:16px;display:grid;place-items:center;border-radius:50%;
+  background:var(--m-check-ink);color:var(--paper,#fffaf0);
+  font:800 10px/1 var(--display,inherit);letter-spacing:0;
+  opacity:0;transform:scale(.4);pointer-events:none;
+}
+.group:not(:has(.check:not(.on))) .group-head h2::after{opacity:1;transform:none}
+@keyframes m-check-wobble{0%{rotate:0}35%{rotate:-1deg}100%{rotate:0}}
+@keyframes m-check-badge{
+  0%{opacity:0;transform:scale(.4)}
+  60%{opacity:1;transform:scale(1.2)} /* the single overshoot */
+  100%{opacity:1;transform:none}
+}
+[data-tap="group-done"] .group-head{animation:m-check-wobble 260ms var(--m-check-ease) both}
+[data-tap="group-done"] .group-head h2::after{
+  animation:m-check-badge 260ms var(--m-check-ease) both;
+}
+
+@media (prefers-reduced-motion:reduce){
+  /* `.01ms` + fill:both snaps to the final frame, so nothing is lost */
+  [data-tap] *,[data-tap] *::before,[data-tap] *::after{
+    animation-duration:.01ms !important;animation-delay:0ms !important;
+  }
+}
+
+/* --- motion2/sheet.css --- */
+/* m-sheet — paper-slip motion for Cooker sheets, confirms and toasts.
+   Load after web/index.html <style>. CSS only; no height animation, no blur.
+   default = final: with no state class every element sits at its resting pose.
+   shortcut: toast offsets cover 5 rows and assume one 44px line; upgrade if
+   messages are ever allowed to wrap. */
+:root{
+  --m-sheet-dur:320ms;
+  --m-sheet-curve:cubic-bezier(.32,.72,0,1);
+  --m-sheet-exit:200ms;
+  --m-sheet-exit-curve:cubic-bezier(.3,0,1,1);
+  --m-sheet-settle:4px;
+  --m-sheet-toast-h:44px;
+  --m-sheet-toast-step:calc(var(--m-sheet-toast-h) + 8px);
+  --m-sheet-arm-pad:20px;
+}
+
+/* 1 · surfaces rest at the final pose; the veil never blurs */
+.m-sheet-overlay,.overlay{backdrop-filter:none;-webkit-backdrop-filter:none}
+.m-sheet-surface,.sheet{transform:none;opacity:1}
+.m-sheet-handle,.handle{opacity:1;transform:none;transition:transform 90ms ease}
+
+/* 2 · open: sheet rides the paper curve, veil starts at 60% (192ms) */
+.m-sheet-overlay.is-open .m-sheet-surface,.overlay.is-open .sheet{
+  animation:m-sheet-in var(--m-sheet-dur) var(--m-sheet-curve) both}
+@keyframes m-sheet-in{
+  0%{transform:translateY(100%)}
+  62%{transform:translateY(calc(-1 * var(--m-sheet-settle)))}
+  100%{transform:none}
+}
+.m-sheet-overlay.is-open,.overlay.is-open{
+  animation:m-sheet-veil-in calc(var(--m-sheet-dur) * .4) linear
+            calc(var(--m-sheet-dur) * .6) both}
+@keyframes m-sheet-veil-in{from{opacity:0}to{opacity:1}}
+
+/* handle breathes once — opacity only, no loop */
+.m-sheet-overlay.is-open .m-sheet-handle,.overlay.is-open .handle{
+  animation:m-sheet-handle-breathe var(--m-sheet-dur) var(--m-sheet-curve) 1 both}
+@keyframes m-sheet-handle-breathe{
+  0%{opacity:.35}45%{opacity:1}70%{opacity:.65}100%{opacity:1}}
+
+/* shortcut: CSS sees :active, not swipe direction or distance; real drag
+   dismiss needs pointer events — upgrade if a drag gesture is requested. */
+.m-sheet-surface:active .m-sheet-handle,.sheet:active .handle{transform:scaleX(1.35)}
+
+/* 3 · close: 200ms ease-in; content gone at 140ms, 60ms before surface */
+.m-sheet-overlay.is-closing,.overlay.is-closing{
+  animation:m-sheet-veil-out var(--m-sheet-exit) linear both}
+@keyframes m-sheet-veil-out{from{opacity:1}to{opacity:0}}
+.m-sheet-overlay.is-closing .m-sheet-surface,.overlay.is-closing .sheet{
+  animation:m-sheet-out var(--m-sheet-exit) var(--m-sheet-exit-curve) both}
+@keyframes m-sheet-out{from{transform:none}to{transform:translateY(100%)}}
+.m-sheet-overlay.is-closing .m-sheet-surface>*,.overlay.is-closing .sheet>*{
+  animation:m-sheet-content-out calc(var(--m-sheet-exit) - 60ms) linear both}
+@keyframes m-sheet-content-out{from{opacity:1}to{opacity:0}}
+
+/* 4 · confirm: first tap arms (+4px via 2px each side, label swapped by JS) */
+.m-sheet-arm,.btn.danger{
+  padding-inline:var(--m-sheet-arm-pad);
+  transition:padding-inline 180ms var(--m-sheet-curve),
+             background-color 180ms ease,color 180ms ease,
+             box-shadow 180ms ease,transform 90ms ease}
+.m-sheet-arm.is-armed,.btn.danger.is-armed{
+  padding-inline:calc(var(--m-sheet-arm-pad) + 2px);
+  background:var(--ink,#22252a);color:var(--paper,#fffaf0);
+  box-shadow:0 0 0 4px var(--danger,#a33a24),5px 5px 0 var(--ink,#22252a)}
+
+/* 5 · toasts: absolute rows, nth-last-child offsets transition 120ms */
+.m-sheet-toasts,.toasts{height:0}
+.m-sheet-toast,.toast{
+  position:absolute;bottom:0;left:50%;
+  display:flex;align-items:center;justify-content:center;
+  height:var(--m-sheet-toast-h);max-width:min(92vw,358px);
+  padding:0 16px;white-space:nowrap;overflow:hidden;
+  transform:translate(-50%,calc(var(--i,0) * var(--m-sheet-toast-step) * -1));
+  transition:transform 120ms var(--m-sheet-curve);
+  animation:m-sheet-toast-in 180ms var(--m-sheet-curve) backwards}
+@keyframes m-sheet-toast-in{
+  from{opacity:0;transform:translate(-50%,8px)}
+  to{opacity:1;transform:translate(-50%,calc(var(--i,0) * var(--m-sheet-toast-step) * -1))}}
+.m-sheet-toast:nth-last-child(2),.toast:nth-last-child(2){--i:1}
+.m-sheet-toast:nth-last-child(3),.toast:nth-last-child(3){--i:2}
+.m-sheet-toast:nth-last-child(4),.toast:nth-last-child(4){--i:3}
+.m-sheet-toast:nth-last-child(5),.toast:nth-last-child(5){--i:4}
+.m-sheet-toast:nth-last-child(6),.toast:nth-last-child(6){--i:5}
+.m-sheet-toast.is-leaving,.toast.is-leaving{
+  animation:m-sheet-toast-out 140ms var(--m-sheet-exit-curve) both}
+@keyframes m-sheet-toast-out{
+  from{opacity:1;transform:translate(-50%,calc(var(--i,0) * var(--m-sheet-toast-step) * -1))}
+  to{opacity:0;transform:translate(-50%,calc(var(--i,0) * var(--m-sheet-toast-step) * -1 - 6px))}}
+
+/* 6 · reduced motion: instant, still final-state readable */
+@media (prefers-reduced-motion:reduce){
+  .m-sheet-overlay,.overlay,.m-sheet-overlay .m-sheet-surface,.overlay .sheet,
+  .m-sheet-overlay .m-sheet-handle,.overlay .handle,.m-sheet-arm,.btn.danger,
+  .m-sheet-toast,.toast{animation:none!important;transition:none!important}
+}
+
+/* --- motion2/numbers.css --- */
+/* @component numbers-motion | source cooker motion2 | MIT | use today/receipts/recipe/shopping: money roll, bars, КБЖУ, qty flip, ink tick */
+
+/* Prefix: m-numbers-*. Transform/opacity only; default state = final. */
+
+/* (a) Money: old slice up 8px + fade, new slice in from below. One direction, 220ms. */
+@keyframes m-numbers-roll-out {
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(-8px); opacity: 0; }
+}
+@keyframes m-numbers-roll-in {
+  from { transform: translateY(8px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.m-numbers-money { position: relative; display: inline-block; font-variant-numeric: tabular-nums; }
+/* Ghost exists only while rolling; app sets data-old to the previous text. */
+.m-numbers-money::after { content: none; }
+.m-numbers-money.is-rolling { animation: m-numbers-roll-in 220ms cubic-bezier(.22, 1, .36, 1) both; }
+.m-numbers-money.is-rolling::after {
+  content: attr(data-old);
+  position: absolute; left: 0; top: 0;
+  white-space: nowrap; pointer-events: none;
+  animation: m-numbers-roll-out 220ms cubic-bezier(.3, 0, 1, 1) both;
+}
+
+/* (b) Category bars: grow on first paint only. scaleX, never width. */
+@keyframes m-numbers-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.m-numbers-bars .bar-fill {
+  position: relative;
+  transform-origin: left;
+  animation: m-numbers-grow 420ms cubic-bezier(.22, 1, .36, 1) both;
+}
+.m-numbers-bars .bar:nth-child(1) .bar-fill { animation-delay: 0ms; }
+.m-numbers-bars .bar:nth-child(2) .bar-fill { animation-delay: 40ms; }
+.m-numbers-bars .bar:nth-child(3) .bar-fill { animation-delay: 80ms; }
+.m-numbers-bars .bar:nth-child(4) .bar-fill { animation-delay: 120ms; }
+
+/* (c) КБЖУ: 12 discrete steps read as a hand tally. Text still comes from JS. */
+@keyframes m-numbers-tally {
+  from { transform: translateY(6px); opacity: .45; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.m-numbers-kbju b {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  animation: m-numbers-tally 320ms steps(12) both;
+}
+
+/* (d) Portion quantity flip: 90ms. No m-cards-* selectors touched. */
+@keyframes m-numbers-flip {
+  from { transform: scaleY(.86); opacity: .55; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+.m-numbers-qty {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  animation: m-numbers-flip 90ms cubic-bezier(.2, .8, .2, 1) both;
+}
+
+/* (e) Ink tick: permanent end-cap nib; 90ms flash on one updated bar. */
+.m-numbers-bars .bar-fill::after {
+  content: "";
+  position: absolute; right: 0; top: 50%;
+  width: 3px; height: 100%;
+  background: var(--ink, #22252a);
+  transform: translateY(-50%) scaleX(1);
+  transform-origin: left center;
+  opacity: .55;
+}
+@keyframes m-numbers-ink-tick {
+  0% { transform: translateY(-50%) scaleX(2.4); opacity: 1; }
+  100% { transform: translateY(-50%) scaleX(1); opacity: .55; }
+}
+.m-numbers-tick .bar-fill::after {
+  animation: m-numbers-ink-tick 90ms cubic-bezier(.2, .8, .2, 1) both;
+}
+
+/* Reduced motion: no movement, every number stays readable. */
+@media (prefers-reduced-motion: reduce) {
+  .m-numbers-money,
+  .m-numbers-money.is-rolling,
+  .m-numbers-money.is-rolling::after,
+  .m-numbers-bars .bar-fill,
+  .m-numbers-kbju b,
+  .m-numbers-qty,
+  .m-numbers-tick .bar-fill::after { animation: none !important; }
+  .m-numbers-money::after,
+  .m-numbers-money.is-rolling::after { content: none !important; }
+  .m-numbers-money,
+  .m-numbers-bars .bar-fill,
+  .m-numbers-kbju b,
+  .m-numbers-qty { transform: none !important; opacity: 1 !important; }
+  .m-numbers-bars .bar-fill::after,
+  .m-numbers-tick .bar-fill::after {
+    transform: translateY(-50%) scaleX(1) !important;
+    opacity: .55 !important;
+  }
+}
+
+/* --- motion2/receipt.css --- */
+/* receipt.css — paper-out-of-a-till lifecycle, 390px light paper UI.
+   States: is-scanning / is-ok / is-fail on .m-receipt, is-tearing on .receipt.
+   Transform/opacity/clip-path only; the 1.6s scan loop is the one long loop. */
+:root{
+  --m-receipt-paper:#f4f0e4;--m-receipt-ink:#221e18;--m-receipt-rule:#a9a08a;
+  --m-receipt-red:#a33b2b;
+  --m-receipt-out:cubic-bezier(.22,1,.36,1);--m-receipt-in:cubic-bezier(.3,0,1,1);
+}
+@property --m-receipt-total{syntax:"<integer>";inherits:true;initial-value:0}
+
+/* capture: dashed frame + travelling dash while uploading */
+.m-receipt .capture{position:relative;overflow:hidden;border:2px dashed var(--m-receipt-rule)}
+.m-receipt .capture::before{content:"";position:absolute;left:-12px;right:0;bottom:0;height:2px;opacity:0;pointer-events:none;background:repeating-linear-gradient(90deg,var(--m-receipt-ink) 0 6px,transparent 6px 12px)}
+@keyframes m-receipt-dash{to{transform:translateX(12px)}}
+.m-receipt.is-scanning .capture::before{opacity:1;animation:m-receipt-dash 1.6s linear infinite}
+
+/* OCR: 2px beam + three ink dots, 1.6s */
+.m-receipt .capture::after{content:"";position:absolute;inset:0;opacity:0;pointer-events:none;background:linear-gradient(180deg,var(--m-receipt-ink) 0 2px,transparent 2px)}
+.m-receipt .capture .sub::after{content:"";display:inline-block;width:18px;height:4px;margin-left:6px;vertical-align:middle;opacity:0;background:radial-gradient(circle at 2px 2px,var(--m-receipt-ink) 0 2px,transparent 2.5px) 0 0/8px 4px repeat-x}
+@keyframes m-receipt-beam{from{transform:translateY(-100%)}to{transform:translateY(100%)}}
+@keyframes m-receipt-dots{0%,100%{opacity:.25}50%{opacity:1}}
+.m-receipt.is-scanning .capture::after{opacity:1;animation:m-receipt-beam 1.6s linear infinite}
+.m-receipt.is-scanning .capture .sub::after{animation:m-receipt-dots 1.6s ease-in-out infinite}
+
+/* receipt list first paint: 20ms stagger, capped at 12 rows */
+@keyframes m-receipt-row-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.m-receipt .r-list>.receipt:not(.is-tearing){animation:m-receipt-row-in 220ms var(--m-receipt-out) var(--m-receipt-d,0ms) both}
+.m-receipt .r-list>.receipt:nth-child(2){--m-receipt-d:20ms}
+.m-receipt .r-list>.receipt:nth-child(3){--m-receipt-d:40ms}
+.m-receipt .r-list>.receipt:nth-child(4){--m-receipt-d:60ms}
+.m-receipt .r-list>.receipt:nth-child(5){--m-receipt-d:80ms}
+.m-receipt .r-list>.receipt:nth-child(6){--m-receipt-d:100ms}
+.m-receipt .r-list>.receipt:nth-child(7){--m-receipt-d:120ms}
+.m-receipt .r-list>.receipt:nth-child(8){--m-receipt-d:140ms}
+.m-receipt .r-list>.receipt:nth-child(9){--m-receipt-d:160ms}
+.m-receipt .r-list>.receipt:nth-child(10){--m-receipt-d:180ms}
+.m-receipt .r-list>.receipt:nth-child(11){--m-receipt-d:200ms}
+.m-receipt .r-list>.receipt:nth-child(n+12){--m-receipt-d:220ms}
+
+/* success: printed slip, once — new receipt is first (unshifted) */
+@keyframes m-receipt-print{from{clip-path:inset(0 0 100% 0);transform:translateY(-6px)}to{clip-path:inset(0 0 0 0);transform:none}}
+.m-receipt.is-ok .r-list>.receipt:first-child:not(.is-tearing){animation:m-receipt-print 340ms var(--m-receipt-out) 0ms both}
+
+/* failure: 2 cycles of 4px shake + red stamp 1.2 -> 1 in 200ms */
+.m-receipt .cap-ico{position:relative}
+@keyframes m-receipt-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+@keyframes m-receipt-stamp{from{opacity:0;transform:scale(1.2) rotate(-8deg)}to{opacity:1;transform:scale(1) rotate(-8deg)}}
+.m-receipt.is-fail .capture{animation:m-receipt-shake 200ms ease-in-out 2 both}
+.m-receipt.is-fail .cap-ico::after{content:"ПОМИЛКА";position:absolute;inset:-8px -12px;display:grid;place-items:center;border:2px solid var(--m-receipt-red);background:var(--m-receipt-paper);color:var(--m-receipt-red);font:700 9px/1 monospace;letter-spacing:.02em;pointer-events:none;animation:m-receipt-stamp 200ms var(--m-receipt-out) both}
+
+/* tear: two paper halves, ±10px, 240ms; the row box itself never changes */
+.m-receipt .receipt{position:relative}
+.m-receipt .receipt.is-tearing::before,.m-receipt .receipt.is-tearing::after{content:"";position:absolute;left:0;right:0;height:50%;z-index:0;pointer-events:none;background:var(--m-receipt-paper);border:1px solid var(--m-receipt-rule);animation-duration:240ms;animation-timing-function:var(--m-receipt-in);animation-fill-mode:both}
+.m-receipt .receipt.is-tearing::before{top:0;clip-path:polygon(0 0,100% 0,100% 92%,0 100%);animation-name:m-receipt-tear-top}
+.m-receipt .receipt.is-tearing::after{bottom:0;clip-path:polygon(0 6%,100% 0,100% 100%,0 100%);animation-name:m-receipt-tear-bottom}
+.m-receipt .receipt.is-tearing>*{position:relative;z-index:1;animation:m-receipt-hide 240ms both}
+@keyframes m-receipt-tear-top{to{transform:translateY(-10px);opacity:0}}
+@keyframes m-receipt-tear-bottom{to{transform:translateY(10px);opacity:0}}
+@keyframes m-receipt-hide{to{opacity:0}}
+
+/* detail total: count up once; target is an inline integer --m-receipt-target */
+@keyframes m-receipt-count{from{--m-receipt-total:0}to{--m-receipt-total:var(--m-receipt-target,0)}}
+.m-receipt .total-card .m-receipt-count{--m-receipt-total:0;animation:m-receipt-count 340ms var(--m-receipt-out) both;font-size:0}
+.m-receipt .total-card .m-receipt-count::after{counter-reset:m-receipt-n var(--m-receipt-total);content:counter(m-receipt-n) " zł";font-size:30px;font-variant-numeric:tabular-nums}
+
+/* reduced motion: end states only, no movement */
+@media (prefers-reduced-motion:reduce){
+  .m-receipt *,.m-receipt *::before,.m-receipt *::after{animation:none!important;transition:none!important}
+  .m-receipt .capture::before,.m-receipt .capture::after,.m-receipt.is-scanning .capture::after,.m-receipt .capture .sub::after{opacity:0!important}
+  .m-receipt .receipt.is-tearing::before,.m-receipt .receipt.is-tearing::after{display:none}
+  .m-receipt .total-card .m-receipt-count{--m-receipt-total:var(--m-receipt-target,0)}
+}
+
+/* --- motion2/load.css --- */
+/* @component load-motion | source cooker motion2 | MIT | use global: skeletons, empty states, sync progress, pull refresh */
+
+.m-load-skel {
+  position: relative;
+  overflow: hidden;
+  background: var(--paper, #fffaf0);
+  border: 2px dashed rgba(34, 37, 42, .32);
+  border-radius: 16px;
+  transform: translateZ(0);
+}
+
+.m-load-skel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .65) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: m-load-sheen 1.8s cubic-bezier(.4, 0, .2, 1) infinite;
+}
+
+.m-load-skel:nth-child(1)::after { animation-delay: 0ms; }
+.m-load-skel:nth-child(2)::after { animation-delay: 60ms; }
+.m-load-skel:nth-child(3)::after { animation-delay: 120ms; }
+.m-load-skel:nth-child(4)::after { animation-delay: 180ms; }
+
+@keyframes m-load-sheen {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+.m-load-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 32px 20px;
+  animation: m-load-settle 260ms cubic-bezier(.22, 1, .36, 1) both;
+}
+
+.m-load-empty svg {
+  width: 72px;
+  height: 72px;
+  margin-bottom: 12px;
+  fill: var(--paper, #fffaf0);
+  stroke: var(--ink, #22252a);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+@keyframes m-load-settle {
+  0% { opacity: 0; transform: translateY(12px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.m-load-pulse {
+  animation: m-load-attention 280ms cubic-bezier(.36, 0, .66, -0.56) 3;
+}
+
+@keyframes m-load-attention {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+
+.m-load-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 20px;
+  background: var(--ink, #22252a);
+  color: var(--paper, #fffaf0);
+  border: 2px solid var(--ink, #22252a);
+  border-radius: 12px;
+  font-weight: 800;
+  font-size: 15px;
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+
+.m-load-btn span {
+  display: inline-block;
+  transition: transform 160ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.m-load-btn.is-loading span {
+  transform: translateY(-24px);
+  opacity: 0;
+}
+
+.m-load-btn::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: var(--acc, #a9502c);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0s linear;
+}
+
+.m-load-btn.is-loading::after {
+  transform: scaleX(1);
+  transition: transform 1.2s cubic-bezier(.22, 1, .36, 1);
+}
+
+.m-load-btn.is-done::after {
+  transform: scaleX(1);
+  opacity: 0;
+  transition: opacity 120ms ease 120ms;
+}
+
+.m-load-fade {
+  animation: m-load-crossfade 160ms cubic-bezier(.22, 1, .36, 1) both;
+}
+
+@keyframes m-load-crossfade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.m-load-pull-tab {
+  width: 100%;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--paper, #fffaf0);
+  border: 2px dashed var(--ink, #22252a);
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--muted, #565a50);
+  transform-origin: top center;
+  transform: rotateX(0deg);
+  transition: transform 220ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.m-load-pull-tab.is-curled {
+  transform: rotateX(12deg);
+  background: var(--sand, #e8dfcc);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-load-skel::after, .m-load-empty, .m-load-pulse, .m-load-pull-tab {
+    animation: none !important;
+    transform: none !important;
+  }
+  .m-load-btn span { transform: none !important; }
+}
+
+/* --- motion2/nav.css --- */
+/* m-nav — app chrome motion. Append after web/index.html <style>; no JS in the app.
+   Hooks: --tab-index on .tabs (unitless 0..4), .is-scrolled / .is-sheet-open on body. */
+:root{
+  --m-nav-in:90ms; --m-nav-out:160ms; --m-nav-dim:120ms;
+  --m-nav-press:cubic-bezier(.2,.8,.2,1); --m-nav-enter:cubic-bezier(.22,1,.36,1);
+  --m-nav-count:5; --m-nav-gap:5px; --m-nav-pad:7px;
+}
+
+/* 1 — one 2px ink rule slides between tabs in 220ms; icons lift 1px, dim to 45%. */
+.tabs{--m-nav-lift:0px;--m-nav-tab:calc((100% - 2*var(--m-nav-pad) - (var(--m-nav-count) - 1)*var(--m-nav-gap))/var(--m-nav-count))}
+.tabs::after{
+  content:"";position:absolute;left:var(--m-nav-pad);bottom:env(safe-area-inset-bottom);
+  width:var(--m-nav-tab);height:2px;background:var(--ink);pointer-events:none;
+  transform:translateX(calc(100% * var(--tab-index,0) + var(--m-nav-gap) * var(--tab-index,0)));
+  transition:transform 220ms var(--m-nav-enter);
+}
+.tab svg{transition:transform var(--m-nav-dim) var(--m-nav-press),opacity var(--m-nav-dim) linear}
+.tab:not([aria-current="page"]) svg{opacity:.45}
+.tab[aria-current="page"] svg{opacity:1;transform:translateY(-1px)}
+
+/* 2 — tab tap: 2px sink + scale(.94), ink flash; 90ms in / 160ms out. */
+.tab{
+  -webkit-tap-highlight-color:transparent;transform:translateY(var(--m-nav-lift));
+  transition:transform var(--m-nav-out) var(--m-nav-enter),background-color var(--m-nav-out) var(--m-nav-enter),color var(--m-nav-dim) linear;
+}
+.tab[aria-current="page"]{--m-nav-lift:-3px}
+.tab:active{
+  transform:translateY(calc(var(--m-nav-lift) + 2px)) scale(.94);
+  background:var(--ink);color:var(--paper);transition-duration:var(--m-nav-in);
+}
+.tab:active svg{opacity:1}
+
+/* 3 — sheet: bar rises 4px. bottom/height/padding untouched, so the safe-area gutter stays. */
+body.is-sheet-open .tabs,.tabs.is-sheet-open{transform:translateY(-4px);transition:transform var(--m-nav-out) var(--m-nav-enter)}
+
+/* 4 — header: scroll-timeline drives title scale 1 -> .86 and subtitle fade. */
+@keyframes m-nav-title{to{transform:scale(.86)}}
+@keyframes m-nav-sub{to{opacity:0;transform:translateY(-2px)}}
+.page-head h1{transform-origin:left center}
+@supports (animation-timeline: scroll()){
+  .page-head h1{
+    animation-name:m-nav-title;animation-duration:auto;animation-timing-function:linear;animation-fill-mode:both;
+    animation-timeline:scroll(root block);animation-range:0 140px;
+  }
+  .page-head .sub{
+    animation-name:m-nav-sub;animation-duration:auto;animation-timing-function:linear;animation-fill-mode:both;
+    animation-timeline:scroll(root block);animation-range:0 90px;
+  }
+}
+/* fallback: same end state, driven by .is-scrolled instead of a timeline. */
+@supports not (animation-timeline: scroll()){
+  .page-head h1{transition:transform var(--m-nav-out) var(--m-nav-enter)}
+  .page-head .sub{transition:opacity var(--m-nav-dim) linear,transform var(--m-nav-dim) linear}
+  body.is-scrolled .page-head h1,.page-head.is-scrolled h1{transform:scale(.86)}
+  body.is-scrolled .page-head .sub,.page-head.is-scrolled .sub{opacity:0;transform:translateY(-2px)}
+}
+
+/* 5 — buttons: 2px sink; hard shadow snaps (never animated), transform 90ms in / 160ms out. */
+.btn,.iconbtn{-webkit-tap-highlight-color:transparent;transition:transform var(--m-nav-out) var(--m-nav-enter)}
+.btn:active,.iconbtn:active{transform:translate(2px,2px);transition-duration:var(--m-nav-in)}
+.btn:active{box-shadow:3px 3px 0 var(--ink)}
+.iconbtn:active{box-shadow:1px 1px 0 var(--ink)}
+
+/* 6 — haptics contract (parent wires JS; no calls here). Helpers tap()/note() already
+   exist at index.html:789-790 and already guard tg.HapticFeedback + try/catch: reuse them.
+   tap('light')    = tg.HapticFeedback.impactOccurred('light')  — .tab switch in setActive(), reversible UI.
+   tap('medium')   = impactOccurred('medium') — commits: save/add and delete-confirm handlers.
+   note('success') = notificationOccurred('success') — completed write alongside toast().
+   note('warning') = notificationOccurred('warning') — destructive arm/confirm.
+   One call per state-changing handler, after the change succeeds; never from CSS :active. */
+/* ===== paper fix: the module's inset ink slab painted OVER the paper card, hiding dish
+   names (ink on ink). The theme already draws that slab with box-shadow, so drop the pseudo
+   and collapse the shadow by hand on press. ===== */
+.card.rcard::before,.card.hero-card::before{display:none}
+.card.rcard:active,.card.rcard.is-press,.card.hero-card:active,.card.hero-card.is-press{box-shadow:8px 8px 0 var(--ink)}
+
+@media (prefers-reduced-motion: reduce){
+  .tabs::after,.tab,.tab svg,.btn,.iconbtn,.page-head h1,.page-head .sub{transition:none}
+  .page-head h1,.page-head .sub{animation:none}
+  body.is-scrolled .page-head h1,.page-head.is-scrolled h1{transform:none}
+  body.is-scrolled .page-head .sub,.page-head.is-scrolled .sub{transform:none}
+  .tab:active,.btn:active,.iconbtn:active{transform:none}
+}
+
+
+@media (prefers-reduced-motion: reduce){
+  /* animation-delay matters: the staggered cards start at opacity 0 and would stay invisible */
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;animation-delay:-1ms !important;transition-duration:.01ms !important;transition-delay:0ms !important}
+}
+</style>
+</head>
+<body>
+<div id="demo-badge" class="demo-badge" hidden>демо-дані</div>
+<main id="app" aria-live="polite"></main>
+<div id="sheets"></div>
+<div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+<nav class="tabs" aria-label="Розділи">
+  <a class="tab" data-tab="today" href="#/today">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg>
+    <span>Сьогодні</span>
+  </a>
+  <a class="tab" data-tab="recipes" href="#/recipes">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M8.5 7h7"/></svg>
+    <span>Рецепти</span>
+  </a>
+  <a class="tab" data-tab="plan" href="#/plan">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>
+    <span>План</span>
+  </a>
+  <a class="tab" data-tab="shopping" href="#/shopping">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.2l2.3 12.2a2 2 0 0 0 2 1.8h8.6a2 2 0 0 0 2-1.6L21.5 7H6"/></svg>
+    <span>Покупки</span>
+  </a>
+  <a class="tab" data-tab="receipts" href="#/receipts">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2.8 8 4.2 10 2.8l2 1.4 2-1.4 2 1.4 2-1.4v18.4l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4z"/><path d="M9 8h6M9 12h6"/></svg>
+    <span>Чеки</span>
+  </a>
+</nav>
+
+<script>
+'use strict';
+
+/* ---------- tiny helpers ---------- */
+const $ = s => document.querySelector(s);
+const app = $('#app');
+const sheetsEl = $('#sheets');
+const toastsEl = $('#toasts');
+const badge = $('#demo-badge');
+const tg = window.Telegram && window.Telegram.WebApp;
+
+if (tg) {
+  try { tg.ready(); tg.expand(); tg.setHeaderColor && tg.setHeaderColor('#f6f1e7'); tg.setBackgroundColor && tg.setBackgroundColor('#f6f1e7'); } catch (e) {}
+}
+const tap = style => { try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred(style || 'light'); } catch (e) {} };
+const note = type => { try { tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred(type); } catch (e) {} };
+
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  if (attrs) for (const k in attrs) {
+    const v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'style') el.style.cssText = v;
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else if (k === 'value') el.value = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat(2)) {
+    if (kid == null || kid === false) continue;
+    el.append(kid.nodeType ? kid : document.createTextNode(kid));
+  }
+  return el;
+}
+
+const UNITS = { g: 'г', ml: 'мл', pcs: 'шт', tbsp: 'ст. л.', tsp: 'ч. л.', pinch: 'дрібка', to_taste: 'за смаком', pack: 'уп.' };
+const moneyFmt = new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN', minimumFractionDigits: 2 });
+const fmtMoney = n => moneyFmt.format(Number(n) || 0);
+const fmtQty = q => String(Math.round(Number(q) * 100) / 100).replace('.', ',');
+const round2 = n => Math.round(n * 100) / 100;
+const qtyFmt = (q, unit) => {
+  if (q == null) return UNITS[unit] || 'за смаком';
+  if ((unit === 'g' || unit === 'ml') && q >= 1000) return fmtQty(q / 1000) + (unit === 'g' ? ' кг' : ' л');
+  return fmtQty(q) + ' ' + (UNITS[unit] || unit);
+};
+const qtyText = it => qtyFmt(it.qty, it.unit);
+const pl = (n, f) => { const m = n % 100; if (m >= 11 && m <= 14) return f[2]; const d = n % 10; return d === 1 ? f[0] : d >= 2 && d <= 4 ? f[1] : f[2]; };
+const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const monthKey = () => iso(new Date()).slice(0, 7);
+const hue = s => { let x = 7; for (const c of s) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x % 360; };
+const MONTHS_GEN = ['січня','лютого','березня','квітня','травня','червня','липня','серпня','вересня','жовтня','листопада','грудня'];
+const MONTHS_NOM = ['Січень','Лютий','Березень','Квітень','Травень','Червень','Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
+const MONTHS_SHORT = ['січ','лют','бер','кві','тра','чер','лип','сер','вер','жов','лис','гру'];
+const WD = ['Пн','Вт','Ср','Чт','Пт','Сб','Нд'];
+const WEEK_FULL = ['неділя','понеділок','вівторок','середа','четвер','п’ятниця','субота'];
+
+function weekDates() {
+  const base = new Date();
+  base.setHours(12, 0, 0, 0);
+  base.setDate(base.getDate() - ((base.getDay() + 6) % 7));
+  return Array.from({ length: 7 }, (_, i) => { const d = new Date(base); d.setDate(base.getDate() + i); return d; });
+}
+function fmtDate(s) {
+  const d = new Date(s + 'T12:00:00');
+  return d.getDate() + ' ' + MONTHS_SHORT[d.getMonth()];
+}
+function fmtLong(d) {
+  return WEEK_FULL[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS_GEN[d.getMonth()];
+}
+function toast(msg) {
+  const el = h('div', { class: 'toast' }, msg);
+  toastsEl.append(el);
+  el.addEventListener('animationend', () => el.classList.remove('is-open'));
+  el.classList.add('is-open');
+  setTimeout(() => el.classList.add('is-leaving'), 2600);
+  setTimeout(() => el.remove(), 2800);
+}
+
+/* ---------- motion hooks (contract: web/motion2/CONTRACT.md) ---------- */
+const MOTION = {
+  tap: null,          // {id, kind} consumed by the next renderShopping()
+  order: { today: 0, recipes: 1, recipe: 1, plan: 2, shopping: 3, receipts: 4 },
+  last: 0,
+  routeChanged(key) {
+    const { name } = parseHash();
+    const idx = this.order[name] ?? 0;
+    const dir = idx < this.last ? 'back' : 'fwd';
+    this.last = idx;
+    return dir;
+  },
+  enter(el, dir) {
+    el.classList.add('is-enter');
+    app.classList.remove('m-route-fwd', 'm-route-back');
+    app.classList.add('m-route', dir === 'back' ? 'm-route-back' : 'm-route-fwd');
+    setTimeout(() => app.classList.remove('m-route', 'm-route-fwd', 'm-route-back'), 280);
+  },
+  async loading(btn, fn) {
+    btn.classList.add('is-loading');
+    btn.disabled = true;
+    try {
+      const out = await fn();
+      btn.classList.add('is-done');
+      setTimeout(() => btn.classList.remove('is-loading', 'is-done'), 140);
+      btn.disabled = false;
+      return out;
+    } catch (e) {
+      btn.classList.remove('is-loading');
+      btn.disabled = false;
+      throw e;
+    }
+  }
+};
+
+document.addEventListener('scroll', () => {
+  document.body.classList.toggle('is-scrolled', window.scrollY > 8);
+}, { passive: true });
+
+/* ---------- mock data ---------- */
+const CATS = ['Овочі', 'Молочне', 'М’ясо', 'Бакалія', 'Хліб', 'Інше'];
+
+function R(slug, title, emoji, kind, time_min, servings, ings, steps, nutrition) {
+  return {
+    slug, title, emoji, kind, time_min, servings, steps, nutrition,
+    time_text: '~' + time_min + ' хв',
+    ingredients: ings.map(([name, qty, unit, category, optional]) => ({ name, qty, unit, category, optional: !!optional }))
+  };
+}
+
+const RECIPES = [
+  R('pasta-karbonara', 'Паста Карбонара', '🍝', 'savory', 30, 2, [
+    ['спагеті', 400, 'g', 'Бакалія'], ['гуанчале', 150, 'g', 'М’ясо'], ['яйця', 3, 'pcs', 'Молочне'],
+    ['пармезан', 60, 'g', 'Молочне'], ['чорний перець', 1, 'tsp', 'Бакалія'], ['сіль', null, 'to_taste', 'Бакалія']
+  ], [
+    'Постав велику каструлю води на сильний вогонь і щедро посоли.',
+    'Гуанчале наріж смужками і витопи на сухій пательні до хрусткої скоринки.',
+    'Збий яйця з тертим пармезаном, додай багато свіжомеленого перцю.',
+    'Вари спагеті на хвилину менше, ніж вказано на пачці.',
+    'Зніми пательню з вогню, змішай пасту з гуанчале і швидко втрути яєчну суміш, підливаючи воду від пасти.'
+  ], { kcal: 610, protein: 28, fat: 32, carbs: 62 }),
+
+  R('kurka-teriyaki', 'Курка теріякі', '🍗', 'savory', 25, 2, [
+    ['куряче філе', 500, 'g', 'М’ясо'], ['соєвий соус', 60, 'ml', 'Бакалія'], ['мед', 2, 'tbsp', 'Бакалія'],
+    ['імбир', 10, 'g', 'Овочі'], ['часник', 2, 'pcs', 'Овочі'], ['рис', 200, 'g', 'Бакалія'],
+    ['кунжут', 1, 'tbsp', 'Бакалія'], ['зелена цибуля', 2, 'pcs', 'Овочі']
+  ], [
+    'Змішай соєвий соус, мед, тертий імбир і часник.',
+    'Наріж філе шматками, залий маринадом на 10 хвилин.',
+    'Постав рис варитися.',
+    'Обсмаж курку на сильному вогні 6–7 хвилин, влий маринад і уварюй до глянцю.',
+    'Подавай з рисом, кунжутом і зеленою цибулею.'
+  ], { kcal: 540, protein: 38, fat: 14, carbs: 62 }),
+
+  R('borsch', 'Борщ', '🍲', 'savory', 90, 4, [
+    ['яловичина', 500, 'g', 'М’ясо'], ['буряк', 2, 'pcs', 'Овочі'], ['капуста', 300, 'g', 'Овочі'],
+    ['картопля', 400, 'g', 'Овочі'], ['морква', 1, 'pcs', 'Овочі'], ['цибуля', 1, 'pcs', 'Овочі'],
+    ['томатна паста', 2, 'tbsp', 'Бакалія'], ['сметана', 100, 'g', 'Молочне'], ['лавровий лист', 1, 'pcs', 'Бакалія']
+  ], [
+    'Залий яловичину 2 л води, доведи до кипіння і вари 60 хвилин, знімаючи піну.',
+    'Додай нарізану картоплю і капусту, вари 10 хвилин.',
+    'Буряк, моркву і цибулю натри, обсмаж з томатною пастою 5 хвилин.',
+    'Додай засмажку в каструлю разом з лавровим листом, посоли і вари ще 10 хвилин.',
+    'Дай настоятися 15 хвилин, подавай зі сметаною і зеленню.'
+  ], { kcal: 390, protein: 24, fat: 18, carbs: 34 }),
+
+  R('syrniki', 'Сирники', '🥞', 'sweet', 20, 2, [
+    ['сир кисломолочний', 500, 'g', 'Молочне'], ['яйця', 2, 'pcs', 'Молочне'], ['борошно', 100, 'g', 'Бакалія'],
+    ['цукор', 2, 'tbsp', 'Бакалія'], ['ванільний цукор', 1, 'pack', 'Бакалія'], ['олія', 2, 'tbsp', 'Бакалія']
+  ], [
+    'Відіжми сир від зайвої вологи і розімни виделкою.',
+    'Додай яйця, цукор, ванільний цукор і борошно, вимішай до однорідності.',
+    'Сформуй кружальця і присип борошном.',
+    'Обсмажуй на розігрітій олії по 2–3 хвилини з кожного боку до золотистої скоринки.'
+  ], { kcal: 420, protein: 22, fat: 18, carbs: 44 }),
+
+  R('apple-pie', 'Шарлотка', '🍰', 'sweet', 60, 4, [
+    ['яблука', 4, 'pcs', 'Овочі'], ['борошно', 250, 'g', 'Бакалія'], ['масло', 150, 'g', 'Молочне'],
+    ['цукор', 120, 'g', 'Бакалія'], ['яйця', 2, 'pcs', 'Молочне'], ['кориця', 1, 'tsp', 'Бакалія']
+  ], [
+    'Розігрій духовку до 180 °C і змасти форму маслом.',
+    'Збий яйця з цукром до пишної маси, додай борошно і корицю.',
+    'Яблука наріж тонкими скибками і виклади у форму.',
+    'Залий яблука тістом і випікай 40 хвилин до сухої зубочистки.',
+    'Охолодь у формі 15 хвилин перед нарізанням.'
+  ], { kcal: 380, protein: 6, fat: 18, carbs: 50 }),
+
+  R('greek-salad', 'Грецький салат', '🥗', 'savory', 15, 2, [
+    ['помідори', 300, 'g', 'Овочі'], ['огірки', 200, 'g', 'Овочі'], ['фета', 150, 'g', 'Молочне'],
+    ['оливки', 80, 'g', 'Бакалія'], ['оливкова олія', 3, 'tbsp', 'Бакалія'], ['орегано', 1, 'tsp', 'Бакалія'],
+    ['червона цибуля', 1, 'pcs', 'Овочі']
+  ], [
+    'Наріж помідори, огірки і цибулю великими шматками.',
+    'Додай оливки та фету, нарізану кубиками.',
+    'Заправ оливковою олією, посип орегано і перемішай перед подачею.'
+  ], { kcal: 310, protein: 12, fat: 26, carbs: 10 }),
+
+  R('pancakes', 'Млинці', '🥞', 'sweet', 20, 3, [
+    ['борошно', 200, 'g', 'Бакалія'], ['молоко', 300, 'ml', 'Молочне'], ['яйця', 2, 'pcs', 'Молочне'],
+    ['цукор', 1, 'tbsp', 'Бакалія'], ['сіль', 1, 'pinch', 'Бакалія'], ['масло', 30, 'g', 'Молочне']
+  ], [
+    'Збий яйця з цукром і сіллю, влий молоко.',
+    'Додай борошно і вимішай до гладкості, дай тісту постояти 10 хвилин.',
+    'Розігрій пательню, змасти маслом і печи млинці по 1 хвилині з кожного боку.',
+    'Складай стопкою, змащуючи кожен млинець маслом.'
+  ], { kcal: 340, protein: 12, fat: 12, carbs: 44 }),
+
+  R('salmon-bowl', 'Боул з лососем', '🍣', 'savory', 35, 2, [
+    ['лосось', 400, 'g', 'М’ясо'], ['рис', 200, 'g', 'Бакалія'], ['авокадо', 1, 'pcs', 'Овочі'],
+    ['огірок', 1, 'pcs', 'Овочі'], ['соєвий соус', 40, 'ml', 'Бакалія'], ['кунжут', 1, 'tsp', 'Бакалія'],
+    ['лайм', 1, 'pcs', 'Овочі']
+  ], [
+    'Відвари рис і охолодь до теплого.',
+    'Наріж лосось кубиками, авокадо й огірок — скибками.',
+    'Виклади все в миску, полити соєвим соусом і соком лайма.',
+    'Посип кунжутом перед подачею.'
+  ], { kcal: 580, protein: 36, fat: 26, carbs: 48 }),
+
+  R('mushroom-soup', 'Грибний суп', '🍄', 'savory', 40, 3, [
+    ['печериці', 400, 'g', 'Овочі'], ['картопля', 300, 'g', 'Овочі'], ['цибуля', 1, 'pcs', 'Овочі'],
+    ['вершки', 150, 'ml', 'Молочне'], ['масло', 30, 'g', 'Молочне'], ['зелень', 1, 'pinch', 'Овочі']
+  ], [
+    'Обсмаж нарізану цибулю на маслі до прозорості.',
+    'Додай нарізані печериці і смаж 5 хвилин.',
+    'Додай картоплю, залий 1 л води і вари 20 хвилин.',
+    'Влий вершки, доведи до кипіння, посоли і подавай із зеленню.'
+  ], { kcal: 260, protein: 9, fat: 16, carbs: 24 }),
+
+  R('chocolate-mousse', 'Шоколадний мус', '🍫', 'sweet', 20, 4, [
+    ['чорний шоколад', 200, 'g', 'Бакалія'], ['вершки', 200, 'ml', 'Молочне'], ['яйця', 2, 'pcs', 'Молочне'],
+    ['цукор', 2, 'tbsp', 'Бакалія'], ['сіль', 1, 'pinch', 'Бакалія']
+  ], [
+    'Розтопи шоколад на водяній бані, трохи охолодь.',
+    'Збий жовтки з цукром і сіллю, змішай з шоколадом.',
+    'Збий вершки до м’яких піків і обережно втрути у шоколадну масу.',
+    'Розклади по склянках і охолоджуй щонайменше 2 години.'
+  ], { kcal: 360, protein: 7, fat: 28, carbs: 26 }),
+
+  R('varenyky', 'Вареники з картоплею', '🥟', 'savory', 70, 4, [
+    ['борошно', 400, 'g', 'Бакалія'], ['вода', 200, 'ml', 'Інше'], ['картопля', 600, 'g', 'Овочі'],
+    ['цибуля', 2, 'pcs', 'Овочі'], ['масло', 50, 'g', 'Молочне'], ['сіль', 1, 'pinch', 'Бакалія']
+  ], [
+    'Заміси тісто з борошна, води і солі, накрий і дай відпочити 20 хвилин.',
+    'Відвари картоплю, обсмаж цибулю і зроби пюре.',
+    'Розкачай тісто, виріж кружальця, поклади начинку і заліпи.',
+    'Вари вареники у киплячій воді 2 хвилини після спливання.',
+    'Обсмаж на маслі з цибулею перед подачею.'
+  ], { kcal: 390, protein: 12, fat: 14, carbs: 54 }),
+
+  R('banana-bread', 'Банановий хліб', '🍌', 'sweet', 65, 6, [
+    ['банани', 3, 'pcs', 'Овочі'], ['борошно', 220, 'g', 'Бакалія'], ['масло', 100, 'g', 'Молочне'],
+    ['цукор', 100, 'g', 'Бакалія'], ['яйця', 2, 'pcs', 'Молочне'], ['сода', 1, 'tsp', 'Бакалія']
+  ], [
+    'Розігрій духовку до 175 °C і змасти форму маслом.',
+    'Розімни банани виделкою, додай розтоплене масло, цукор і яйця.',
+    'Змішай борошно і соду, з’єднай із банановою масою.',
+    'Випікай 50 хвилин до сухої зубочистки.',
+    'Охолодь і наріж скибками.'
+  ], { kcal: 300, protein: 5, fat: 14, carbs: 40 })
+];
+
+const si = (id, name, qty, unit, category, done, source) => ({ id, name, qty, unit, category, done: !!done, source: source || 'план' });
+const ri = (name, qty, price, category) => ({ name, qty, price, category });
+const dayAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
+const recTotal = r => round2(r.items.reduce((s, i) => s + Number(i.price || 0) * (i.qty == null ? 1 : Number(i.qty)), 0));
+
+const MOCK = {
+  plan: {},
+  shopping: [
+    si(1, 'помідори', 800, 'g', 'Овочі', false),
+    si(2, 'огірки', 400, 'g', 'Овочі', false),
+    si(3, 'яблука', 6, 'pcs', 'Овочі', true),
+    si(4, 'банани', 1000, 'g', 'Овочі', false),
+    si(5, 'авокадо', 2, 'pcs', 'Овочі', false),
+    si(6, 'молоко 2%', 2, 'pcs', 'Молочне', true),
+    si(7, 'сир кисломолочний', 500, 'g', 'Молочне', false),
+    si(8, 'вершки 33%', 200, 'ml', 'Молочне', false),
+    si(9, 'масло', 200, 'g', 'Молочне', false),
+    si(10, 'фета', 150, 'g', 'Молочне', false),
+    si(11, 'куряче філе', 500, 'g', 'М’ясо', false),
+    si(12, 'яловичина', 600, 'g', 'М’ясо', false),
+    si(13, 'спагеті', 400, 'g', 'Бакалія', false),
+    si(14, 'рис басматі', 500, 'g', 'Бакалія', false),
+    si(15, 'соєвий соус', 60, 'ml', 'Бакалія', false),
+    si(16, 'хліб пшеничний', 1, 'pcs', 'Хліб', true)
+  ],
+  pantry: [
+    { id: 1, name: 'сіль', qty: null, unit: 'to_taste' },
+    { id: 2, name: 'олія оливкова', qty: 500, unit: 'ml' },
+    { id: 3, name: 'цукор', qty: 1, unit: 'pack' },
+    { id: 4, name: 'борошно', qty: 1, unit: 'pack' },
+    { id: 5, name: 'чорний перець', qty: null, unit: 'to_taste' }
+  ],
+  receipts: [],
+  nextId: 100
+};
+
+MOCK.receipts = [
+  { id: 1, store: 'BIEDRONKA', day: dayAgo(0), items: [
+    ri('MLEKO 2% 1L', 1, 3.49, 'Молочне'), ri('CHLEB PSZENNY', 1, 4.29, 'Хліб'), ri('SER ZOLTY 200G', 1, 8.99, 'Молочне'),
+    ri('JABLKA 1KG', 1, 5.49, 'Овочі'), ri('KURCZAK PIERS 1KG', 1, 21.99, 'М’ясо'),
+    ri('MASLO 200G', 1, 8.49, 'Молочне'), ri('POMIDORY 0.8KG', 1, 7.99, 'Овочі'), ri('JOGURT NATURALNY', 1, 3.29, 'Молочне')
+  ] },
+  { id: 2, store: 'LIDL', day: dayAgo(2), items: [
+    ri('BANANY 1KG', 1, 5.29, 'Овочі'), ri('PIERS Z KURCZAKA 0.9KG', 1, 18.49, 'М’ясо'),
+    ri('MAKARON SPAGHETTI 500G', 1, 5.99, 'Бакалія'), ri('SOS POMIDOROWY 500G', 1, 7.49, 'Бакалія'),
+    ri('SER MOZZARELLA 250G', 1, 7.29, 'Молочне'), ri('OLIWA Z OLIWEK 500ML', 1, 24.99, 'Бакалія')
+  ] },
+  { id: 3, store: 'AUCHAN', day: dayAgo(7), items: [
+    ri('MASLO 82% 300G', 1, 12.99, 'Молочне'), ri('WOLOWINA 0.6KG', 1, 29.99, 'М’ясо'),
+    ri('MARCHEN 1KG', 1, 3.49, 'Овочі'), ri('RYZ BASMATI 1KG', 1, 9.99, 'Бакалія'), ri('JAJKA 10SZT', 1, 12.49, 'Молочне')
+  ] },
+  { id: 4, store: 'ŻABKA', day: dayAgo(12), items: [
+    ri('KAWA MLECZNA', 1, 1.99, 'Інше'), ri('KANAPKA', 1, 8.99, 'Інше'), ri('WODA 1.5L', 1, 2.79, 'Інше')
+  ] }
+].map(r => { r.total = recTotal(r); return r; });
+
+(function seedPlan() {
+  const wk = weekDates();
+  const seed = ['kurka-teriyaki', 'greek-salad', 'mushroom-soup', null, null, 'borsch', 'syrniki'];
+  const ti = (new Date().getDay() + 6) % 7;
+  if (!seed[ti]) { seed[ti] = 'borsch'; seed[5] = null; }
+  wk.forEach((d, i) => { if (seed[i]) MOCK.plan[iso(d)] = seed[i]; });
+})();
+
+function weekPlan() {
+  return weekDates().map(d => MOCK.plan[iso(d)] ? { date: iso(d), slug: MOCK.plan[iso(d)] } : null).filter(Boolean);
+}
+
+function generateShopping() {
+  const keep = MOCK.shopping.filter(i => i.source !== 'план');
+  const pantry = new Set(MOCK.pantry.map(p => p.name.toLowerCase()));
+  const map = new Map();
+  for (const slug of Object.values(MOCK.plan)) {
+    const r = RECIPES.find(x => x.slug === slug);
+    if (!r) continue;
+    for (const ing of r.ingredients) {
+      if (pantry.has(ing.name.toLowerCase())) continue;
+      const key = ing.name + '|' + ing.unit;
+      if (map.has(key)) {
+        const e = map.get(key);
+        if (e.qty != null && ing.qty != null) e.qty = round2(e.qty + ing.qty);
+      } else map.set(key, { name: ing.name, qty: ing.qty, unit: ing.unit, category: ing.category || 'Інше' });
+    }
+  }
+  MOCK.shopping = keep.concat([...map.values()].map(i => ({ ...i, id: MOCK.nextId++, done: false, source: 'план' })));
+  return MOCK.shopping;
+}
+
+/* ---------- demo API ---------- */
+async function demoApi(path, opts) {
+  opts = opts || {};
+  const method = (opts.method || 'GET').toUpperCase();
+  let body = opts.body;
+  if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }
+  if (!body || typeof body.append === 'function') body = {};
+  const [route] = path.split('?');
+  const query = new URLSearchParams(path.split('?')[1] || '');
+
+  if (route === '/api/bootstrap') return { recipes: RECIPES, plan: weekPlan(), shopping: MOCK.shopping, pantry: MOCK.pantry };
+  if (route.startsWith('/api/recipe/')) return RECIPES.find(r => r.slug === route.split('/').pop()) || null;
+
+  if (route === '/api/plan') {
+    if (method === 'POST' && body.date && body.slug) MOCK.plan[body.date] = body.slug;
+    if (method === 'DELETE' && body.date) delete MOCK.plan[body.date];
+    return weekPlan();
+  }
+
+  if (route === '/api/shopping' && method === 'GET') return MOCK.shopping;
+  if (route === '/api/shopping' && method === 'POST') {
+    for (const i of (body.items || [body])) {
+      MOCK.shopping.push({ id: MOCK.nextId++, name: i.name, qty: i.qty == null ? 1 : i.qty, unit: i.unit || 'pcs', category: i.category || 'Інше', source: i.source || 'вручну', done: false });
+    }
+    return MOCK.shopping;
+  }
+  if (route === '/api/shopping/generate') return generateShopping();
+  if (route === '/api/shopping/sync') return { ok: true, items: MOCK.shopping.length, file: '00 Cooking/🛒Список покупок.md' };
+  if (route.startsWith('/api/shopping/') && method === 'PATCH') {
+    const id = route.split('/').pop();
+    const item = MOCK.shopping.find(x => String(x.id) === id);
+    if (item) Object.assign(item, body);
+    return item || {};
+  }
+
+  if (route === '/api/pantry' && method === 'GET') return MOCK.pantry;
+  if (route === '/api/pantry' && method === 'POST') {
+    if (body.name && !MOCK.pantry.some(p => p.name.toLowerCase() === body.name.toLowerCase())) {
+      MOCK.pantry.push({ id: MOCK.nextId++, name: body.name, qty: body.qty == null ? null : body.qty, unit: body.unit || 'pcs' });
+    }
+    return MOCK.pantry;
+  }
+  if (route.startsWith('/api/pantry/') && method === 'DELETE') {
+    const id = route.split('/').pop();
+    MOCK.pantry = MOCK.pantry.filter(p => String(p.id) !== id);
+    return MOCK.pantry;
+  }
+
+  if (route === '/api/receipts' && method === 'GET') {
+    const m = query.get('month');
+    return MOCK.receipts.filter(r => !m || r.day.startsWith(m));
+  }
+  if (route === '/api/receipts' && method === 'POST') {
+    const draft = {
+      id: MOCK.nextId++, store: 'BIEDRONKA', day: iso(new Date()), items: [
+        ri('MLEKO 2% 1L', 1, 4.29, 'Молочне'), ri('CHLEB RAZOWY', 1, 5.49, 'Хліб'), ri('JOGURT GRECKI', 2, 3.19, 'Молочне')
+      ], total: 0
+    };
+    draft.total = recTotal(draft);
+    MOCK.receipts.unshift(draft);
+    return draft;
+  }
+  if (route.startsWith('/api/receipts/')) {
+    const id = route.split('/').pop();
+    const rec = MOCK.receipts.find(x => String(x.id) === id);
+    if (method === 'PATCH' && rec) {
+      if (body.items) rec.items = body.items;
+      rec.total = recTotal(rec);
+      return rec;
+    }
+    if (method === 'DELETE') {
+      MOCK.receipts = MOCK.receipts.filter(x => String(x.id) !== id);
+      return { ok: true };
+    }
+  }
+  return {};
+}
+
+/* ---------- API ---------- */
+let demo = false;
+let state = { recipes: [], plan: [], shopping: [], pantry: [], receipts: [], loaded: false };
+let recipeCache = {};
+
+function setDemo(reason) {
+  demo = true;
+  document.body.classList.add('demo');
+  badge.hidden = false;
+  if (reason) badge.textContent = reason;
+}
+
+/* First paint: exchange Telegram initData (or a dev key) for a bearer token. */
+/* Telegram injects initData a tick after the page loads on some devices, and a WebView may
+   restore from cache before that. Retry briefly, and again when the tab becomes visible. */
+async function ensureAuth(tries) {
+  tries = tries || 0;
+  if (localStorage.getItem('cooker_token')) return true;
+  const tg = window.Telegram && window.Telegram.WebApp;
+  const initData = (tg && tg.initData) || '';
+  const devKey = new URLSearchParams(location.search).get('key') || '';
+  if (!initData && !devKey) {
+    if (tg && tries < 12) {                      // up to ~3 s
+      await new Promise(r => setTimeout(r, 250));
+      return ensureAuth(tries + 1);
+    }
+    return false;
+  }
+  try {
+    const res = await fetch('/api/auth' + (initData ? '' : '/dev'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(initData ? { init_data: initData } : { key: devKey })
+    });
+    if (!res.ok) return false;
+    const j = await res.json();
+    if (j.token) localStorage.setItem('cooker_token', j.token);
+    if (devKey) {
+      const u = new URL(location.href);
+      u.searchParams.delete('key');
+      history.replaceState(null, '', u.pathname + u.search + u.hash);
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || !authNeeded) return;
+  if (await ensureAuth()) { authNeeded = false; state.loaded = false; render(); }
+});
+
+const api = async (path, opts) => {
+  opts = opts || {};
+  if (demo) return demoApi(path, opts);
+  const headers = Object.assign({}, opts.headers);
+  const token = localStorage.getItem('cooker_token');
+  if (token) headers.Authorization = 'Bearer ' + token;
+  let body = opts.body;
+  if (body && !(body instanceof FormData) && typeof body !== 'string') {
+    body = JSON.stringify(body);
+    headers['Content-Type'] = 'application/json';
+  }
+  const res = await fetch(path, { ...opts, body, headers });
+  if (res.status === 401) {
+    // A stale or foreign token must not dead-end on the login screen: drop it and ask
+    // Telegram for fresh initData once before showing the form.
+    localStorage.removeItem('cooker_token');
+    if (await ensureAuth()) {
+      authNeeded = false;
+      state.loaded = false;
+      render();
+      throw new Error('re-authenticated');
+    }
+    authNeeded = true;
+    render();
+    throw new Error('auth required');
+  }
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return await res.json();
+};
+
+function authScreen() {
+  const wrap = h('div', { class: 'screen' });
+  // One beacon per page load so the server log can say why Telegram login failed (no SDK,
+  // empty initData, or a rejected hash) without asking the owner to read tiny text.
+  if (!window.__diagSent) try {
+    window.__diagSent = true;
+    const tw = window.Telegram && window.Telegram.WebApp;
+    fetch('/api/diag', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ua: navigator.userAgent.slice(0, 60),
+        tg: !!tw,
+        init_len: ((tw && tw.initData) || '').length,
+        ver: (tw && tw.version) || '',
+        platform: (tw && tw.platform) || '',
+        token: !!localStorage.getItem('cooker_token')
+      })
+    }).catch(() => {});
+  } catch (e) {}
+  const input = h('input', { class: 'input', type: 'password', placeholder: 'ключ доступу', 'aria-label': 'Ключ доступу' });
+  const go = h('button', { class: 'btn primary wide', type: 'button' }, 'Увійти');
+  const err = h('p', { class: 'muted-line', role: 'status' }, '');
+  go.onclick = async () => {
+    go.disabled = true;
+    err.textContent = '';
+    try {
+      const res = await fetch('/api/auth/dev', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key: input.value.trim() })
+      });
+      if (!res.ok) { err.textContent = 'Ключ не підійшов.'; go.disabled = false; return; }
+      const j = await res.json();
+      localStorage.setItem('cooker_token', j.token);
+      authNeeded = false;
+      state.loaded = false;
+      render();
+    } catch (e) {
+      err.textContent = 'Сервер недоступний.';
+      go.disabled = false;
+    }
+  };
+  wrap.append(
+    pageHead('Вхід', 'Застосунок приватний'),
+    h('section', { class: 'card pad' },
+      h('p', { class: 'muted-line' }, 'З телефона відкривай через Telegram — там вхід автоматичний. На комп’ютері введи ключ доступу.'),
+      h('div', { style: 'margin-top:14px' }, input),
+      h('div', { style: 'margin-top:10px' }, go),
+      err,
+      h('p', { class: 'muted-line', style: 'margin-top:12px;font-size:11px' },
+        (window.Telegram && window.Telegram.WebApp)
+          ? 'tg: так · initData: ' + ((window.Telegram.WebApp.initData || '').length) + ' · v' + (window.Telegram.WebApp.version || '?')
+          : 'tg: ні (відкрито не через Telegram)')));
+  return wrap;
+}
+
+async function load() {
+  const [boot, receipts] = await Promise.all([
+    api('/api/bootstrap'),
+    api('/api/receipts?month=' + monthKey())
+  ]);
+  state.recipes = boot.recipes || [];
+  state.plan = boot.plan || [];
+  state.shopping = boot.shopping || [];
+  state.pantry = boot.pantry || [];
+  state.receipts = receipts || [];
+  state.loaded = true;
+}
+
+/* ---------- shared UI ---------- */
+function pageHead(title, sub) {
+  return h('header', { class: 'page-head' }, h('h1', {}, title), sub ? h('p', { class: 'sub' }, sub) : null);
+}
+
+function emptyState(emoji, title, text, actionLabel, onAction) {
+  return h('div', { class: 'empty' },
+    h('span', { class: 'e', 'aria-hidden': 'true' }, emoji),
+    h('b', {}, title),
+    h('span', {}, text),
+    actionLabel ? h('button', { class: 'btn ghost', type: 'button', onclick: onAction }, actionLabel) : null);
+}
+
+function barRow(name, value, max, alt) {
+  const pct = Math.max(4, Math.round(value / Math.max(max, 0.01) * 100));
+  return h('div', { class: 'bar' },
+    h('div', { class: 'bar-top' }, h('span', {}, name), h('b', {}, fmtMoney(value))),
+    h('div', { class: 'bar-track' }, h('div', { class: 'bar-fill' + (alt ? ' alt' : ''), style: 'width:' + pct + '%' })));
+}
+
+function spendStats(receipts) {
+  const byCat = {};
+  const byStore = {};
+  let total = 0;
+  for (const r of receipts) {
+    total += Number(r.total) || 0;
+    byStore[r.store] = (byStore[r.store] || 0) + (Number(r.total) || 0);
+    for (const it of (r.items || [])) {
+      const c = it.category || 'Інше';
+      byCat[c] = (byCat[c] || 0) + Number(it.price || 0) * (it.qty == null ? 1 : Number(it.qty));
+    }
+  }
+  const sort = o => Object.entries(o).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
+  return { total: round2(total), cats: sort(byCat), stores: sort(byStore) };
+}
+
+function openSheet(o) {
+  const prev = document.activeElement;
+  const overlay = h('div', { class: 'overlay' });
+  const sheet = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sheet-title' });
+  [
+    h('div', { class: 'handle', 'aria-hidden': 'true' }),
+    h('h2', { class: 'sheet-title', id: 'sheet-title' }, o.title),
+    o.sub ? h('p', { class: 'sheet-sub' }, o.sub) : null,
+    o.body || null,
+    o.actions || null
+  ].filter(Boolean).forEach(el => sheet.append(el));
+  overlay.append(sheet);
+  sheetsEl.append(overlay);
+  overlay.classList.add('is-open');
+  document.body.classList.add('is-sheet-open');
+  const close = () => {
+    overlay.classList.add('is-closing');
+    overlay.classList.remove('is-open');
+    document.body.classList.remove('is-sheet-open');
+    document.removeEventListener('keydown', onKey);
+    if (prev && prev.focus) prev.focus();
+    setTimeout(() => overlay.remove(), 210);
+  };
+  const onKey = e => {
+    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.key !== 'Tab') return;
+    const f = [...sheet.querySelectorAll('button, input, select, a[href]')].filter(el => !el.disabled);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
+  document.addEventListener('keydown', onKey);
+  overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+  requestAnimationFrame(() => {
+    const focusable = sheet.querySelector('input') || sheet.querySelector('button');
+    if (focusable) focusable.focus();
+  });
+  return close;
+}
+
+function confirmSheet(title, lines, confirmLabel, fn) {
+  let close = () => {};
+  const cancel = h('button', { class: 'btn ghost', type: 'button', onclick: () => close() }, 'Скасувати');
+  const ok = h('button', { class: 'btn danger', type: 'button' }, confirmLabel);
+  let armed = false;
+  const disarm = () => { armed = false; ok.classList.remove('is-armed'); ok.textContent = confirmLabel; };
+  ok.onclick = async () => {
+    if (!armed) {              // first tap arms the button, second one fires — see motion2/sheet.md
+      armed = true;
+      ok.classList.add('is-armed');
+      ok.textContent = 'Натисни ще раз';
+      setTimeout(disarm, 4000);
+      return;
+    }
+    ok.disabled = true;
+    ok.textContent = 'Виконую…';
+    try { await fn(); close(); }
+    catch (e) { disarm(); ok.disabled = false; toast('Не вдалося. Спробуй ще раз'); }
+  };
+  close = openSheet({
+    title,
+    body: h('div', { class: 'sheet-body' }, lines.map(t => h('p', { class: 'sheet-p' }, t))),
+    actions: h('div', { class: 'sheet-btns' }, cancel, ok)
+  });
+  return close;
+}
+
+/* ---------- screens ---------- */
+function coverBox(r) {
+  const c = h('div', { class: 'cover' }, h('span', { class: 'emoji', 'aria-hidden': 'true' }, r.emoji));
+  const src = r.photo || ('/assets/dishes/' + r.slug + '.webp');
+  const img = h('img', { class: 'photo', src: src, alt: '', loading: 'lazy', decoding: 'async' });
+  img.addEventListener('load', () => c.classList.add('has-photo'));
+  img.addEventListener('error', () => img.remove());
+  c.prepend(img);
+  return c;
+}
+
+/* 44 px photo for lists and pickers — same fallback chain as the big cover. */
+function thumbBox(r) {
+  const box = h('span', { class: 'thumb', style: '--h:' + hue(r.slug), 'aria-hidden': 'true' },
+    h('span', { class: 'emoji' }, r.emoji));
+  const img = h('img', { src: r.photo || ('/assets/dishes/' + r.slug + '.webp'), alt: '', loading: 'lazy', decoding: 'async' });
+  img.addEventListener('load', () => { box.classList.add('has-photo'); box.querySelector('.emoji').remove(); });
+  img.addEventListener('error', () => img.remove());
+  box.prepend(img);
+  return box;
+}
+
+function dishCard(r) {
+  return h('a', { class: 'card hero-card', href: '#/recipe/' + r.slug, style: '--h:' + hue(r.slug) },
+    coverBox(r),
+    h('div', { class: 'hero-body' },
+      h('div', { class: 'hero-meta' },
+        h('span', { class: 'tag acc' }, r.kind === 'sweet' ? 'Солодке' : 'Солоне'),
+        h('span', { class: 'tag' }, r.time_text),
+        h('span', { class: 'tag' }, r.servings + ' ' + pl(r.servings, ['порція', 'порції', 'порцій']))),
+      h('h2', {}, r.title),
+      h('span', { class: 'go' }, 'Дивитись рецепт →')));
+}
+
+function renderToday() {
+  const today = new Date();
+  const entry = state.plan.find(p => p.date === iso(today));
+  const r = entry && state.recipes.find(x => x.slug === entry.slug);
+  const st = spendStats(state.receipts);
+  const top = st.cats.slice(0, 3);
+  const open = state.shopping.filter(i => !i.done).length;
+  const monthName = MONTHS_NOM[today.getMonth()].toLowerCase();
+  const wrap = h('div', { class: 'screen' },
+    pageHead('Сьогодні', fmtLong(today)),
+    r ? dishCard(r) : h('div', { class: 'card pad' },
+      emptyState('🍽', 'На сьогодні страва не обрана', 'Заглянь у план тижня і вибери, що готуємо.', 'Обрати в плані', () => { location.hash = '#/plan'; })),
+    h('div', { class: 'qa-grid' },
+      h('a', { class: 'card qa', href: '#/receipts' },
+        h('span', { class: 'ico', 'aria-hidden': 'true' }, '📷'),
+        h('div', {}, h('b', {}, 'Додати чек'), h('span', { class: 'sub' }, 'Фото або файл'))),
+      h('a', { class: 'card qa', href: '#/shopping' },
+        h('span', { class: 'ico', 'aria-hidden': 'true' }, '🛒'),
+        h('div', {}, h('b', {}, 'Покупки'), h('span', { class: 'sub' }, open + ' ' + pl(open, ['позиція', 'позиції', 'позицій']))))),
+    h('section', { class: 'card pad' },
+      h('div', { class: 'row between' },
+        h('span', { class: 'eyebrow' }, 'Витрати за ' + monthName),
+        h('a', { class: 'link', href: '#/receipts' }, 'Усі чеки →')),
+      h('div', { class: 'big-money' }, fmtMoney(st.total)),
+      top.length
+        ? h('div', { class: 'bars' }, ...top.map(c => barRow(c.name, c.value, top[0].value)))
+        : h('p', { class: 'muted-line' }, 'Ще немає чеків за цей місяць. Сфотографуй перший чек, щоб бачити витрати.')),
+    h('section', { class: 'card pad' },
+      h('div', { class: 'row between' },
+        h('span', { class: 'eyebrow' }, 'Комора'),
+        h('span', { class: 'pill' }, String(state.pantry.length))),
+      h('p', { class: 'muted-line' }, state.pantry.length
+        ? state.pantry.length + ' ' + pl(state.pantry.length, ['продукт', 'продукти', 'продуктів']) + ' уже вдома — не потраплять у список покупок.'
+        : 'Позначай продукти, які вже є, щоб не купувати їх знову.'),
+      state.pantry.length
+        ? h('div', { class: 'pchips' }, ...state.pantry.slice(0, 5).map(p => h('span', { class: 'pchip' }, p.name)))
+        : null,
+      h('a', { class: 'link', href: '#/shopping' }, 'Переглянути покупки →')));
+  return wrap;
+}
+
+function renderRecipes() {
+  const wrap = h('div', { class: 'screen' });
+  let q = '';
+  let kind = 'all';
+  const sub = h('p', { class: 'sub' }, '');
+  wrap.append(h('header', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Рецепти'), sub)));
+
+  const input = h('input', { class: 'input', type: 'search', placeholder: 'Пошук рецепта…', 'aria-label': 'Пошук рецепта' });
+  wrap.append(h('div', { class: 'search' }, h('span', { class: 'ico', 'aria-hidden': 'true' }), input));
+
+  const kinds = [['all', 'Всі'], ['savory', 'Солоні'], ['sweet', 'Солодкі']];
+  const chipEls = kinds.map(([k, label]) => {
+    const b = h('button', { class: 'chip', type: 'button', 'aria-pressed': String(k === kind) }, label);
+    b.onclick = () => {
+      kind = k;
+      chipEls.forEach((el, i) => el.setAttribute('aria-pressed', String(kinds[i][0] === kind)));
+      fill();
+    };
+    return b;
+  });
+  wrap.append(h('div', { class: 'chips', role: 'group', 'aria-label': 'Тип страви' }, ...chipEls));
+
+  const grid = h('div', { class: 'grid' });
+  wrap.append(grid);
+
+  function fill() {
+    const list = state.recipes.filter(r =>
+      (kind === 'all' || r.kind === kind) &&
+      (!q || r.title.toLowerCase().includes(q)));
+    sub.textContent = list.length + ' ' + pl(list.length, ['рецепт', 'рецепти', 'рецептів']);
+    if (!list.length) {
+      grid.replaceChildren(emptyState('🔍', 'Нічого не знайдено', 'Спробуй інший запит або скинь фільтри.', 'Скинути пошук', () => {
+        q = ''; input.value = ''; kind = 'all';
+        chipEls.forEach((el, i) => el.setAttribute('aria-pressed', String(kinds[i][0] === 'all')));
+        fill(); input.focus();
+      }));
+      return;
+    }
+    grid.replaceChildren(...list.map(r => h('a', { class: 'card rcard', href: '#/recipe/' + r.slug, style: '--h:' + hue(r.slug) },
+      coverBox(r),
+      h('div', { class: 'rcard-body' },
+        h('h3', {}, r.title),
+        h('div', { class: 'meta' }, r.time_text + ' · ' + r.servings + ' ' + pl(r.servings, ['порція', 'порції', 'порцій']))))));
+  }
+  input.addEventListener('input', () => { q = input.value.trim().toLowerCase(); fill(); });
+  fill();
+  return wrap;
+}
+
+async function renderRecipe(slug) {
+  let r = recipeCache[slug];
+  if (!r) {
+    r = await api('/api/recipe/' + encodeURIComponent(slug));
+    if (r && r.slug) recipeCache[slug] = r;
+  }
+  const wrap = h('div', { class: 'screen recipe' });
+  const back = h('a', { class: 'iconbtn', href: '#/recipes', 'aria-label': 'Назад до рецептів' }, '←');
+  wrap.append(h('div', { class: 'topbar' }, back, h('span', { class: 'ctx' }, 'Рецепт')));
+  if (!r || !r.slug) {
+    wrap.append(emptyState('🤷', 'Рецепт не знайдено', 'Можливо, його прибрали з vault. Повернись до списку.', 'До рецептів', () => { location.hash = '#/recipes'; }));
+    return wrap;
+  }
+
+  wrap.append(
+    h('div', { class: 'card rhero', style: '--h:' + hue(r.slug) },
+      coverBox(r),
+      h('div', { class: 'rhero-body' },
+        h('div', { class: 'hero-meta' },
+          h('span', { class: 'tag acc' }, r.kind === 'sweet' ? 'Солодке' : 'Солоне'),
+          h('span', { class: 'tag' }, r.time_text),
+          h('span', { class: 'tag' }, r.servings + ' ' + pl(r.servings, ['порція', 'порції', 'порцій']))),
+        h('h1', {}, r.title))));
+
+  // Dish photo: replace/remove from the phone or the browser. The server normalises to 640×480.
+  const photoInput = h('input', { class: 'sr-only', type: 'file', accept: 'image/*', 'aria-hidden': 'true', tabindex: '-1' });
+  photoInput.addEventListener('change', async () => {
+    const f = photoInput.files && photoInput.files[0];
+    photoInput.value = '';
+    if (!f) return;
+    const fd = new FormData();
+    fd.append('photo', f);
+    toast('Завантажую фото…');
+    try {
+      await api('/api/recipes/' + r.slug + '/photo', { method: 'POST', body: fd });
+      delete recipeCache[r.slug];
+      state.loaded = false;
+      toast('Фото оновлено');
+      render();
+    } catch (e) {
+      toast('Не вдалося завантажити фото');
+    }
+  });
+  const setPhoto = h('button', { class: 'btn ghost', type: 'button', style: 'min-height:40px;font-size:14px' },
+    r.photo ? 'Замінити фото' : 'Додати фото');
+  setPhoto.onclick = () => photoInput.click();
+  const delPhoto = r.photo_id
+    ? h('button', { class: 'btn ghost', type: 'button', style: 'min-height:40px;font-size:14px' }, 'Прибрати фото')
+    : null;
+  if (delPhoto) delPhoto.onclick = async () => {
+    delPhoto.disabled = true;
+    try {
+      await api('/api/recipes/' + r.slug + '/photo/' + r.photo_id, { method: 'DELETE' });
+      delete recipeCache[r.slug];
+      state.loaded = false;
+      toast('Фото прибрано');
+      render();
+    } catch (e) {
+      delPhoto.disabled = false;
+      toast('Не вдалося прибрати фото');
+    }
+  };
+  wrap.append(h('div', { class: 'row', style: 'gap:8px;margin-top:-4px' }, setPhoto, delPhoto, photoInput));
+
+  let factor = 1;
+  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Кількість порцій' });
+  const ingList = h('div', { class: 'ing-list' });
+  const servLabel = h('span', { class: 'muted small' }, '');
+  const segBtns = [1, 2, 4].map(f => {
+    const b = h('button', { class: 'seg-btn', type: 'button', 'aria-pressed': String(f === factor) }, '×' + f);
+    b.onclick = () => {
+      factor = f;
+      segBtns.forEach((el, i) => el.setAttribute('aria-pressed', String([1, 2, 4][i] === factor)));
+      renderIngs();
+      tap('light');
+    };
+    seg.append(b);
+    return b;
+  });
+
+  function renderIngs() {
+    servLabel.textContent = 'на ' + (r.servings * factor) + ' ' + pl(r.servings * factor, ['порцію', 'порції', 'порцій']);
+    ingList.replaceChildren(...r.ingredients.map(ing => {
+      const qty = qtyFmt(ing.qty == null ? null : ing.qty * factor, ing.unit);
+      return h('div', { class: 'ing' },
+        h('span', { class: 'ing-name' }, ing.name, ing.optional ? h('em', { class: 'opt' }, 'за бажанням') : null),
+        h('span', { class: 'ing-qty' }, qty));
+    }));
+  }
+  renderIngs();
+
+  wrap.append(seg);
+  wrap.append(h('section', { class: 'card pad' },
+    h('div', { class: 'row between' }, h('h2', { class: 'card-title' }, 'Інгредієнти'), servLabel),
+    ingList));
+
+  wrap.append(h('section', { class: 'card pad' },
+    h('h2', { class: 'card-title' }, 'Приготування'),
+    h('ol', { class: 'steps' }, ...r.steps.map(s => h('li', {}, s)))));
+
+  const n = r.nutrition || {};
+  wrap.append(h('section', { class: 'card pad' },
+    h('div', { class: 'row between' },
+      h('h2', { class: 'card-title' }, '≈ КБЖУ'),
+      h('span', { class: 'pill' }, '≈ оцінка')),
+    h('div', { class: 'kbju' },
+      h('div', { class: 'k' }, h('b', {}, String(n.kcal || 0)), h('span', {}, 'ккал')),
+      h('div', { class: 'k' }, h('b', {}, (n.protein || 0) + ' г'), h('span', {}, 'білки')),
+      h('div', { class: 'k' }, h('b', {}, (n.fat || 0) + ' г'), h('span', {}, 'жири')),
+      h('div', { class: 'k' }, h('b', {}, (n.carbs || 0) + ' г'), h('span', {}, 'вуглеводи'))),
+    h('p', { class: 'muted-line' }, 'На порцію. Розрахунок за таблицею інгредієнтів — це орієнтовна оцінка, не точні дані.')));
+
+  const cta = h('button', { class: 'btn primary', type: 'button' }, 'Додати в список покупок');
+  cta.onclick = async () => {
+    cta.disabled = true;
+    cta.textContent = 'Додаю…';
+    const items = r.ingredients.map(ing => ({
+      name: ing.name,
+      qty: ing.qty == null ? null : round2(ing.qty * factor),
+      unit: ing.unit,
+      category: ing.category || 'Інше',
+      source: 'рецепт'
+    }));
+    state.shopping = await api('/api/shopping', { method: 'POST', body: { items } });
+    tap('medium');
+    toast('Додано ' + items.length + ' ' + pl(items.length, ['інгредієнт', 'інгредієнти', 'інгредієнтів']) + ' у покупки');
+    cta.disabled = false;
+    cta.textContent = 'Додати в список покупок';
+  };
+  wrap.append(h('div', { class: 'cta' }, cta));
+  return wrap;
+}
+
+function openPicker(date, closeRef) {
+  const search = h('input', { class: 'input', type: 'search', placeholder: 'Пошук страви…', 'aria-label': 'Пошук страви' });
+  const list = h('div', { class: 'pick-list' });
+  let close = closeRef;
+
+  function fill() {
+    const q = search.value.trim().toLowerCase();
+    const found = state.recipes.filter(r => !q || r.title.toLowerCase().includes(q));
+    if (!found.length) {
+      list.replaceChildren(emptyState('🔍', 'Нічого не знайдено', 'Спробуй іншу назву.'));
+      return;
+    }
+    list.replaceChildren(...found.map(r => {
+      const b = h('button', { class: 'pick', type: 'button' },
+        thumbBox(r),
+        h('div', {}, h('b', {}, r.title), h('span', {}, r.time_text + ' · ' + r.servings + ' ' + pl(r.servings, ['порція', 'порції', 'порцій']))));
+      b.onclick = async () => {
+        b.disabled = true;
+        state.plan = await api('/api/plan', { method: 'POST', body: { date: iso(date), slug: r.slug } });
+        tap('light');
+        close();
+        render();
+      };
+      return b;
+    }));
+  }
+  search.addEventListener('input', fill);
+  fill();
+  close = openSheet({
+    title: 'Обрати страву',
+    sub: fmtLong(date),
+    body: h('div', {}, search, list)
+  });
+  return close;
+}
+
+function renderPlan() {
+  const wk = weekDates();
+  const first = wk[0], last = wk[6];
+  const wrap = h('div', { class: 'screen' });
+  wrap.append(pageHead('План', first.getDate() + ' ' + MONTHS_SHORT[first.getMonth()] + ' – ' + last.getDate() + ' ' + MONTHS_SHORT[last.getMonth()]));
+
+  const card = h('div', { class: 'card plan' });
+  const todayIso = iso(new Date());
+  for (const d of wk) {
+    const dateIso = iso(d);
+    const entry = state.plan.find(p => p.date === dateIso);
+    const r = entry && state.recipes.find(x => x.slug === entry.slug);
+    const isToday = dateIso === todayIso;
+    const row = h('div', { class: 'plan-row' + (isToday ? ' today' : '') },
+      h('div', { class: 'plan-day' }, h('b', {}, WD[(d.getDay() + 6) % 7]), h('span', {}, d.getDate() + ' ' + MONTHS_SHORT[d.getMonth()])));
+    if (r) {
+      row.append(
+        h('a', { class: 'plan-dish', href: '#/recipe/' + r.slug },
+          thumbBox(r),
+          h('span', { class: 'plan-name' }, r.title)),
+        h('button', {
+          class: 'plan-x', type: 'button', 'aria-label': 'Прибрати страву з ' + WD[(d.getDay() + 6) % 7],
+          onclick: async () => {
+            state.plan = await api('/api/plan', { method: 'DELETE', body: { date: dateIso } });
+            tap('light');
+            render();
+          }
+        }, '×'));
+    } else {
+      const btn = h('button', { class: 'plan-empty', type: 'button' }, '+ Обрати страву');
+      btn.onclick = () => openPicker(d, () => {});
+      row.append(btn);
+    }
+    card.append(row);
+  }
+  wrap.append(card);
+  return wrap;
+}
+
+function shoppingRow(it) {
+  const done = !!it.done;
+  const check = h('button', { class: 'check' + (done ? ' on' : ''), type: 'button', role: 'checkbox', 'aria-checked': String(done), 'aria-label': 'Куплено: ' + it.name });
+  check.append(h('span', { class: 'box', 'aria-hidden': 'true' }, done ? '✓' : ''));
+  check.onclick = async () => {
+    check.disabled = true;
+    MOTION.tap = { id: it.id, kind: done ? 'uncheck' : 'check' };
+    const upd = await api('/api/shopping/' + it.id, { method: 'PATCH', body: { done: !done } });
+    Object.assign(it, upd && upd.id ? upd : { done: !done });
+    tap('light');
+    render();
+  };
+
+  const pantryOn = state.pantry.some(p => p.name.toLowerCase() === it.name.toLowerCase());
+  const pantryBtn = h('button', { class: 'pantry' + (pantryOn ? ' on' : ''), type: 'button', 'aria-pressed': String(pantryOn), 'aria-label': 'Є вдома: ' + it.name },
+    h('span', { class: 'sw', 'aria-hidden': 'true' }), h('span', {}, 'є вдома'));
+  pantryBtn.onclick = async () => {
+    pantryBtn.disabled = true;
+    MOTION.tap = { id: it.id, kind: 'pantry' };
+    if (pantryOn) {
+      const p = state.pantry.find(x => x.name.toLowerCase() === it.name.toLowerCase());
+      state.pantry = await api('/api/pantry/' + p.id, { method: 'DELETE' });
+      toast('Прибрано з комори: ' + it.name);
+    } else {
+      state.pantry = await api('/api/pantry', { method: 'POST', body: { name: it.name, qty: it.qty, unit: it.unit } });
+      toast('Додано в комору: ' + it.name);
+    }
+    tap('light');
+    render();
+  };
+
+  const row = h('div', { class: 's-item' },
+    check,
+    h('div', { class: 's-main' },
+      h('span', { class: 's-name' + (done ? ' done' : '') }, it.name),
+      h('span', { class: 's-qty' }, qtyText(it) + (it.source === 'вручну' ? ' · вручну' : ''))),
+    pantryBtn);
+  // Motion plays once, on the row the finger touched — not on every re-render (motion2/check.md).
+  if (MOTION.tap && String(MOTION.tap.id) === String(it.id)) {
+    row.dataset.tap = MOTION.tap.kind;
+    MOTION.tap = null;
+  }
+  return row;
+}
+
+function renderShopping() {
+  const total = state.shopping.length;
+  const done = state.shopping.filter(i => i.done).length;
+  const wrap = h('div', { class: 'screen' });
+  wrap.append(pageHead('Покупки', total + ' ' + pl(total, ['позиція', 'позиції', 'позицій']) + ' · ' + done + ' куплено'));
+
+  const gen = h('button', { class: 'tool', type: 'button' },
+    h('span', { class: 'ico', 'aria-hidden': 'true' }, '✨'),
+    h('span', {}, 'Згенерувати з плану'),
+    h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'));
+  gen.onclick = async () => {
+    await MOTION.loading(gen, async () => {
+      state.shopping = await api('/api/shopping/generate', { method: 'POST', body: { dates: weekDates().map(iso) } });
+      tap('medium');
+      toast('Оновлено з плану: ' + state.shopping.length + ' ' + pl(state.shopping.length, ['позиція', 'позиції', 'позицій']));
+      render();
+    });
+  };
+
+  const sync = h('button', { class: 'tool', type: 'button' },
+    h('span', { class: 'ico', 'aria-hidden': 'true' }, '📄'),
+    h('span', {}, 'Синхронізувати з vault'),
+    h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'));
+  sync.onclick = () => {
+    confirmSheet(
+      'Записати список у vault?',
+      [
+        'У 00 Cooking/🛒Список покупок.md оновляться рядки з тими самими продуктами і додадуться нові — на свої місця в розділах.',
+        'Нічого не видаляється: твої власні рядки, коментарі та блок «# **Меню:**» залишаються як є. Продукти з комори пропускаються.',
+        'Перед записом поруч збережеться копія старого файлу (🛒Список покупок.md.bak). Інші файли vault не змінюються.'
+      ],
+      'Записати у vault',
+      async () => {
+        const res = await api('/api/shopping/sync', { method: 'POST', body: { confirm: true } });
+        note('success');
+        toast('Vault оновлено: додано ' + (res.added || 0) + ', оновлено ' + (res.updated || 0) + ' із ' + (res.items || total));
+      }
+    );
+  };
+
+  wrap.append(h('div', { class: 'card tools' }, gen, sync));
+
+  const input = h('input', { class: 'input', type: 'text', placeholder: 'Додати продукт…', 'aria-label': 'Новий продукт' });
+  const form = h('form', { class: 'add-form' }, input,
+    h('button', { class: 'btn primary add-btn', type: 'submit', 'aria-label': 'Додати продукт' }, '+'));
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = input.value.trim();
+    if (!name) return;
+    input.value = '';
+    state.shopping = await api('/api/shopping', { method: 'POST', body: { items: [{ name, qty: 1, unit: 'pcs', category: 'Інше', source: 'вручну' }] } });
+    tap('light');
+    toast('Додано: ' + name);
+    await render();
+    const again = app.querySelector('.add-form .input');
+    if (again) again.focus();
+  });
+  wrap.append(form);
+
+  if (!state.shopping.length) {
+    wrap.append(h('div', { class: 'card pad' }, emptyState('🛒', 'Список порожній', 'Згенеруй його з плану тижня або додай продукт вручну.')));
+    return wrap;
+  }
+
+  const groups = {};
+  for (const it of state.shopping) (groups[it.category || 'Інше'] = groups[it.category || 'Інше'] || []).push(it);
+  const keys = Object.keys(groups).sort((a, b) => {
+    const ia = CATS.indexOf(a), ib = CATS.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  });
+  for (const k of keys) {
+    wrap.append(h('section', { class: 'card group' },
+      h('div', { class: 'group-head' }, h('h2', {}, k), h('span', { class: 'group-count' }, String(groups[k].length))),
+      ...groups[k].map(shoppingRow)));
+  }
+  return wrap;
+}
+
+function renderReceipts() {
+  const wrap = h('div', { class: 'screen' });
+  const today = new Date();
+  const n = state.receipts.length;
+  wrap.append(pageHead('Чеки', MONTHS_NOM[today.getMonth()] + ' · ' + n + ' ' + pl(n, ['чек', 'чеки', 'чеків'])));
+
+  const file = h('input', { class: 'sr-only', type: 'file', accept: 'image/*', capture: 'environment', 'aria-hidden': 'true', tabindex: '-1' });
+  file.addEventListener('change', () => {
+    uploadReceipt(file.files[0]);
+    file.value = '';
+  });
+  const capture = h('button', { class: 'card capture', type: 'button' },
+    h('span', { class: 'cap-ico', 'aria-hidden': 'true' }, '📷'),
+    h('div', {}, h('b', {}, 'Сфотографувати чек'), h('span', { class: 'sub' }, 'Камера або галерея · JPG, PNG')),
+    h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'));
+  capture.onclick = () => file.click();
+  wrap.append(capture, file);
+
+  if (!n) {
+    wrap.append(h('div', { class: 'card pad' }, emptyState('🧾', 'Чеків ще немає', 'Сфотографуй чек — OCR розпізнає магазин, дату й позиції.')));
+    return wrap;
+  }
+
+  const list = h('div', { class: 'r-list' });
+  const sorted = [...state.receipts].sort((a, b) => b.day.localeCompare(a.day));
+  for (const r of sorted) {
+    list.append(h('a', { class: 'card receipt', href: '#/receipts/' + r.id },
+      h('span', { class: 'store-dot', style: '--h:' + hue(r.store), 'aria-hidden': 'true' }, r.store.slice(0, 1)),
+      h('div', { class: 'r-main' },
+        h('b', {}, r.store),
+        h('span', {}, fmtDate(r.day) + ' · ' + (r.items || []).length + ' ' + pl((r.items || []).length, ['позиція', 'позиції', 'позицій']))),
+      h('div', { class: 'r-right' }, h('b', {}, fmtMoney(r.total)), h('span', { 'aria-hidden': 'true' }, '›'))));
+  }
+  wrap.append(list);
+
+  const st = spendStats(state.receipts);
+  wrap.append(h('section', { class: 'card pad' },
+    h('div', { class: 'row between' },
+      h('span', { class: 'eyebrow' }, 'Витрати за ' + MONTHS_NOM[today.getMonth()].toLowerCase()),
+      h('span', { class: 'muted small' }, n + ' ' + pl(n, ['чек', 'чеки', 'чеків']))),
+    h('div', { class: 'big-money' }, fmtMoney(st.total)),
+    h('div', { class: 'subhead' }, 'За категоріями'),
+    ...st.cats.map(c => barRow(c.name, c.value, (st.cats[0] || { value: 1 }).value)),
+    h('div', { class: 'subhead' }, 'За магазинами'),
+    ...st.stores.map(c => barRow(c.name, c.value, (st.stores[0] || { value: 1 }).value, true))));
+  return wrap;
+}
+
+function renderReceiptDetail(id) {
+  const wrap = h('div', { class: 'screen detail' });
+  wrap.append(h('div', { class: 'topbar' },
+    h('a', { class: 'iconbtn', href: '#/receipts', 'aria-label': 'Назад до чеків' }, '←'),
+    h('span', { class: 'ctx' }, 'Чек')));
+  const r = state.receipts.find(x => String(x.id) === String(id));
+  if (!r) {
+    wrap.append(emptyState('🧾', 'Чек не знайдено', 'Можливо, його видалили.', 'До чеків', () => { location.hash = '#/receipts'; }));
+    return wrap;
+  }
+
+  wrap.append(h('header', { class: 'page-head' },
+    h('h1', {}, r.store),
+    h('p', { class: 'sub' }, fmtDate(r.day) + ' · ' + (r.items || []).length + ' ' + pl((r.items || []).length, ['позиція', 'позиції', 'позицій']))));
+
+  wrap.append(h('section', { class: 'card pad total-card' },
+    h('span', { class: 'eyebrow' }, 'Разом за чеком'),
+    h('div', { class: 'big-money' }, fmtMoney(r.total))));
+
+  const editors = [];
+  const itemsCard = h('section', { class: 'card pad' }, h('h2', { class: 'card-title' }, 'Позиції'));
+  (r.items || []).forEach((item, i) => {
+    const name = h('input', { class: 'input', type: 'text', value: item.name, 'aria-label': 'Назва позиції ' + (i + 1) });
+    const qty = h('input', { class: 'input num', type: 'number', inputmode: 'decimal', step: '0.01', min: '0', value: item.qty == null ? 1 : item.qty, 'aria-label': 'Кількість: ' + item.name });
+    const price = h('input', { class: 'input num', type: 'number', inputmode: 'decimal', step: '0.01', min: '0', value: item.price, 'aria-label': 'Ціна, zł: ' + item.name });
+    const cat = h('select', { class: 'input', 'aria-label': 'Категорія: ' + item.name },
+      ...CATS.map(c => h('option', { value: c, selected: c === (item.category || 'Інше') }, c)));
+    const ed = h('div', { class: 'item-ed' }, name, h('div', { class: 'item-ed-row' }, qty, price, cat));
+    ed.read = () => ({ name: name.value.trim(), qty: Number(qty.value) || 0, price: Number(price.value) || 0, category: cat.value });
+    editors.push(ed);
+    itemsCard.append(ed);
+  });
+  if (!editors.length) itemsCard.append(h('p', { class: 'muted-line' }, 'У цьому чеку немає позицій.'));
+  wrap.append(itemsCard);
+
+  const save = h('button', { class: 'btn primary wide', type: 'button' }, 'Зберегти зміни');
+  save.onclick = async () => {
+    save.disabled = true;
+    save.textContent = 'Зберігаю…';
+    const items = editors.map(e => e.read());
+    const total = round2(items.reduce((s, i) => s + i.price * i.qty, 0));
+    const upd = await api('/api/receipts/' + r.id, { method: 'PATCH', body: { items, total } });
+    Object.assign(r, upd && upd.id ? upd : { items, total });
+    state.receipts = state.receipts.map(x => String(x.id) === String(r.id) ? r : x);
+    tap('light');
+    toast('Збережено');
+    render();
+  };
+  wrap.append(save);
+
+  let armed = false;
+  let timer = 0;
+  const del = h('button', { class: 'btn danger wide', type: 'button' }, 'Видалити чек');
+  del.onclick = async () => {
+    if (!armed) {
+      armed = true;
+      del.textContent = 'Точно видалити? Торкнись ще раз';
+      timer = setTimeout(() => { armed = false; del.textContent = 'Видалити чек'; }, 3000);
+      return;
+    }
+    clearTimeout(timer);
+    del.disabled = true;
+    await api('/api/receipts/' + r.id, { method: 'DELETE' });
+    state.receipts = state.receipts.filter(x => String(x.id) !== String(r.id));
+    note('warning');
+    toast('Чек видалено');
+    location.hash = '#/receipts';
+  };
+  wrap.append(del);
+  return wrap;
+}
+
+async function uploadReceipt(file) {
+  if (!file) return;
+  app.classList.add('is-scanning');             // OCR can take 1-8 s: one honest state, no fake loop
+  toast('Розпізнаю чек…');
+  try {
+    const fd = new FormData();
+    fd.append('photo', file);
+    const r = await api('/api/receipts', { method: 'POST', body: fd });
+    if (!r || !r.id) { app.classList.add('is-fail'); toast('Не вдалося розпізнати чек'); return; }
+    app.classList.add('is-ok');
+    state.receipts = [r, ...state.receipts.filter(x => String(x.id) !== String(r.id))];
+    note('success');
+    toast('Чек додано — перевір позиції');
+    location.hash = '#/receipts/' + r.id;
+  } finally {
+    setTimeout(() => app.classList.remove('is-scanning', 'is-ok', 'is-fail'), 600);
+  }
+}
+
+/* ---------- router ---------- */
+function parseHash() {
+  const parts = location.hash.replace(/^#\/?/, '').split('/');
+  return { name: parts[0] || 'today', arg: parts[1] || '' };
+}
+
+const TAB_OF = { today: 'today', recipes: 'recipes', recipe: 'recipes', plan: 'plan', shopping: 'shopping', receipts: 'receipts' };
+
+function setActive(name) {
+  const tab = TAB_OF[name] || 'today';
+  const tabs = document.querySelectorAll('.tab');
+  tabs.forEach((a, i) => {
+    if (a.dataset.tab === tab) {
+      a.setAttribute('aria-current', 'page');
+      const bar = document.querySelector('.tabs');
+      if (bar) bar.style.setProperty('--tab-index', String(i));
+    } else a.removeAttribute('aria-current');
+  });
+}
+
+function skeleton() {
+  return h('div', { class: 'screen' },
+    h('div', { class: 'sk', style: 'width:120px;height:13px;margin-top:6px' }),
+    h('div', { class: 'sk', style: 'width:220px;height:32px' }),
+    h('div', { class: 'sk', style: 'height:206px;margin-top:6px' }),
+    h('div', { class: 'sk', style: 'height:62px;border-radius:18px' }),
+    h('div', { class: 'sk', style: 'height:62px;border-radius:18px' }),
+    h('div', { class: 'sk', style: 'height:96px;border-radius:18px' }));
+}
+
+let lastKey = '';
+let renderId = 0;
+let authNeeded = false;
+
+async function render() {
+  const { name, arg } = parseHash();
+  const key = name + '/' + arg;
+  const changed = key !== lastKey;
+  let dir = 'fwd';
+  if (changed) { lastKey = key; window.scrollTo(0, 0); dir = MOTION.routeChanged(key); }
+  setActive(name);
+  const id = ++renderId;
+
+  if (authNeeded) {
+    if (id === renderId) app.replaceChildren(authScreen());
+    return;
+  }
+
+  if (!state.loaded) {
+    app.replaceChildren(skeleton());
+    try { await load(); } catch (e) { if (!authNeeded) throw e; }
+    if (id !== renderId) return;
+    if (authNeeded) { app.replaceChildren(authScreen()); return; }
+  }
+
+  let el;
+  if (name === 'recipes') {
+    el = renderRecipes();
+  } else if (name === 'recipe') {
+    app.replaceChildren(skeleton());
+    el = await renderRecipe(arg);
+  } else if (name === 'plan') {
+    el = renderPlan();
+  } else if (name === 'shopping') {
+    el = renderShopping();
+  } else if (name === 'receipts') {
+    el = arg ? renderReceiptDetail(arg) : renderReceipts();
+  } else {
+    el = renderToday();
+  }
+  if (id !== renderId) return;
+  // Module scopes: the CSS files are written against .m-receipt / .m-numbers; #app carries them per screen.
+  app.classList.toggle('m-receipt', name === 'receipts');
+  app.classList.toggle('m-numbers', name === 'today' || name === 'receipts');
+  if (changed) MOTION.enter(el, dir);
+  app.replaceChildren(el);
+}
+
+/* ---------- init ---------- */
+(async function init() {
+  if (new URLSearchParams(location.search).get('demo') === '1') setDemo();
+  else await ensureAuth();
+  if (!location.hash) history.replaceState(null, '', '#/today');
+  window.addEventListener('hashchange', render);
+  render();
+})();
+</script>
+</body>
+</html>

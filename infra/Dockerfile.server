@@ -1,0 +1,43 @@
+# syntax=docker/dockerfile:1
+# Cooker server image. Build context = repository root:
+#   docker build -f infra/Dockerfile.server -t cooker-server .
+#
+# The builder is pinned to the *bookworm* slim variant on purpose: the runtime is
+# debian:bookworm-slim, and a glibc newer than the runtime's makes the binary die
+# with "GLIBC_2.xx not found" at start.
+FROM rust:1.99-slim-bookworm AS build
+
+# pkg-config/libssl-dev: openssl-sys providers. Remove if the tree goes pure-rustls.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends pkg-config libssl-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src
+COPY Cargo.toml ./
+COPY crates ./crates
+# index.html is include_str!'d into the binary, so it must exist at compile time.
+COPY web ./web
+# infra/schema.sql is include_str!'d by db.rs as well.
+COPY infra ./infra
+
+RUN cargo build --release -p cooker-server
+
+FROM debian:bookworm-slim
+
+# tzdata: TZ=Europe/Warsaw is meaningless without the zone database (chrono falls back to UTC).
+# libsqlite3-0: covers a non-"bundled" rusqlite; harmless (~1 MB) if it is bundled.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates tzdata libsqlite3-0 \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --uid 10001 --shell /usr/sbin/nologin cooker \
+    && install -d -o cooker -g cooker /data /db
+
+COPY --from=build /src/target/release/cooker-server /app/cooker-server
+COPY web/index.html /app/web/index.html
+COPY web/assets /app/web/assets
+
+WORKDIR /app
+
+USER cooker
+EXPOSE 8790
+CMD ["/app/cooker-server"]

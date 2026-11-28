@@ -1,0 +1,65 @@
+/* Cooker loader kit. CSS only; scoped tokens, no fonts/images/network. Progress width via --pct. */
+:where(.ck-ld-skel,.ck-ld-bar,.ck-ld-sync,.ck-ld-ocr,.ck-ld-empty,.ck-ld-pull){
+  --ck-panel:rgba(255,255,255,.055); --ck-line:rgba(255,255,255,.14);
+  --ck-ink:#f5f7fb; --ck-dim:#b7bfd0; --ck-acc:#f5b454; --ck-acc2:#ff8a3d;
+}
+
+/* @component skeleton-card | source https://uiverse.io/bundui/fat-jellyfish-70 · MIT | author bundui | use recipes: three-line card placeholder while the list loads */
+.ck-ld-skel{display:flex;flex-direction:column;gap:9px;padding:14px;overflow:hidden;border:1px solid var(--ck-line);border-radius:22px;background:var(--ck-panel)}
+.ck-ld-skel__cover,.ck-ld-skel__line{border-radius:16px;background:linear-gradient(100deg,rgba(255,255,255,.06) 30%,rgba(255,255,255,.11) 50%,rgba(255,255,255,.06) 70%);background-size:200% 100%;background-position:200% 0;animation:ck-ld-shimmer 1.8s linear infinite}
+.ck-ld-skel__cover{height:96px}
+.ck-ld-skel__line{height:10px}
+.ck-ld-skel__line--title{width:82%;height:14px;margin-top:3px}
+.ck-ld-skel__line--meta{width:54%}
+.ck-ld-skel__line--sm{width:36%}
+
+/* @component spend-bar | source https://uiverse.io/SteveBloX/wise-moose-53 · MIT | author SteveBloX | use today: month spend against the budget */
+.ck-ld-bar__top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:13.5px;color:var(--ck-dim)}
+.ck-ld-bar__top b{color:var(--ck-ink);font-weight:700;font-variant-numeric:tabular-nums}
+.ck-ld-bar__track{height:10px;margin-top:8px;overflow:hidden;border-radius:999px;background:rgba(255,255,255,.08)}
+.ck-ld-bar__fill{width:var(--pct,0%);height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--ck-acc),var(--ck-acc2))}
+.ck-ld-bar__note{margin:7px 0 0;font-size:12.5px;color:var(--ck-dim)}
+
+/* @component sync-pill | source https://uiverse.io/Fernando-sv/quiet-zebra-41 · MIT | author Fernando-sv | use global: vault sync in progress */
+.ck-ld-sync{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:0 12px 0 9px;border:1px solid var(--ck-line);border-radius:999px;background:rgba(255,255,255,.04);color:var(--ck-ink);font-size:12.5px;font-weight:600;white-space:nowrap}
+.ck-ld-sync__ring{width:15px;height:15px;flex:none;border:1.5px solid rgba(255,255,255,.22);border-top-color:var(--ck-acc);border-radius:50%;animation:ck-ld-spin 2s linear infinite}
+
+/* @component receipt-scan | source https://uiverse.io/Cksunandh/slippery-gecko-23 · MIT | author Cksunandh | use receipts: OCR running on a new photo */
+.ck-ld-ocr{display:flex;align-items:center;gap:14px;padding:14px;border:1px solid var(--ck-line);border-radius:22px;background:var(--ck-panel)}
+.ck-ld-ocr__paper{position:relative;display:flex;flex:none;flex-direction:column;gap:5px;width:76px;height:96px;padding:10px;overflow:hidden;border-radius:10px;background:#efe9dd}
+.ck-ld-ocr__paper::before{content:"";width:54%;height:6px;margin-bottom:3px;border-radius:2px;background:#8a8172}
+.ck-ld-ocr__row{height:4px;border-radius:2px;background:#c9c0ae}
+.ck-ld-ocr__row--short{width:62%}
+.ck-ld-ocr__scan{position:absolute;left:0;right:0;top:22%;height:3px;background:linear-gradient(90deg,transparent,var(--ck-acc),transparent);animation:ck-ld-scan 2.6s ease-in-out infinite alternate}
+.ck-ld-ocr__copy{min-width:0}
+.ck-ld-ocr__copy b{display:block;font-size:15px;font-weight:700}
+.ck-ld-ocr__copy span{display:block;margin-top:3px;font-size:12.5px;color:var(--ck-dim)}
+
+/* @component empty-state | source https://uiverse.io/preet_7613/new-cougar-63 · MIT | author preet_7613 | use receipts: no receipts yet + one action */
+.ck-ld-empty{display:flex;flex-direction:column;align-items:center;padding:26px 20px 24px;border:1px dashed var(--ck-line);border-radius:22px;background:rgba(255,255,255,.025);text-align:center}
+.ck-ld-empty__art{display:block;width:112px;height:88px;margin-bottom:6px}
+.ck-ld-empty__steam{fill:none;stroke:rgba(255,255,255,.28);stroke-width:2.4;stroke-linecap:round}
+.ck-ld-empty__bowl{fill:rgba(245,180,84,.07);stroke:var(--ck-acc);stroke-width:2.6;stroke-linejoin:round}
+.ck-ld-empty__title{margin:0;font-size:16px;font-weight:700}
+.ck-ld-empty p{max-width:32ch;margin:5px 0 0;font-size:13.5px;line-height:1.45;color:var(--ck-dim);overflow-wrap:anywhere}
+.ck-ld-empty__cta{display:inline-flex;align-items:center;justify-content:center;min-height:48px;margin-top:16px;padding:0 20px;border:0;border-radius:16px;background:linear-gradient(135deg,var(--ck-acc),var(--ck-acc2));color:#241303;font-family:inherit;font-size:15px;font-weight:800;text-decoration:none;cursor:pointer}
+.ck-ld-empty__cta:focus-visible{outline:2px solid var(--ck-acc);outline-offset:2px}
+
+/* @component pull-refresh | source https://uiverse.io/barisdogansutcu/light-rat-32 · MIT | author barisdogansutcu | use shopping: calm refresh spinner after a pull */
+.ck-ld-pull{display:inline-flex;align-items:center;gap:9px;color:var(--ck-dim);font-size:13px}
+.ck-ld-pull__ring{width:24px;height:24px;flex:none;transform-origin:center;animation:ck-ld-spin 2s linear infinite}
+.ck-ld-pull__ring circle{fill:none;stroke:var(--ck-dim);stroke-width:4.2;stroke-linecap:round;stroke-dasharray:1,200;stroke-dashoffset:0;animation:ck-ld-dash 1.6s ease-in-out infinite}
+.ck-ld-pull__ring .ck-ld-pull__track{stroke:rgba(255,255,255,.12);stroke-width:2.4;stroke-dasharray:none;animation:none}
+
+@keyframes ck-ld-shimmer{to{background-position:-200% 0}}
+@keyframes ck-ld-spin{to{transform:rotate(1turn)}}
+@keyframes ck-ld-scan{to{top:86%}}
+@keyframes ck-ld-dash{0%{stroke-dasharray:30,200;stroke-dashoffset:0}50%{stroke-dasharray:90,200;stroke-dashoffset:-36}100%{stroke-dasharray:90,200;stroke-dashoffset:-124}}
+
+@media (prefers-reduced-motion:reduce){
+  .ck-ld-skel__cover,.ck-ld-skel__line,.ck-ld-sync__ring,.ck-ld-ocr__scan,.ck-ld-pull__ring,.ck-ld-pull__ring circle{animation:none}
+  .ck-ld-skel__cover,.ck-ld-skel__line{background-image:none;background-color:rgba(255,255,255,.075)}
+  .ck-ld-ocr__scan{top:50%}
+  .ck-ld-pull__ring{transform:rotate(-90deg)}
+  .ck-ld-pull__ring circle{stroke-dasharray:90,200;stroke-dashoffset:-36}
+}

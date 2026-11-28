@@ -1,0 +1,97 @@
+/* Cooker kit — toggles. CSS only, no JS, dark-surface first. 44px targets, focus-visible, system fonts.
+   Attribution and licences: toggles.md. Tokens fall back to the Cooker palette, so the file works alone. */
+
+/* @component ck-chk-bought | source https://uiverse.io/UmangLadha/big-sheep-9 · MIT | author Umang Ladha (@UmangLadha) | use shopping: mark a line bought, the tick draws in */
+.ck-chk-bought{position:relative;display:inline-flex;align-items:center;gap:11px;min-height:44px;padding-right:6px;font-size:15px;color:var(--ck-ink,#f5f7fb);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ck-chk-bought input{position:absolute;width:1px;height:1px;opacity:0;clip-path:inset(50%)}
+.ck-chk-bought-box{display:grid;place-items:center;width:28px;height:28px;flex:none;border:1.5px solid rgba(255,255,255,.42);border-radius:9px;background:rgba(255,255,255,.04);transition:background .18s,border-color .18s,transform .12s}
+.ck-chk-bought-box svg{width:18px;height:18px;fill:none;stroke:var(--ck-acc-ink,#241303);stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+.ck-chk-bought-box polyline{stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .18s}
+.ck-chk-bought:active .ck-chk-bought-box{transform:scale(.9)}
+.ck-chk-bought input:checked+.ck-chk-bought-box{background:var(--ck-acc,#f5b454);border-color:var(--ck-acc,#f5b454);animation:ck-chk-pop .18s cubic-bezier(.34,1.56,.64,1)}
+.ck-chk-bought input:checked+.ck-chk-bought-box polyline{stroke-dashoffset:0}
+.ck-chk-bought input:focus-visible+.ck-chk-bought-box{outline:2px solid var(--ck-acc,#f5b454);outline-offset:2px}
+@keyframes ck-chk-pop{0%{transform:scale(.9)}55%{transform:scale(1.12)}100%{transform:scale(1)}}
+
+/* @component ck-chk-row | source https://uiverse.io/JkHuger/warm-panther-74 · MIT | author JkHuger (@JkHuger) | use shopping: a checked row strikes its name through, the quantity dims */
+.ck-chk-row{position:relative;display:flex;align-items:center;gap:12px;min-height:56px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.06);cursor:pointer}
+.ck-chk-row:last-child{border-bottom:0}
+.ck-chk-row input{position:absolute;width:1px;height:1px;opacity:0;clip-path:inset(50%)}
+.ck-chk-row-box{position:relative;width:26px;height:26px;flex:none;border:1.5px solid rgba(255,255,255,.42);border-radius:9px;background:rgba(255,255,255,.03);transition:background .16s,border-color .16s}
+.ck-chk-row-box::after{content:"";position:absolute;left:8px;top:3px;width:6px;height:11px;border:2px solid var(--ck-acc-ink,#241303);border-top:0;border-left:0;transform:rotate(42deg) scale(0);transition:transform .16s cubic-bezier(.3,1.5,.5,1)}
+.ck-chk-row input:checked+.ck-chk-row-box{background:var(--ck-acc,#f5b454);border-color:var(--ck-acc,#f5b454)}
+.ck-chk-row input:checked+.ck-chk-row-box::after{transform:rotate(42deg) scale(1)}
+.ck-chk-row-main{display:flex;flex:1;min-width:0;flex-direction:column;gap:1px}
+.ck-chk-row-name{font-size:15.5px;line-height:1.3;overflow-wrap:anywhere;text-decoration:line-through;text-decoration-thickness:1.5px;text-decoration-color:transparent;transition:text-decoration-color .18s,color .18s}
+.ck-chk-row-qty{font-size:12px;color:var(--ck-dim,#8b93a5)}
+.ck-chk-row input:checked~.ck-chk-row-main .ck-chk-row-name{text-decoration-color:currentColor;color:var(--ck-dim,#8b93a5)}
+.ck-chk-row input:focus-visible+.ck-chk-row-box{outline:2px solid var(--ck-acc,#f5b454);outline-offset:2px}
+
+/* @component ck-sw-pantry | source https://uiverse.io/zanina-yassine/afraid-eel-50 · MIT | author Yassine Zanina (@zanina-yassine) | use shopping: pantry switch, label swaps between треба купити and є вдома */
+.ck-sw-pantry{position:relative;display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:0 11px 0 4px;border:1px solid rgba(255,255,255,.13);border-radius:999px;background:rgba(255,255,255,.04);font-size:12.5px;font-weight:600;color:var(--ck-dim,#a3abbd);cursor:pointer;transition:color .18s,border-color .18s,background .18s}
+.ck-sw-pantry input{position:absolute;width:1px;height:1px;opacity:0;clip-path:inset(50%)}
+.ck-sw-pantry-track{position:relative;width:46px;height:28px;flex:none;border-radius:999px;background:rgba(255,255,255,.13);transition:background .18s}
+.ck-sw-pantry-track::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#c6ccd9;box-shadow:0 1px 4px rgba(0,0,0,.35);transition:transform .18s cubic-bezier(.3,1.2,.5,1),background .18s}
+.ck-sw-pantry-off,.ck-sw-pantry-on{min-width:6.2em}
+.ck-sw-pantry-on{display:none}
+.ck-sw-pantry:has(input:checked){color:#8ff0b0;border-color:rgba(74,222,128,.32);background:rgba(74,222,128,.1)}
+.ck-sw-pantry input:checked~.ck-sw-pantry-track{background:rgba(74,222,128,.28)}
+.ck-sw-pantry input:checked~.ck-sw-pantry-track::after{transform:translateX(18px);background:#8ff0b0}
+.ck-sw-pantry input:checked~.ck-sw-pantry-off{display:none}
+.ck-sw-pantry input:checked~.ck-sw-pantry-on{display:inline}
+.ck-sw-pantry input:focus-visible~.ck-sw-pantry-track{outline:2px solid var(--ck-acc,#f5b454);outline-offset:2px}
+
+/* @component ck-chk-step | source https://www.hyperui.dev/components/application/inputs · MIT | author Mark Mead (@markmead) | use shopping: quantity 1–10, CSS-only radio rewrite of the +/- stepper */
+.ck-chk-step{position:relative;display:grid;grid-template-columns:44px 3.5rem 44px;align-items:center;justify-items:center;height:44px;width:max-content;border:1px solid rgba(255,255,255,.14);border-radius:16px;background:rgba(255,255,255,.04);overflow:hidden;font-variant-numeric:tabular-nums}
+.ck-chk-step input{position:absolute;width:1px;height:1px;margin:0;opacity:0;clip-path:inset(50%)}
+.ck-chk-step>span,.ck-chk-step>label{display:none;grid-row:1}
+.ck-chk-step input:checked+.ck-chk-step-dec,.ck-chk-step input:checked+.ck-chk-step-dec+.ck-chk-step-val,.ck-chk-step input:checked+.ck-chk-step-dec+.ck-chk-step-val+.ck-chk-step-inc{display:grid}
+.ck-chk-step-dec,.ck-chk-step-inc{width:44px;height:44px;place-items:center;font-size:20px;line-height:1;color:var(--ck-ink,#f5f7fb);background:rgba(255,255,255,.05);cursor:pointer;user-select:none}
+.ck-chk-step-dec{border-right:1px solid rgba(255,255,255,.1)}
+.ck-chk-step-inc{border-left:1px solid rgba(255,255,255,.1)}
+.ck-chk-step-dec:active,.ck-chk-step-inc:active{background:rgba(245,180,84,.18)}
+.ck-chk-step .is-end{opacity:.3;pointer-events:none;cursor:default;background:none}
+.ck-chk-step-val{min-width:3.5rem;font-size:16px;font-weight:700;color:var(--ck-ink,#f5f7fb)}
+.ck-chk-step:has(input:focus-visible){outline:2px solid var(--ck-acc,#f5b454);outline-offset:2px}
+
+/* @component ck-chk-del | source https://uiverse.io/seyed-mohsen-mousavi/warm-dingo-23 · MIT | author Seyed Mohsen Mousavi (@seyed-mohsen-mousavi) | use shopping: two-tap delete with undo, radio state machine added */
+.ck-chk-del{position:relative;display:inline-grid;justify-items:center;align-items:center;font-size:14px;border-radius:16px}
+.ck-chk-del input{position:absolute;width:1px;height:1px;opacity:0;clip-path:inset(50%)}
+.ck-chk-del-btn,.ck-chk-del-panel,.ck-chk-del-done{display:none;grid-area:1/1}
+.ck-chk-del-idle:checked~.ck-chk-del-btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid rgba(255,111,111,.32);border-radius:16px;background:rgba(255,111,111,.08);color:#ffa3a3;font-weight:700;cursor:pointer}
+.ck-chk-del-arm:checked~.ck-chk-del-panel{display:flex;align-items:center;gap:2px;min-height:44px;padding-left:12px;border:1px solid rgba(255,111,111,.32);border-radius:16px;background:#1a1417}
+.ck-chk-del-gone:checked~.ck-chk-del-done{display:flex;align-items:center;gap:10px;min-height:44px;padding-left:12px;color:var(--ck-dim,#8b93a5)}
+.ck-chk-del-q{margin-right:4px;color:#ffd0d0;font-weight:600;white-space:nowrap}
+.ck-chk-del-yes,.ck-chk-del-no,.ck-chk-del-undo{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border-radius:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.ck-chk-del-yes{background:#ff6f6f;color:#2a0b0b}
+.ck-chk-del-no{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:var(--ck-ink,#f5f7fb)}
+.ck-chk-del-undo{background:none;border:1px solid rgba(255,255,255,.14);color:var(--ck-ink,#f5f7fb)}
+.ck-chk-del:has(input:focus-visible){outline:2px solid var(--ck-acc,#f5b454);outline-offset:2px}
+
+/* @component ck-chk-all | source https://uiverse.io/della11/brave-bulldog-67 · MIT | author della11 (@della11) | use shopping: bulk mark-all master over the checklist, master added */
+.ck-chk-all{position:relative;display:block}
+.ck-chk-all-input{position:absolute;width:1px;height:1px;opacity:0;clip-path:inset(50%)}
+.ck-chk-all-head{display:flex;align-items:center;gap:11px;min-height:48px;padding:0 2px;font-size:13px;font-weight:700;color:var(--ck-dim,#a3abbd);cursor:pointer}
+.ck-chk-all-box{position:relative;width:26px;height:26px;flex:none;border:1.5px solid rgba(255,255,255,.42);border-radius:9px;background:rgba(255,255,255,.03);transition:background .16s,border-color .16s}
+.ck-chk-all-box::after{content:"";position:absolute;left:8px;top:3px;width:6px;height:11px;border:2px solid var(--ck-acc-ink,#241303);border-top:0;border-left:0;transform:rotate(42deg) scale(0);transition:transform .16s}
+.ck-chk-all-input:checked~.ck-chk-all-head .ck-chk-all-box{background:var(--ck-acc,#f5b454);border-color:var(--ck-acc,#f5b454)}
+.ck-chk-all-input:checked~.ck-chk-all-head .ck-chk-all-box::after{transform:rotate(42deg) scale(1)}
+.ck-chk-all-on{display:none}
+.ck-chk-all-input:checked~.ck-chk-all-head .ck-chk-all-off{display:none}
+.ck-chk-all-input:checked~.ck-chk-all-head .ck-chk-all-on{display:inline}
+.ck-chk-all-input:focus-visible~.ck-chk-all-head .ck-chk-all-box{outline:2px solid var(--ck-acc,#f5b454);outline-offset:2px}
+.ck-chk-all-list{list-style:none;margin:0;padding:0;border-top:1px solid rgba(255,255,255,.06)}
+.ck-chk-all-row label{position:relative;display:flex;align-items:center;gap:11px;min-height:48px;padding:0 2px;border-bottom:1px solid rgba(255,255,255,.05);font-size:15px;cursor:pointer;transition:opacity .18s}
+.ck-chk-all-row:last-child label{border-bottom:0}
+.ck-chk-all-row input{position:absolute;width:1px;height:1px;opacity:0;clip-path:inset(50%)}
+.ck-chk-all-dot{position:relative;width:22px;height:22px;flex:none;border:1.5px solid rgba(255,255,255,.38);border-radius:7px;transition:background .16s,border-color .16s}
+.ck-chk-all-dot::after{content:"";position:absolute;left:6px;top:2px;width:5px;height:9px;border:2px solid var(--ck-acc-ink,#241303);border-top:0;border-left:0;transform:rotate(42deg) scale(0);transition:transform .16s}
+.ck-chk-all-row input:checked~.ck-chk-all-dot,.ck-chk-all-input:checked~.ck-chk-all-list .ck-chk-all-dot{background:var(--ck-acc,#f5b454);border-color:var(--ck-acc,#f5b454)}
+.ck-chk-all-row input:checked~.ck-chk-all-dot::after,.ck-chk-all-input:checked~.ck-chk-all-list .ck-chk-all-dot::after{transform:rotate(42deg) scale(1)}
+.ck-chk-all-row input:checked~.ck-chk-all-name,.ck-chk-all-input:checked~.ck-chk-all-list .ck-chk-all-name{text-decoration:line-through;color:var(--ck-dim,#8b93a5)}
+.ck-chk-all-input:checked~.ck-chk-all-list .ck-chk-all-row label{pointer-events:none}
+.ck-chk-all-row input:focus-visible~.ck-chk-all-dot{outline:2px solid var(--ck-acc,#f5b454);outline-offset:2px}
+
+@media (prefers-reduced-motion:reduce){
+  .ck-chk-bought *,.ck-chk-row *,.ck-sw-pantry *,.ck-chk-step *,.ck-chk-del *,.ck-chk-all *{transition-duration:.01ms!important;animation-duration:.01ms!important}
+}

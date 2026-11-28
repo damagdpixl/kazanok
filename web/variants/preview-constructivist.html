@@ -1,0 +1,1658 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0c10">
+<title>Cooker</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍳</text></svg>">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  color-scheme: dark;
+  --bg:#0b0c10; --bg2:#11141b;
+  --ink:#f5f7fb; --muted:#b7bfd0; --dim:#a3acbe;
+  --line:rgba(255,255,255,.14);
+  --glass:rgba(22,26,36,.55);
+  --acc:#f5b454; --acc2:#ff8a3d; --acc-ink:#241303;
+  --violet:#8b7bff;
+  --danger:#ff6f6f;
+  --shadow:0 18px 50px rgba(0,0,0,.35);
+  --tabbar:64px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  min-height:100dvh;
+  font:17px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color:var(--ink);
+  background:
+    radial-gradient(1100px 620px at 88% -12%, rgba(139,123,255,.16), transparent 62%),
+    radial-gradient(900px 520px at -5% 12%, rgba(255,150,60,.10), transparent 58%),
+    radial-gradient(800px 700px at 50% 112%, rgba(64,210,170,.07), transparent 62%),
+    var(--bg);
+  background-attachment:fixed;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+a{color:inherit;text-decoration:none}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+h1,h2,h3,p{margin:0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
+::selection{background:rgba(245,180,84,.3)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- shell ---------- */
+#app{
+  max-width:640px;
+  margin:0 auto;
+  padding:calc(20px + env(safe-area-inset-top)) 20px calc(88px + env(safe-area-inset-bottom));
+}
+body.demo #app{padding-top:calc(44px + env(safe-area-inset-top))}
+.demo-badge{
+  position:fixed;top:0;left:0;right:0;height:24px;z-index:60;
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+  color:#ffd08e;background:linear-gradient(90deg, rgba(245,180,84,.05), rgba(245,180,84,.16), rgba(245,180,84,.05));
+  border-bottom:1px solid rgba(245,180,84,.22);
+  backdrop-filter:blur(12px);
+}
+.demo-badge[hidden]{display:none}
+
+.screen{display:flex;flex-direction:column;gap:16px}
+.page-head{margin:0 0 2px}
+.page-head h1{font-size:31px;line-height:1.06;letter-spacing:-.03em;font-weight:800}
+.page-head .sub{margin-top:6px;color:var(--muted);font-size:15px}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
+.row{display:flex;align-items:center;gap:10px;min-width:0}
+.between{justify-content:space-between}
+.small{font-size:13px}
+.muted{color:var(--muted)}
+
+.card{
+  background:linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.032));
+  border:1px solid var(--line);
+  border-radius:22px;
+  backdrop-filter:blur(20px) saturate(150%);
+  -webkit-backdrop-filter:blur(20px) saturate(150%);
+  box-shadow:0 10px 34px rgba(0,0,0,.22);
+  min-width:0;
+}
+.pad{padding:18px}
+.card-title{font-size:17px;font-weight:700;letter-spacing:-.01em}
+.pill{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;background:rgba(245,180,84,.13);color:var(--acc)}
+.muted-line{font-size:14px;color:var(--muted);line-height:1.5;margin-top:10px}
+.subhead{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:16px 0 10px}
+.link{color:var(--acc);font-size:14px;font-weight:600;min-height:44px;display:inline-flex;align-items:center;gap:4px}
+
+/* ---------- buttons ---------- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:48px;padding:0 18px;border-radius:16px;
+  font-weight:700;font-size:16px;border:1px solid transparent;
+  transition:transform .12s ease, filter .15s ease, background .15s ease;
+}
+.btn:active{transform:scale(.985)}
+.btn.primary{background:linear-gradient(135deg,var(--acc),var(--acc2));color:var(--acc-ink);box-shadow:0 10px 30px rgba(245,150,60,.22)}
+.btn.ghost{background:rgba(255,255,255,.06);border-color:var(--line);color:var(--ink)}
+.btn.danger{background:rgba(255,110,110,.1);border-color:rgba(255,110,110,.26);color:#ffa3a3}
+.btn.wide{width:100%}
+.btn[disabled]{opacity:.55;pointer-events:none}
+.iconbtn{
+  width:44px;height:44px;flex:none;border-radius:14px;display:grid;place-items:center;
+  background:rgba(255,255,255,.06);border:1px solid var(--line);
+  font-size:20px;line-height:1;color:var(--ink);
+}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.topbar .ctx{font-size:11.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+
+/* ---------- covers ---------- */
+.cover{
+  position:relative;display:grid;place-items:center;overflow:hidden;
+  background:
+    radial-gradient(130% 120% at 12% 0%, hsl(var(--h,220) 82% 60% / .92) 0%, hsl(var(--h,220) 82% 55% / 0) 58%),
+    radial-gradient(120% 130% at 95% 105%, hsl(calc(var(--h,220) + 52) 85% 56% / .9) 0%, hsl(calc(var(--h,220) + 52) 85% 55% / 0) 60%),
+    linear-gradient(150deg, hsl(var(--h,220) 42% 22%), hsl(calc(var(--h,220) + 40) 38% 9%));
+}
+.cover::before{content:"";position:absolute;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.18),rgba(255,255,255,0) 66%)}
+.cover::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.32));pointer-events:none}
+.emoji{position:relative;z-index:1;font-size:64px;line-height:1;filter:drop-shadow(0 10px 24px rgba(0,0,0,.45))}
+
+/* ---------- today ---------- */
+.hero-card{display:block;overflow:hidden;transition:transform .15s ease, border-color .15s ease}
+.hero-card .cover{height:158px}
+.hero-body{padding:16px 18px 18px}
+.hero-body h2{font-size:24px;line-height:1.15;letter-spacing:-.02em;font-weight:800;margin:10px 0 4px;overflow-wrap:anywhere}
+.hero-meta{display:flex;flex-wrap:wrap;gap:6px}
+.tag{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:999px;background:rgba(255,255,255,.07);color:var(--muted);font-size:12.5px;font-weight:600}
+.tag.acc{background:rgba(245,180,84,.14);color:var(--acc)}
+.go{display:inline-flex;align-items:center;margin-top:12px;color:var(--acc);font-size:14.5px;font-weight:700;min-height:24px}
+.qa-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.qa{display:flex;align-items:center;gap:10px;min-height:72px;padding:12px}
+.qa .ico{width:38px;height:38px;flex:none;border-radius:12px;display:grid;place-items:center;font-size:18px;background:rgba(245,180,84,.13)}
+.qa b{display:block;font-size:15px;font-weight:700;line-height:1.2}
+.qa .sub{display:block;margin-top:3px;font-size:12.5px;color:var(--muted)}
+.big-money{font-size:34px;font-weight:800;letter-spacing:-.02em;margin-top:10px;font-variant-numeric:tabular-nums}
+.bars{display:flex;flex-direction:column;gap:13px;margin-top:16px}
+.bar-top{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;margin-bottom:6px}
+.bar-top span{color:var(--muted)}
+.bar-top b{font-variant-numeric:tabular-nums;font-weight:600}
+.bar-track{height:8px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden}
+.bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+.bar-fill.alt{background:linear-gradient(90deg,var(--violet),#5d8bff)}
+.pchips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.pchip{font-size:13px;padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--muted)}
+.pchip::first-letter{text-transform:uppercase}
+
+/* ---------- recipes ---------- */
+.search{position:relative}
+.search .ico{position:absolute;left:17px;top:50%;width:12px;height:12px;margin-top:-8px;border:2px solid var(--dim);border-radius:50%;opacity:.85;pointer-events:none}
+.search .ico::after{content:"";position:absolute;width:2px;height:6px;border-radius:2px;background:var(--dim);right:-3px;bottom:-4px;transform:rotate(-45deg)}
+.search .input{padding-left:42px}
+.input{
+  width:100%;min-height:50px;padding:0 15px;border-radius:16px;
+  background:rgba(255,255,255,.065);border:1px solid rgba(255,255,255,.13);
+  color:var(--ink);font-size:16px;
+}
+.input::placeholder{color:var(--dim)}
+.input:focus{outline:none;border-color:rgba(245,180,84,.55);box-shadow:0 0 0 3px rgba(245,180,84,.14)}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
+.chips{display:flex;gap:8px;margin:0 -20px;padding:0 20px 2px;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  flex:none;min-height:44px;padding:0 17px;border-radius:999px;
+  background:rgba(255,255,255,.05);border:1px solid var(--line);
+  font-size:14.5px;font-weight:700;color:var(--muted);white-space:nowrap;
+}
+.chip[aria-pressed="true"]{background:var(--acc);border-color:transparent;color:var(--acc-ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:13px}
+.rcard{display:flex;flex-direction:column;overflow:hidden;transition:transform .15s ease, border-color .15s ease}
+.rcard .cover{height:112px}
+.rcard .cover::before{width:96px;height:96px}
+.rcard .emoji{font-size:46px}
+.rcard-body{padding:12px 13px 13px}
+.rcard-body h3{
+  font-size:15.5px;line-height:1.3;font-weight:700;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  overflow-wrap:anywhere;
+}
+.rcard .meta{margin-top:6px;font-size:12.5px;color:var(--muted)}
+.empty{grid-column:1/-1;padding:34px 18px;text-align:center;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:8px;font-size:14px}
+.empty .e{font-size:34px;line-height:1}
+.empty b{color:var(--ink);font-size:16px}
+.empty .btn{margin-top:12px}
+
+/* ---------- recipe ---------- */
+.screen.recipe{padding-bottom:156px;gap:16px}
+.rhero{overflow:hidden}
+.rhero .cover{height:206px}
+.rhero-body{padding:16px 18px 18px}
+.rhero-body h1{font-size:27px;line-height:1.1;letter-spacing:-.02em;font-weight:800;margin:10px 0 6px;overflow-wrap:anywhere}
+.seg{display:flex;gap:4px;padding:4px;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:16px}
+.seg-btn{flex:1;min-height:44px;border-radius:12px;font-weight:800;font-size:15px;color:#c6ccd9;transition:background .15s ease}
+.seg-btn[aria-pressed="true"]{background:linear-gradient(135deg,var(--acc),var(--acc2));color:var(--acc-ink)}
+.ing-list{margin-top:4px}
+.ing{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px;border-bottom:1px solid rgba(255,255,255,.06);font-size:16px}
+.ing:last-child{border-bottom:0}
+.ing-name{color:var(--muted);overflow-wrap:anywhere}
+.ing-name::first-letter{text-transform:uppercase}
+.ing-qty{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.opt{font-style:normal;font-size:11.5px;color:var(--dim);margin-left:6px}
+.steps{list-style:none;counter-reset:s;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:14px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:28px 1fr;gap:10px;font-size:15.5px;color:var(--muted);line-height:1.5}
+.steps li::before{content:counter(s);width:28px;height:28px;border-radius:10px;display:grid;place-items:center;background:rgba(245,180,84,.13);color:var(--acc);font-size:13px;font-weight:800}
+.kbju{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.k{background:rgba(255,255,255,.04);border-radius:14px;padding:10px 4px;text-align:center}
+.k b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.k span{font-size:11.5px;color:var(--muted)}
+.cta{
+  position:fixed;left:0;right:0;bottom:calc(var(--tabbar) + env(safe-area-inset-bottom));
+  z-index:20;display:flex;justify-content:center;padding:10px 20px;
+  background:rgba(10,12,18,.88);border-top:1px solid var(--line);
+  backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%);
+}
+.cta .btn{max-width:600px;width:100%;pointer-events:auto;box-shadow:0 16px 40px rgba(0,0,0,.5),0 10px 30px rgba(245,150,60,.2)}
+
+/* ---------- plan ---------- */
+.plan{overflow:hidden}
+.plan-row{display:flex;align-items:center;gap:12px;min-height:72px;padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.06)}
+.plan-row:last-child{border-bottom:0}
+.plan-row.today{background:rgba(245,180,84,.06)}
+.plan-day{width:52px;flex:none;text-align:center}
+.plan-day b{display:block;font-size:14px;font-weight:800}
+.plan-day span{font-size:11px;color:var(--dim)}
+.plan-row.today .plan-day b,.plan-row.today .plan-day span{color:var(--acc)}
+.plan-dish{flex:1;display:flex;align-items:center;gap:12px;min-width:0;min-height:44px}
+.plan-emoji{
+  width:44px;height:44px;flex:none;border-radius:14px;display:grid;place-items:center;font-size:22px;
+  background:linear-gradient(140deg, hsl(var(--h,220) 70% 46% / .55), hsl(calc(var(--h,220) + 50) 70% 30% / .55));
+  border:1px solid rgba(255,255,255,.08);
+}
+.plan-name{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plan-empty{
+  flex:1;min-height:44px;border:1px dashed rgba(255,255,255,.18);border-radius:14px;
+  color:var(--muted);font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;
+}
+.plan-x{width:44px;height:44px;flex:none;border-radius:12px;display:grid;place-items:center;color:var(--muted);font-size:20px}
+
+/* ---------- shopping ---------- */
+.tools{overflow:hidden}
+.tool{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:0 16px;border-bottom:1px solid rgba(255,255,255,.06);font-size:15.5px;font-weight:600;text-align:left}
+.tool:last-child{border-bottom:0}
+.tool .ico{width:36px;height:36px;flex:none;border-radius:12px;background:rgba(255,255,255,.06);display:grid;place-items:center;font-size:16px}
+.tool .chev{margin-left:auto;color:var(--dim);font-size:20px;line-height:1}
+.add-form{display:flex;gap:10px}
+.add-form .input{flex:1;min-width:0}
+.add-btn{width:52px;min-width:52px;padding:0;font-size:22px;font-weight:500;border-radius:16px}
+.group{overflow:hidden}
+.group-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 4px}
+.group-head h2{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.group-count{font-size:11.5px;font-weight:700;color:var(--dim);background:rgba(255,255,255,.06);padding:2px 8px;border-radius:999px}
+.s-item{display:flex;align-items:center;gap:10px;min-height:56px;padding:5px 16px;border-top:1px solid rgba(255,255,255,.05)}
+.check{width:44px;height:44px;flex:none;display:grid;place-items:center}
+.check .box{width:26px;height:26px;border-radius:9px;border:1.5px solid rgba(255,255,255,.28);display:grid;place-items:center;font-size:14px;font-weight:800;color:var(--acc-ink);transition:background .15s ease,border-color .15s ease}
+.check.on .box{background:var(--acc);border-color:var(--acc)}
+.s-main{flex:1;min-width:0}
+.s-name{display:block;font-size:15.5px;font-weight:500;overflow-wrap:anywhere}
+.s-name.done{text-decoration:line-through;color:var(--dim)}
+.s-qty{display:block;font-size:12px;color:var(--muted);margin-top:1px}
+.pantry{flex:none;min-height:44px;padding:0 11px;border-radius:999px;border:1px solid rgba(255,255,255,.13);font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap;transition:background .15s ease;display:inline-flex;align-items:center;gap:6px}
+.pantry .sw{width:24px;height:14px;flex:none;border-radius:999px;background:rgba(255,255,255,.12);position:relative}
+.pantry .sw::after{content:"";position:absolute;left:2px;top:2px;width:10px;height:10px;border-radius:50%;background:var(--dim);transition:transform .15s ease,background .15s ease}
+.pantry.on{background:rgba(74,222,128,.1);border-color:rgba(74,222,128,.32);color:#8ff0b0}
+.pantry.on .sw{background:rgba(74,222,128,.25)}
+.pantry.on .sw::after{transform:translateX(10px);background:#8ff0b0}
+
+/* ---------- receipts ---------- */
+.capture{
+  display:flex;align-items:center;gap:14px;width:100%;padding:16px;text-align:left;
+  border-style:dashed;border-color:rgba(245,180,84,.32);background:rgba(245,180,84,.045);
+}
+.cap-ico{width:48px;height:48px;flex:none;border-radius:16px;background:rgba(245,180,84,.15);display:grid;place-items:center;font-size:22px}
+.capture b{display:block;font-size:16px}
+.capture .sub{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+.capture .chev{margin-left:auto;color:var(--dim);font-size:20px}
+.r-list{display:flex;flex-direction:column;gap:10px}
+.receipt{display:flex;align-items:center;gap:12px;padding:14px;min-height:76px}
+.store-dot{
+  width:46px;height:46px;flex:none;border-radius:14px;display:grid;place-items:center;
+  font-weight:800;font-size:18px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.4);
+  background:linear-gradient(140deg, hsl(var(--h,220) 70% 46%), hsl(calc(var(--h,220) + 50) 70% 30%));
+}
+.r-main{flex:1;min-width:0}
+.r-main b{display:block;font-size:16px;overflow-wrap:anywhere}
+.r-main span{font-size:12.5px;color:var(--muted)}
+.r-right{text-align:right;flex:none}
+.r-right b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+.r-right span{color:var(--dim);font-size:18px;line-height:1}
+.detail h1{font-size:26px;line-height:1.1;letter-spacing:-.02em;font-weight:800;overflow-wrap:anywhere}
+.total-card .big-money{margin-top:6px}
+.item-ed{padding:12px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.item-ed:last-child{border-bottom:0;padding-bottom:2px}
+.item-ed .input{min-height:46px;font-size:15px;padding:0 12px}
+.item-ed-row{display:flex;gap:8px;margin-top:8px}
+.item-ed-row .num{width:78px;flex:none}
+.item-ed-row select{flex:1;min-width:0}
+
+/* ---------- tab bar ---------- */
+.tabs{
+  position:fixed;left:0;right:0;bottom:0;z-index:30;
+  display:flex;padding:6px 8px calc(6px + env(safe-area-inset-bottom));
+  background:rgba(10,12,18,.82);
+  border-top:1px solid var(--line);
+  backdrop-filter:blur(24px) saturate(170%);
+  -webkit-backdrop-filter:blur(24px) saturate(170%);
+}
+.tab{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  min-height:52px;border-radius:14px;color:var(--dim);font-size:10.5px;font-weight:600;
+}
+.tab svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tab[aria-current="page"]{color:var(--acc);background:rgba(245,180,84,.08)}
+
+/* ---------- sheet ---------- */
+.overlay{
+  position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;
+  background:rgba(0,0,0,.55);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+}
+.sheet{
+  width:100%;max-width:560px;max-height:84dvh;overflow:auto;
+  background:linear-gradient(180deg,#161a26,#0e1017);
+  border:1px solid var(--line);border-bottom:0;border-radius:28px 28px 0 0;
+  padding:10px 20px calc(20px + env(safe-area-inset-bottom));
+}
+.handle{width:40px;height:4px;border-radius:2px;background:rgba(255,255,255,.2);margin:4px auto 14px}
+.sheet-title{font-size:21px;font-weight:800;letter-spacing:-.01em}
+.sheet-sub{margin-top:4px;font-size:14px;color:var(--muted)}
+.sheet-body{margin-top:6px}
+.sheet-p{font-size:14.5px;color:var(--muted);line-height:1.55;margin-top:10px}
+.sheet-btns{display:flex;flex-direction:column;gap:10px;margin-top:20px}
+.pick-list{display:flex;flex-direction:column;gap:4px;margin-top:12px;max-height:50dvh;overflow:auto}
+.pick{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 8px;border-radius:14px;text-align:left}
+.pick b{display:block;font-size:15.5px;font-weight:600}
+.pick span{display:block;font-size:12px;color:var(--muted);margin-top:1px}
+
+/* ---------- toasts / skeleton ---------- */
+.toasts{
+  position:fixed;left:0;right:0;bottom:calc(var(--tabbar) + env(safe-area-inset-bottom) + 18px);
+  z-index:50;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;padding:0 16px;
+}
+.toast{
+  max-width:92vw;padding:10px 16px;border-radius:999px;font-size:13.5px;font-weight:600;
+  background:rgba(26,30,42,.94);border:1px solid var(--line);color:var(--ink);
+  box-shadow:0 12px 34px rgba(0,0,0,.45);
+  animation:toastin .2s ease;
+}
+.sk{
+  border-radius:16px;
+  background:linear-gradient(100deg,rgba(255,255,255,.05) 30%,rgba(255,255,255,.10) 50%,rgba(255,255,255,.05) 70%);
+  background-size:200% 100%;
+  animation:shimmer 1.4s infinite linear;
+}
+@keyframes shimmer{to{background-position:-200% 0}}
+@keyframes toastin{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+
+@media (hover:hover){
+  .hero-card:hover,.rcard:hover{border-color:rgba(255,255,255,.17);transform:translateY(-1px)}
+  .btn:hover{filter:brightness(1.06)}
+  .pick:hover,.tool:hover{background:rgba(255,255,255,.05)}
+}
+@media (max-width:360px){
+  #app{padding-left:16px;padding-right:16px}
+  .page-head h1{font-size:27px}
+  .chips{margin:0 -16px;padding:0 16px 2px}
+}
+
+/* ===== motion system (tokens + audited press/sheet/tick/toast) ===== */
+:root {
+
+  /* ---------- duration scale ---------- */
+
+  /* Rule: "Tooltip / micro-feedback 80-120ms" (duration table). */
+  --motion-instant: 80ms;
+
+  /* Rule: "Press/tap <150ms" (interactive feedback); mobile factor 0.8x. */
+  --motion-press: 90ms;
+
+  /* Rule: "Button / toggle 120-180ms" (duration table). */
+  --motion-quick: 120ms;
+
+  /* Rule: "Release/settle 200-300ms" scaled 0.8x for mobile -> ~180-240ms. */
+  --motion-base: 180ms;
+
+  /* Rule: "Card enter/exit 200-350ms" (duration table), upper end. */
+  --motion-slow: 350ms;
+
+  /* Rule: "Modal / dialog 300-400ms" (duration table); paper material 1.0x. */
+  --motion-dur-sheet: 340ms;
+
+  /* ---------- easing set ---------- */
+
+  /* Rule: "Press <150ms"; front-loaded, fast in, no drift on the way down. */
+  --motion-ease-press: cubic-bezier(.2, .8, .2, 1);
+
+  /* Rule: "Entrance=ease-out"; MD3 Emphasized (0.05,0.7,0.1,1) softened. */
+  --motion-ease-enter: cubic-bezier(.22, 1, .36, 1);
+
+  /* Rule: "Exit=ease-in"; MD3 Accelerate (0.3, 0, 1, 1) verbatim. */
+  --motion-ease-exit: cubic-bezier(.3, 0, 1, 1);
+
+  /* Rule: "Paper (cards, sheets) 1.0x, 3-5% overshoot": heavy start, long settle. */
+  --motion-ease-sheet: cubic-bezier(.32, .72, 0, 1);
+
+  /* Rule: "Bounce settle (0.175, 0.885, 0.32, 1.275)": capped, spice only. */
+  --motion-ease-overshoot: cubic-bezier(.175, .885, .32, 1.275);
+
+  /* ---------- stagger ---------- */
+
+  /* Rule: "Micro cascade 20-40ms" (stagger table). */
+  --motion-stagger-step: 22ms;
+
+  /* Rule: "Total stagger MUST stay <500ms"; 12 rows x 22ms = 242ms. */
+  --motion-stagger-cap: 242ms;
+
+  /* ---------- semantic shorthands ---------- */
+
+  /* Rule: "Card enter/exit 200-350ms" + "Entrance=ease-out". */
+  --motion-card-enter: 220ms var(--motion-ease-enter) both;
+
+  /* Rule: "Modal / dialog 300-400ms" + "Paper (cards, sheets) 1.0x". */
+  --motion-sheet: var(--motion-dur-sheet) var(--motion-ease-sheet) both;
+
+  /* Rule: "Feedback 2-5% overshoot" (overshoot budget), read as a tick pop. */
+  --motion-tick: 140ms var(--motion-ease-enter) both;
+
+  /* ---------- amplitude ---------- */
+
+  /* Rule: "Dark mode: reduce motion intensity 10-20%" — keep press shallow. */
+  --motion-press-scale: .985;
+
+  /* Rule: "Direct Entrance: offset 20-40px", scaled to a small viewport. */
+  --motion-enter-shift: 6px;
+
+  /* Rule: "Paper (cards, sheets) ... 3-5% overshoot" on the settle. */
+  --motion-sheet-settle: 6px;
+
+  /* ---------- ambient ---------- */
+
+  /* Rule: "Skeleton 1500-2000ms" + "Pause 2000-5000ms between sweeps". */
+  --motion-skeleton: 1.8s;
+}
+
+/* ck-motion — press 90ms · state 180ms · sheet 340ms
+   press  cubic-bezier(.2,.8,.2,1)     fast in, no drift
+   enter  cubic-bezier(.22,1,.36,1)    decelerate
+   exit   cubic-bezier(.3,0,1,1)       accelerate              */
+
+/* 1 · press: 3% down in 90ms, settle back in 180ms. Never one duration. */
+.btn,.tab,a.card,button.card{
+  -webkit-tap-highlight-color:transparent;
+  transition:transform 180ms cubic-bezier(.22,1,.36,1),
+             background-color 180ms cubic-bezier(.2,.8,.2,1),
+             border-color 180ms cubic-bezier(.22,1,.36,1),
+             color 180ms cubic-bezier(.2,.8,.2,1);
+}
+@media (hover:hover){
+  a.card:hover,button.card:hover{transition-duration:90ms}
+}
+.btn:active{transform:scale(.97);transition-duration:90ms}
+a.card:active,button.card:active{transform:scale(.985);transition-duration:80ms}
+.tab:active{transform:scale(.94);transition-duration:80ms}
+
+/* 2 · sheet: enters from below in 340ms. The app has no exit hook, so none is faked. */
+@keyframes ck-sheet-in{from{transform:translateY(100%)}to{transform:none}}
+.sheet{animation:ck-sheet-in 340ms cubic-bezier(.32,.72,0,1) both}
+
+/* 3 · check: the list re-renders, so the tick is a keyframe on the new node. */
+@keyframes ck-tick{0%{transform:scale(.82)}60%{transform:scale(1.06)}100%{transform:none}}
+.check.on .box{animation:ck-tick 140ms cubic-bezier(.22,1,.36,1) both}
+
+/* 4 · toast: 220ms in, 160ms out at 2.5s; JS still removes it at 2.8s. */
+@keyframes ck-toast-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes ck-toast-out{to{opacity:0;transform:translateY(-4px)}}
+.toast{animation:ck-toast-in 220ms cubic-bezier(.22,1,.36,1) both,
+                 ck-toast-out 160ms cubic-bezier(.3,0,1,1) 2500ms forwards}
+
+/* 5 · skeleton: 1.8s sweep; the existing `shimmer` keyframe already loops correctly. */
+.sk{animation-duration:1800ms}
+
+/* --- extras the audit deliberately left out of its conflict-free block --- */
+@keyframes ck-veil{from{opacity:0}to{opacity:1}}
+.overlay{animation:ck-veil 180ms cubic-bezier(.22,1,.36,1) both}
+@keyframes ck-thumb{0%{transform:translateX(0)}60%{transform:translateX(11px)}100%{transform:translateX(10px)}}
+.pantry.on .sw::after{animation:ck-thumb 180ms cubic-bezier(.22,1,.36,1) both}
+.seg-btn,.chip{transition:background-color 120ms cubic-bezier(.2,.8,.2,1),color 120ms cubic-bezier(.2,.8,.2,1),border-color 120ms cubic-bezier(.2,.8,.2,1)}
+.iconbtn:active{transform:scale(.92);transition:transform 80ms cubic-bezier(.2,.8,.2,1)}
+.input:focus{transition:border-color 120ms cubic-bezier(.22,1,.36,1),box-shadow 120ms cubic-bezier(.22,1,.36,1)}
+
+@media (prefers-reduced-motion: reduce){
+  /* animation-delay matters: the staggered cards start at opacity 0 and would stay invisible */
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;animation-delay:-1ms !important;transition-duration:.01ms !important;transition-delay:0ms !important}
+}
+</style>
+  <link rel="stylesheet" href="constructivist.css">
+</head>
+<body>
+<div id="demo-badge" class="demo-badge" hidden>демо-дані</div>
+<main id="app" aria-live="polite"></main>
+<div id="sheets"></div>
+<div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+<nav class="tabs" aria-label="Розділи">
+  <a class="tab" data-tab="today" href="#/today">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg>
+    <span>Сьогодні</span>
+  </a>
+  <a class="tab" data-tab="recipes" href="#/recipes">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M8.5 7h7"/></svg>
+    <span>Рецепти</span>
+  </a>
+  <a class="tab" data-tab="plan" href="#/plan">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>
+    <span>План</span>
+  </a>
+  <a class="tab" data-tab="shopping" href="#/shopping">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.2l2.3 12.2a2 2 0 0 0 2 1.8h8.6a2 2 0 0 0 2-1.6L21.5 7H6"/></svg>
+    <span>Покупки</span>
+  </a>
+  <a class="tab" data-tab="receipts" href="#/receipts">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2.8 8 4.2 10 2.8l2 1.4 2-1.4 2 1.4 2-1.4v18.4l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4z"/><path d="M9 8h6M9 12h6"/></svg>
+    <span>Чеки</span>
+  </a>
+</nav>
+
+<script>
+'use strict';
+
+/* ---------- tiny helpers ---------- */
+const $ = s => document.querySelector(s);
+const app = $('#app');
+const sheetsEl = $('#sheets');
+const toastsEl = $('#toasts');
+const badge = $('#demo-badge');
+const tg = window.Telegram && window.Telegram.WebApp;
+
+if (tg) {
+  try { tg.ready(); tg.expand(); tg.setHeaderColor && tg.setHeaderColor('#0b0c10'); tg.setBackgroundColor && tg.setBackgroundColor('#0b0c10'); } catch (e) {}
+}
+const tap = style => { try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred(style || 'light'); } catch (e) {} };
+const note = type => { try { tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred(type); } catch (e) {} };
+
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  if (attrs) for (const k in attrs) {
+    const v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'style') el.style.cssText = v;
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else if (k === 'value') el.value = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat(2)) {
+    if (kid == null || kid === false) continue;
+    el.append(kid.nodeType ? kid : document.createTextNode(kid));
+  }
+  return el;
+}
+
+const UNITS = { g: 'г', ml: 'мл', pcs: 'шт', tbsp: 'ст. л.', tsp: 'ч. л.', pinch: 'дрібка', to_taste: 'за смаком', pack: 'уп.' };
+const moneyFmt = new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN', minimumFractionDigits: 2 });
+const fmtMoney = n => moneyFmt.format(Number(n) || 0);
+const fmtQty = q => String(Math.round(Number(q) * 100) / 100).replace('.', ',');
+const round2 = n => Math.round(n * 100) / 100;
+const qtyFmt = (q, unit) => {
+  if (q == null) return UNITS[unit] || 'за смаком';
+  if ((unit === 'g' || unit === 'ml') && q >= 1000) return fmtQty(q / 1000) + (unit === 'g' ? ' кг' : ' л');
+  return fmtQty(q) + ' ' + (UNITS[unit] || unit);
+};
+const qtyText = it => qtyFmt(it.qty, it.unit);
+const pl = (n, f) => { const m = n % 100; if (m >= 11 && m <= 14) return f[2]; const d = n % 10; return d === 1 ? f[0] : d >= 2 && d <= 4 ? f[1] : f[2]; };
+const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const monthKey = () => iso(new Date()).slice(0, 7);
+const hue = s => { let x = 7; for (const c of s) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x % 360; };
+const MONTHS_GEN = ['січня','лютого','березня','квітня','травня','червня','липня','серпня','вересня','жовтня','листопада','грудня'];
+const MONTHS_NOM = ['Січень','Лютий','Березень','Квітень','Травень','Червень','Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
+const MONTHS_SHORT = ['січ','лют','бер','кві','тра','чер','лип','сер','вер','жов','лис','гру'];
+const WD = ['Пн','Вт','Ср','Чт','Пт','Сб','Нд'];
+const WEEK_FULL = ['неділя','понеділок','вівторок','середа','четвер','п’ятниця','субота'];
+
+function weekDates() {
+  const base = new Date();
+  base.setHours(12, 0, 0, 0);
+  base.setDate(base.getDate() - ((base.getDay() + 6) % 7));
+  return Array.from({ length: 7 }, (_, i) => { const d = new Date(base); d.setDate(base.getDate() + i); return d; });
+}
+function fmtDate(s) {
+  const d = new Date(s + 'T12:00:00');
+  return d.getDate() + ' ' + MONTHS_SHORT[d.getMonth()];
+}
+function fmtLong(d) {
+  return WEEK_FULL[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS_GEN[d.getMonth()];
+}
+function toast(msg) {
+  const el = h('div', { class: 'toast' }, msg);
+  toastsEl.append(el);
+  setTimeout(() => el.remove(), 2800);
+}
+
+/* ---------- mock data ---------- */
+const CATS = ['Овочі', 'Молочне', 'М’ясо', 'Бакалія', 'Хліб', 'Інше'];
+
+function R(slug, title, emoji, kind, time_min, servings, ings, steps, nutrition) {
+  return {
+    slug, title, emoji, kind, time_min, servings, steps, nutrition,
+    time_text: '~' + time_min + ' хв',
+    ingredients: ings.map(([name, qty, unit, category, optional]) => ({ name, qty, unit, category, optional: !!optional }))
+  };
+}
+
+const RECIPES = [
+  R('pasta-karbonara', 'Паста Карбонара', '🍝', 'savory', 30, 2, [
+    ['спагеті', 400, 'g', 'Бакалія'], ['гуанчале', 150, 'g', 'М’ясо'], ['яйця', 3, 'pcs', 'Молочне'],
+    ['пармезан', 60, 'g', 'Молочне'], ['чорний перець', 1, 'tsp', 'Бакалія'], ['сіль', null, 'to_taste', 'Бакалія']
+  ], [
+    'Постав велику каструлю води на сильний вогонь і щедро посоли.',
+    'Гуанчале наріж смужками і витопи на сухій пательні до хрусткої скоринки.',
+    'Збий яйця з тертим пармезаном, додай багато свіжомеленого перцю.',
+    'Вари спагеті на хвилину менше, ніж вказано на пачці.',
+    'Зніми пательню з вогню, змішай пасту з гуанчале і швидко втрути яєчну суміш, підливаючи воду від пасти.'
+  ], { kcal: 610, protein: 28, fat: 32, carbs: 62 }),
+
+  R('kurka-teriyaki', 'Курка теріякі', '🍗', 'savory', 25, 2, [
+    ['куряче філе', 500, 'g', 'М’ясо'], ['соєвий соус', 60, 'ml', 'Бакалія'], ['мед', 2, 'tbsp', 'Бакалія'],
+    ['імбир', 10, 'g', 'Овочі'], ['часник', 2, 'pcs', 'Овочі'], ['рис', 200, 'g', 'Бакалія'],
+    ['кунжут', 1, 'tbsp', 'Бакалія'], ['зелена цибуля', 2, 'pcs', 'Овочі']
+  ], [
+    'Змішай соєвий соус, мед, тертий імбир і часник.',
+    'Наріж філе шматками, залий маринадом на 10 хвилин.',
+    'Постав рис варитися.',
+    'Обсмаж курку на сильному вогні 6–7 хвилин, влий маринад і уварюй до глянцю.',
+    'Подавай з рисом, кунжутом і зеленою цибулею.'
+  ], { kcal: 540, protein: 38, fat: 14, carbs: 62 }),
+
+  R('borsch', 'Борщ', '🍲', 'savory', 90, 4, [
+    ['яловичина', 500, 'g', 'М’ясо'], ['буряк', 2, 'pcs', 'Овочі'], ['капуста', 300, 'g', 'Овочі'],
+    ['картопля', 400, 'g', 'Овочі'], ['морква', 1, 'pcs', 'Овочі'], ['цибуля', 1, 'pcs', 'Овочі'],
+    ['томатна паста', 2, 'tbsp', 'Бакалія'], ['сметана', 100, 'g', 'Молочне'], ['лавровий лист', 1, 'pcs', 'Бакалія']
+  ], [
+    'Залий яловичину 2 л води, доведи до кипіння і вари 60 хвилин, знімаючи піну.',
+    'Додай нарізану картоплю і капусту, вари 10 хвилин.',
+    'Буряк, моркву і цибулю натри, обсмаж з томатною пастою 5 хвилин.',
+    'Додай засмажку в каструлю разом з лавровим листом, посоли і вари ще 10 хвилин.',
+    'Дай настоятися 15 хвилин, подавай зі сметаною і зеленню.'
+  ], { kcal: 390, protein: 24, fat: 18, carbs: 34 }),
+
+  R('syrniki', 'Сирники', '🥞', 'sweet', 20, 2, [
+    ['сир кисломолочний', 500, 'g', 'Молочне'], ['яйця', 2, 'pcs', 'Молочне'], ['борошно', 100, 'g', 'Бакалія'],
+    ['цукор', 2, 'tbsp', 'Бакалія'], ['ванільний цукор', 1, 'pack', 'Бакалія'], ['олія', 2, 'tbsp', 'Бакалія']
+  ], [
+    'Відіжми сир від зайвої вологи і розімни виделкою.',
+    'Додай яйця, цукор, ванільний цукор і борошно, вимішай до однорідності.',
+    'Сформуй кружальця і присип борошном.',
+    'Обсмажуй на розігрітій олії по 2–3 хвилини з кожного боку до золотистої скоринки.'
+  ], { kcal: 420, protein: 22, fat: 18, carbs: 44 }),
+
+  R('apple-pie', 'Шарлотка', '🍰', 'sweet', 60, 4, [
+    ['яблука', 4, 'pcs', 'Овочі'], ['борошно', 250, 'g', 'Бакалія'], ['масло', 150, 'g', 'Молочне'],
+    ['цукор', 120, 'g', 'Бакалія'], ['яйця', 2, 'pcs', 'Молочне'], ['кориця', 1, 'tsp', 'Бакалія']
+  ], [
+    'Розігрій духовку до 180 °C і змасти форму маслом.',
+    'Збий яйця з цукром до пишної маси, додай борошно і корицю.',
+    'Яблука наріж тонкими скибками і виклади у форму.',
+    'Залий яблука тістом і випікай 40 хвилин до сухої зубочистки.',
+    'Охолодь у формі 15 хвилин перед нарізанням.'
+  ], { kcal: 380, protein: 6, fat: 18, carbs: 50 }),
+
+  R('greek-salad', 'Грецький салат', '🥗', 'savory', 15, 2, [
+    ['помідори', 300, 'g', 'Овочі'], ['огірки', 200, 'g', 'Овочі'], ['фета', 150, 'g', 'Молочне'],
+    ['оливки', 80, 'g', 'Бакалія'], ['оливкова олія', 3, 'tbsp', 'Бакалія'], ['орегано', 1, 'tsp', 'Бакалія'],
+    ['червона цибуля', 1, 'pcs', 'Овочі']
+  ], [
+    'Наріж помідори, огірки і цибулю великими шматками.',
+    'Додай оливки та фету, нарізану кубиками.',
+    'Заправ оливковою олією, посип орегано і перемішай перед подачею.'
+  ], { kcal: 310, protein: 12, fat: 26, carbs: 10 }),
+
+  R('pancakes', 'Млинці', '🥞', 'sweet', 20, 3, [
+    ['борошно', 200, 'g', 'Бакалія'], ['молоко', 300, 'ml', 'Молочне'], ['яйця', 2, 'pcs', 'Молочне'],
+    ['цукор', 1, 'tbsp', 'Бакалія'], ['сіль', 1, 'pinch', 'Бакалія'], ['масло', 30, 'g', 'Молочне']
+  ], [
+    'Збий яйця з цукром і сіллю, влий молоко.',
+    'Додай борошно і вимішай до гладкості, дай тісту постояти 10 хвилин.',
+    'Розігрій пательню, змасти маслом і печи млинці по 1 хвилині з кожного боку.',
+    'Складай стопкою, змащуючи кожен млинець маслом.'
+  ], { kcal: 340, protein: 12, fat: 12, carbs: 44 }),
+
+  R('salmon-bowl', 'Боул з лососем', '🍣', 'savory', 35, 2, [
+    ['лосось', 400, 'g', 'М’ясо'], ['рис', 200, 'g', 'Бакалія'], ['авокадо', 1, 'pcs', 'Овочі'],
+    ['огірок', 1, 'pcs', 'Овочі'], ['соєвий соус', 40, 'ml', 'Бакалія'], ['кунжут', 1, 'tsp', 'Бакалія'],
+    ['лайм', 1, 'pcs', 'Овочі']
+  ], [
+    'Відвари рис і охолодь до теплого.',
+    'Наріж лосось кубиками, авокадо й огірок — скибками.',
+    'Виклади все в миску, полити соєвим соусом і соком лайма.',
+    'Посип кунжутом перед подачею.'
+  ], { kcal: 580, protein: 36, fat: 26, carbs: 48 }),
+
+  R('mushroom-soup', 'Грибний суп', '🍄', 'savory', 40, 3, [
+    ['печериці', 400, 'g', 'Овочі'], ['картопля', 300, 'g', 'Овочі'], ['цибуля', 1, 'pcs', 'Овочі'],
+    ['вершки', 150, 'ml', 'Молочне'], ['масло', 30, 'g', 'Молочне'], ['зелень', 1, 'pinch', 'Овочі']
+  ], [
+    'Обсмаж нарізану цибулю на маслі до прозорості.',
+    'Додай нарізані печериці і смаж 5 хвилин.',
+    'Додай картоплю, залий 1 л води і вари 20 хвилин.',
+    'Влий вершки, доведи до кипіння, посоли і подавай із зеленню.'
+  ], { kcal: 260, protein: 9, fat: 16, carbs: 24 }),
+
+  R('chocolate-mousse', 'Шоколадний мус', '🍫', 'sweet', 20, 4, [
+    ['чорний шоколад', 200, 'g', 'Бакалія'], ['вершки', 200, 'ml', 'Молочне'], ['яйця', 2, 'pcs', 'Молочне'],
+    ['цукор', 2, 'tbsp', 'Бакалія'], ['сіль', 1, 'pinch', 'Бакалія']
+  ], [
+    'Розтопи шоколад на водяній бані, трохи охолодь.',
+    'Збий жовтки з цукром і сіллю, змішай з шоколадом.',
+    'Збий вершки до м’яких піків і обережно втрути у шоколадну масу.',
+    'Розклади по склянках і охолоджуй щонайменше 2 години.'
+  ], { kcal: 360, protein: 7, fat: 28, carbs: 26 }),
+
+  R('varenyky', 'Вареники з картоплею', '🥟', 'savory', 70, 4, [
+    ['борошно', 400, 'g', 'Бакалія'], ['вода', 200, 'ml', 'Інше'], ['картопля', 600, 'g', 'Овочі'],
+    ['цибуля', 2, 'pcs', 'Овочі'], ['масло', 50, 'g', 'Молочне'], ['сіль', 1, 'pinch', 'Бакалія']
+  ], [
+    'Заміси тісто з борошна, води і солі, накрий і дай відпочити 20 хвилин.',
+    'Відвари картоплю, обсмаж цибулю і зроби пюре.',
+    'Розкачай тісто, виріж кружальця, поклади начинку і заліпи.',
+    'Вари вареники у киплячій воді 2 хвилини після спливання.',
+    'Обсмаж на маслі з цибулею перед подачею.'
+  ], { kcal: 390, protein: 12, fat: 14, carbs: 54 }),
+
+  R('banana-bread', 'Банановий хліб', '🍌', 'sweet', 65, 6, [
+    ['банани', 3, 'pcs', 'Овочі'], ['борошно', 220, 'g', 'Бакалія'], ['масло', 100, 'g', 'Молочне'],
+    ['цукор', 100, 'g', 'Бакалія'], ['яйця', 2, 'pcs', 'Молочне'], ['сода', 1, 'tsp', 'Бакалія']
+  ], [
+    'Розігрій духовку до 175 °C і змасти форму маслом.',
+    'Розімни банани виделкою, додай розтоплене масло, цукор і яйця.',
+    'Змішай борошно і соду, з’єднай із банановою масою.',
+    'Випікай 50 хвилин до сухої зубочистки.',
+    'Охолодь і наріж скибками.'
+  ], { kcal: 300, protein: 5, fat: 14, carbs: 40 })
+];
+
+const si = (id, name, qty, unit, category, done, source) => ({ id, name, qty, unit, category, done: !!done, source: source || 'план' });
+const ri = (name, qty, price, category) => ({ name, qty, price, category });
+const dayAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
+const recTotal = r => round2(r.items.reduce((s, i) => s + Number(i.price || 0) * (i.qty == null ? 1 : Number(i.qty)), 0));
+
+const MOCK = {
+  plan: {},
+  shopping: [
+    si(1, 'помідори', 800, 'g', 'Овочі', false),
+    si(2, 'огірки', 400, 'g', 'Овочі', false),
+    si(3, 'яблука', 6, 'pcs', 'Овочі', true),
+    si(4, 'банани', 1000, 'g', 'Овочі', false),
+    si(5, 'авокадо', 2, 'pcs', 'Овочі', false),
+    si(6, 'молоко 2%', 2, 'pcs', 'Молочне', true),
+    si(7, 'сир кисломолочний', 500, 'g', 'Молочне', false),
+    si(8, 'вершки 33%', 200, 'ml', 'Молочне', false),
+    si(9, 'масло', 200, 'g', 'Молочне', false),
+    si(10, 'фета', 150, 'g', 'Молочне', false),
+    si(11, 'куряче філе', 500, 'g', 'М’ясо', false),
+    si(12, 'яловичина', 600, 'g', 'М’ясо', false),
+    si(13, 'спагеті', 400, 'g', 'Бакалія', false),
+    si(14, 'рис басматі', 500, 'g', 'Бакалія', false),
+    si(15, 'соєвий соус', 60, 'ml', 'Бакалія', false),
+    si(16, 'хліб пшеничний', 1, 'pcs', 'Хліб', true)
+  ],
+  pantry: [
+    { id: 1, name: 'сіль', qty: null, unit: 'to_taste' },
+    { id: 2, name: 'олія оливкова', qty: 500, unit: 'ml' },
+    { id: 3, name: 'цукор', qty: 1, unit: 'pack' },
+    { id: 4, name: 'борошно', qty: 1, unit: 'pack' },
+    { id: 5, name: 'чорний перець', qty: null, unit: 'to_taste' }
+  ],
+  receipts: [],
+  nextId: 100
+};
+
+MOCK.receipts = [
+  { id: 1, store: 'BIEDRONKA', day: dayAgo(0), items: [
+    ri('MLEKO 2% 1L', 1, 3.49, 'Молочне'), ri('CHLEB PSZENNY', 1, 4.29, 'Хліб'), ri('SER ZOLTY 200G', 1, 8.99, 'Молочне'),
+    ri('JABLKA 1KG', 1, 5.49, 'Овочі'), ri('KURCZAK PIERS 1KG', 1, 21.99, 'М’ясо'),
+    ri('MASLO 200G', 1, 8.49, 'Молочне'), ri('POMIDORY 0.8KG', 1, 7.99, 'Овочі'), ri('JOGURT NATURALNY', 1, 3.29, 'Молочне')
+  ] },
+  { id: 2, store: 'LIDL', day: dayAgo(2), items: [
+    ri('BANANY 1KG', 1, 5.29, 'Овочі'), ri('PIERS Z KURCZAKA 0.9KG', 1, 18.49, 'М’ясо'),
+    ri('MAKARON SPAGHETTI 500G', 1, 5.99, 'Бакалія'), ri('SOS POMIDOROWY 500G', 1, 7.49, 'Бакалія'),
+    ri('SER MOZZARELLA 250G', 1, 7.29, 'Молочне'), ri('OLIWA Z OLIWEK 500ML', 1, 24.99, 'Бакалія')
+  ] },
+  { id: 3, store: 'AUCHAN', day: dayAgo(7), items: [
+    ri('MASLO 82% 300G', 1, 12.99, 'Молочне'), ri('WOLOWINA 0.6KG', 1, 29.99, 'М’ясо'),
+    ri('MARCHEN 1KG', 1, 3.49, 'Овочі'), ri('RYZ BASMATI 1KG', 1, 9.99, 'Бакалія'), ri('JAJKA 10SZT', 1, 12.49, 'Молочне')
+  ] },
+  { id: 4, store: 'ŻABKA', day: dayAgo(12), items: [
+    ri('KAWA MLECZNA', 1, 1.99, 'Інше'), ri('KANAPKA', 1, 8.99, 'Інше'), ri('WODA 1.5L', 1, 2.79, 'Інше')
+  ] }
+].map(r => { r.total = recTotal(r); return r; });
+
+(function seedPlan() {
+  const wk = weekDates();
+  const seed = ['kurka-teriyaki', 'greek-salad', 'mushroom-soup', null, null, 'borsch', 'syrniki'];
+  const ti = (new Date().getDay() + 6) % 7;
+  if (!seed[ti]) { seed[ti] = 'borsch'; seed[5] = null; }
+  wk.forEach((d, i) => { if (seed[i]) MOCK.plan[iso(d)] = seed[i]; });
+})();
+
+function weekPlan() {
+  return weekDates().map(d => MOCK.plan[iso(d)] ? { date: iso(d), slug: MOCK.plan[iso(d)] } : null).filter(Boolean);
+}
+
+function generateShopping() {
+  const keep = MOCK.shopping.filter(i => i.source !== 'план');
+  const pantry = new Set(MOCK.pantry.map(p => p.name.toLowerCase()));
+  const map = new Map();
+  for (const slug of Object.values(MOCK.plan)) {
+    const r = RECIPES.find(x => x.slug === slug);
+    if (!r) continue;
+    for (const ing of r.ingredients) {
+      if (pantry.has(ing.name.toLowerCase())) continue;
+      const key = ing.name + '|' + ing.unit;
+      if (map.has(key)) {
+        const e = map.get(key);
+        if (e.qty != null && ing.qty != null) e.qty = round2(e.qty + ing.qty);
+      } else map.set(key, { name: ing.name, qty: ing.qty, unit: ing.unit, category: ing.category || 'Інше' });
+    }
+  }
+  MOCK.shopping = keep.concat([...map.values()].map(i => ({ ...i, id: MOCK.nextId++, done: false, source: 'план' })));
+  return MOCK.shopping;
+}
+
+/* ---------- demo API ---------- */
+async function demoApi(path, opts) {
+  opts = opts || {};
+  const method = (opts.method || 'GET').toUpperCase();
+  let body = opts.body;
+  if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }
+  if (!body || typeof body.append === 'function') body = {};
+  const [route] = path.split('?');
+  const query = new URLSearchParams(path.split('?')[1] || '');
+
+  if (route === '/api/bootstrap') return { recipes: RECIPES, plan: weekPlan(), shopping: MOCK.shopping, pantry: MOCK.pantry };
+  if (route.startsWith('/api/recipe/')) return RECIPES.find(r => r.slug === route.split('/').pop()) || null;
+
+  if (route === '/api/plan') {
+    if (method === 'POST' && body.date && body.slug) MOCK.plan[body.date] = body.slug;
+    if (method === 'DELETE' && body.date) delete MOCK.plan[body.date];
+    return weekPlan();
+  }
+
+  if (route === '/api/shopping' && method === 'GET') return MOCK.shopping;
+  if (route === '/api/shopping' && method === 'POST') {
+    for (const i of (body.items || [body])) {
+      MOCK.shopping.push({ id: MOCK.nextId++, name: i.name, qty: i.qty == null ? 1 : i.qty, unit: i.unit || 'pcs', category: i.category || 'Інше', source: i.source || 'вручну', done: false });
+    }
+    return MOCK.shopping;
+  }
+  if (route === '/api/shopping/generate') return generateShopping();
+  if (route === '/api/shopping/sync') return { ok: true, items: MOCK.shopping.length, file: '00 Cooking/🛒Список покупок.md' };
+  if (route.startsWith('/api/shopping/') && method === 'PATCH') {
+    const id = route.split('/').pop();
+    const item = MOCK.shopping.find(x => String(x.id) === id);
+    if (item) Object.assign(item, body);
+    return item || {};
+  }
+
+  if (route === '/api/pantry' && method === 'GET') return MOCK.pantry;
+  if (route === '/api/pantry' && method === 'POST') {
+    if (body.name && !MOCK.pantry.some(p => p.name.toLowerCase() === body.name.toLowerCase())) {
+      MOCK.pantry.push({ id: MOCK.nextId++, name: body.name, qty: body.qty == null ? null : body.qty, unit: body.unit || 'pcs' });
+    }
+    return MOCK.pantry;
+  }
+  if (route.startsWith('/api/pantry/') && method === 'DELETE') {
+    const id = route.split('/').pop();
+    MOCK.pantry = MOCK.pantry.filter(p => String(p.id) !== id);
+    return MOCK.pantry;
+  }
+
+  if (route === '/api/receipts' && method === 'GET') {
+    const m = query.get('month');
+    return MOCK.receipts.filter(r => !m || r.day.startsWith(m));
+  }
+  if (route === '/api/receipts' && method === 'POST') {
+    const draft = {
+      id: MOCK.nextId++, store: 'BIEDRONKA', day: iso(new Date()), items: [
+        ri('MLEKO 2% 1L', 1, 4.29, 'Молочне'), ri('CHLEB RAZOWY', 1, 5.49, 'Хліб'), ri('JOGURT GRECKI', 2, 3.19, 'Молочне')
+      ], total: 0
+    };
+    draft.total = recTotal(draft);
+    MOCK.receipts.unshift(draft);
+    return draft;
+  }
+  if (route.startsWith('/api/receipts/')) {
+    const id = route.split('/').pop();
+    const rec = MOCK.receipts.find(x => String(x.id) === id);
+    if (method === 'PATCH' && rec) {
+      if (body.items) rec.items = body.items;
+      rec.total = recTotal(rec);
+      return rec;
+    }
+    if (method === 'DELETE') {
+      MOCK.receipts = MOCK.receipts.filter(x => String(x.id) !== id);
+      return { ok: true };
+    }
+  }
+  return {};
+}
+
+/* ---------- API ---------- */
+let demo = false;
+let state = { recipes: [], plan: [], shopping: [], pantry: [], receipts: [], loaded: false };
+let recipeCache = {};
+
+function setDemo(reason) {
+  demo = true;
+  document.body.classList.add('demo');
+  badge.hidden = false;
+  if (reason) badge.textContent = reason;
+}
+
+/* First paint: exchange Telegram initData (or a dev key) for a bearer token. */
+async function ensureAuth() {
+  if (localStorage.getItem('cooker_token')) return;
+  const tg = window.Telegram && window.Telegram.WebApp;
+  const initData = (tg && tg.initData) || '';
+  const devKey = new URLSearchParams(location.search).get('key') || '';
+  if (!initData && !devKey) return;
+  try {
+    const res = await fetch('/api/auth' + (initData ? '' : '/dev'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(initData ? { init_data: initData } : { key: devKey })
+    });
+    if (res.ok) {
+      const j = await res.json();
+      if (j.token) localStorage.setItem('cooker_token', j.token);
+      if (devKey) {
+        const u = new URL(location.href);
+        u.searchParams.delete('key');
+        history.replaceState(null, '', u.pathname + u.search + u.hash);
+      }
+    }
+  } catch (e) { /* demo fallback shows the real state */ }
+}
+
+const api = async (path, opts) => {
+  opts = opts || {};
+  if (demo) return demoApi(path, opts);
+  const headers = Object.assign({}, opts.headers);
+  const token = localStorage.getItem('cooker_token');
+  if (token) headers.Authorization = 'Bearer ' + token;
+  let body = opts.body;
+  if (body && !(body instanceof FormData) && typeof body !== 'string') {
+    body = JSON.stringify(body);
+    headers['Content-Type'] = 'application/json';
+  }
+  try {
+    const res = await fetch(path, { ...opts, body, headers });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return await res.json();
+  } catch (e) {
+    const hadToken = !!localStorage.getItem('cooker_token');
+    setDemo(hadToken ? 'немає зв’язку з сервером · демо-дані' : null);
+    return demoApi(path, { ...opts, body });
+  }
+};
+
+async function load() {
+  const [boot, receipts] = await Promise.all([
+    api('/api/bootstrap'),
+    api('/api/receipts?month=' + monthKey())
+  ]);
+  state.recipes = boot.recipes || [];
+  state.plan = boot.plan || [];
+  state.shopping = boot.shopping || [];
+  state.pantry = boot.pantry || [];
+  state.receipts = receipts || [];
+  state.loaded = true;
+}
+
+/* ---------- shared UI ---------- */
+function pageHead(title, sub) {
+  return h('header', { class: 'page-head' }, h('h1', {}, title), sub ? h('p', { class: 'sub' }, sub) : null);
+}
+
+function emptyState(emoji, title, text, actionLabel, onAction) {
+  return h('div', { class: 'empty' },
+    h('span', { class: 'e', 'aria-hidden': 'true' }, emoji),
+    h('b', {}, title),
+    h('span', {}, text),
+    actionLabel ? h('button', { class: 'btn ghost', type: 'button', onclick: onAction }, actionLabel) : null);
+}
+
+function barRow(name, value, max, alt) {
+  const pct = Math.max(4, Math.round(value / Math.max(max, 0.01) * 100));
+  return h('div', { class: 'bar' },
+    h('div', { class: 'bar-top' }, h('span', {}, name), h('b', {}, fmtMoney(value))),
+    h('div', { class: 'bar-track' }, h('div', { class: 'bar-fill' + (alt ? ' alt' : ''), style: 'width:' + pct + '%' })));
+}
+
+function spendStats(receipts) {
+  const byCat = {};
+  const byStore = {};
+  let total = 0;
+  for (const r of receipts) {
+    total += Number(r.total) || 0;
+    byStore[r.store] = (byStore[r.store] || 0) + (Number(r.total) || 0);
+    for (const it of (r.items || [])) {
+      const c = it.category || 'Інше';
+      byCat[c] = (byCat[c] || 0) + Number(it.price || 0) * (it.qty == null ? 1 : Number(it.qty));
+    }
+  }
+  const sort = o => Object.entries(o).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
+  return { total: round2(total), cats: sort(byCat), stores: sort(byStore) };
+}
+
+function openSheet(o) {
+  const prev = document.activeElement;
+  const overlay = h('div', { class: 'overlay' });
+  const sheet = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sheet-title' });
+  [
+    h('div', { class: 'handle', 'aria-hidden': 'true' }),
+    h('h2', { class: 'sheet-title', id: 'sheet-title' }, o.title),
+    o.sub ? h('p', { class: 'sheet-sub' }, o.sub) : null,
+    o.body || null,
+    o.actions || null
+  ].filter(Boolean).forEach(el => sheet.append(el));
+  overlay.append(sheet);
+  sheetsEl.append(overlay);
+  const close = () => {
+    overlay.remove();
+    document.removeEventListener('keydown', onKey);
+    if (prev && prev.focus) prev.focus();
+  };
+  const onKey = e => {
+    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.key !== 'Tab') return;
+    const f = [...sheet.querySelectorAll('button, input, select, a[href]')].filter(el => !el.disabled);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
+  document.addEventListener('keydown', onKey);
+  overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+  requestAnimationFrame(() => {
+    const focusable = sheet.querySelector('input') || sheet.querySelector('button');
+    if (focusable) focusable.focus();
+  });
+  return close;
+}
+
+function confirmSheet(title, lines, confirmLabel, fn) {
+  let close = () => {};
+  const cancel = h('button', { class: 'btn ghost', type: 'button', onclick: () => close() }, 'Скасувати');
+  const ok = h('button', { class: 'btn danger', type: 'button' }, confirmLabel);
+  ok.onclick = async () => {
+    ok.disabled = true;
+    ok.textContent = 'Виконую…';
+    try { await fn(); close(); }
+    catch (e) { ok.disabled = false; ok.textContent = confirmLabel; toast('Не вдалося. Спробуй ще раз'); }
+  };
+  close = openSheet({
+    title,
+    body: h('div', { class: 'sheet-body' }, lines.map(t => h('p', { class: 'sheet-p' }, t))),
+    actions: h('div', { class: 'sheet-btns' }, cancel, ok)
+  });
+  return close;
+}
+
+/* ---------- screens ---------- */
+function dishCard(r) {
+  return h('a', { class: 'card hero-card', href: '#/recipe/' + r.slug, style: '--h:' + hue(r.slug) },
+    h('div', { class: 'cover' }, h('span', { class: 'emoji', 'aria-hidden': 'true' }, r.emoji)),
+    h('div', { class: 'hero-body' },
+      h('div', { class: 'hero-meta' },
+        h('span', { class: 'tag acc' }, r.kind === 'sweet' ? 'Солодке' : 'Солоне'),
+        h('span', { class: 'tag' }, r.time_text),
+        h('span', { class: 'tag' }, r.servings + ' ' + pl(r.servings, ['порція', 'порції', 'порцій']))),
+      h('h2', {}, r.title),
+      h('span', { class: 'go' }, 'Дивитись рецепт →')));
+}
+
+function renderToday() {
+  const today = new Date();
+  const entry = state.plan.find(p => p.date === iso(today));
+  const r = entry && state.recipes.find(x => x.slug === entry.slug);
+  const st = spendStats(state.receipts);
+  const top = st.cats.slice(0, 3);
+  const open = state.shopping.filter(i => !i.done).length;
+  const monthName = MONTHS_NOM[today.getMonth()].toLowerCase();
+  const wrap = h('div', { class: 'screen' },
+    pageHead('Сьогодні', fmtLong(today)),
+    r ? dishCard(r) : h('div', { class: 'card pad' },
+      emptyState('🍽', 'На сьогодні страва не обрана', 'Заглянь у план тижня і вибери, що готуємо.', 'Обрати в плані', () => { location.hash = '#/plan'; })),
+    h('div', { class: 'qa-grid' },
+      h('a', { class: 'card qa', href: '#/receipts' },
+        h('span', { class: 'ico', 'aria-hidden': 'true' }, '📷'),
+        h('div', {}, h('b', {}, 'Додати чек'), h('span', { class: 'sub' }, 'Фото або файл'))),
+      h('a', { class: 'card qa', href: '#/shopping' },
+        h('span', { class: 'ico', 'aria-hidden': 'true' }, '🛒'),
+        h('div', {}, h('b', {}, 'Покупки'), h('span', { class: 'sub' }, open + ' ' + pl(open, ['позиція', 'позиції', 'позицій']))))),
+    h('section', { class: 'card pad' },
+      h('div', { class: 'row between' },
+        h('span', { class: 'eyebrow' }, 'Витрати за ' + monthName),
+        h('a', { class: 'link', href: '#/receipts' }, 'Усі чеки →')),
+      h('div', { class: 'big-money' }, fmtMoney(st.total)),
+      top.length
+        ? h('div', { class: 'bars' }, ...top.map(c => barRow(c.name, c.value, top[0].value)))
+        : h('p', { class: 'muted-line' }, 'Ще немає чеків за цей місяць. Сфотографуй перший чек, щоб бачити витрати.')),
+    h('section', { class: 'card pad' },
+      h('div', { class: 'row between' },
+        h('span', { class: 'eyebrow' }, 'Комора'),
+        h('span', { class: 'pill' }, String(state.pantry.length))),
+      h('p', { class: 'muted-line' }, state.pantry.length
+        ? state.pantry.length + ' ' + pl(state.pantry.length, ['продукт', 'продукти', 'продуктів']) + ' уже вдома — не потраплять у список покупок.'
+        : 'Позначай продукти, які вже є, щоб не купувати їх знову.'),
+      state.pantry.length
+        ? h('div', { class: 'pchips' }, ...state.pantry.slice(0, 5).map(p => h('span', { class: 'pchip' }, p.name)))
+        : null,
+      h('a', { class: 'link', href: '#/shopping' }, 'Переглянути покупки →')));
+  return wrap;
+}
+
+function renderRecipes() {
+  const wrap = h('div', { class: 'screen' });
+  let q = '';
+  let kind = 'all';
+  const sub = h('p', { class: 'sub' }, '');
+  wrap.append(h('header', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Рецепти'), sub)));
+
+  const input = h('input', { class: 'input', type: 'search', placeholder: 'Пошук рецепта…', 'aria-label': 'Пошук рецепта' });
+  wrap.append(h('div', { class: 'search' }, h('span', { class: 'ico', 'aria-hidden': 'true' }), input));
+
+  const kinds = [['all', 'Всі'], ['savory', 'Солоні'], ['sweet', 'Солодкі']];
+  const chipEls = kinds.map(([k, label]) => {
+    const b = h('button', { class: 'chip', type: 'button', 'aria-pressed': String(k === kind) }, label);
+    b.onclick = () => {
+      kind = k;
+      chipEls.forEach((el, i) => el.setAttribute('aria-pressed', String(kinds[i][0] === kind)));
+      fill();
+    };
+    return b;
+  });
+  wrap.append(h('div', { class: 'chips', role: 'group', 'aria-label': 'Тип страви' }, ...chipEls));
+
+  const grid = h('div', { class: 'grid' });
+  wrap.append(grid);
+
+  function fill() {
+    const list = state.recipes.filter(r =>
+      (kind === 'all' || r.kind === kind) &&
+      (!q || r.title.toLowerCase().includes(q)));
+    sub.textContent = list.length + ' ' + pl(list.length, ['рецепт', 'рецепти', 'рецептів']);
+    if (!list.length) {
+      grid.replaceChildren(emptyState('🔍', 'Нічого не знайдено', 'Спробуй інший запит або скинь фільтри.', 'Скинути пошук', () => {
+        q = ''; input.value = ''; kind = 'all';
+        chipEls.forEach((el, i) => el.setAttribute('aria-pressed', String(kinds[i][0] === 'all')));
+        fill(); input.focus();
+      }));
+      return;
+    }
+    grid.replaceChildren(...list.map(r => h('a', { class: 'card rcard', href: '#/recipe/' + r.slug, style: '--h:' + hue(r.slug) },
+      h('div', { class: 'cover' }, h('span', { class: 'emoji', 'aria-hidden': 'true' }, r.emoji)),
+      h('div', { class: 'rcard-body' },
+        h('h3', {}, r.title),
+        h('div', { class: 'meta' }, r.time_text + ' · ' + r.servings + ' ' + pl(r.servings, ['порція', 'порції', 'порцій']))))));
+  }
+  input.addEventListener('input', () => { q = input.value.trim().toLowerCase(); fill(); });
+  fill();
+  return wrap;
+}
+
+async function renderRecipe(slug) {
+  let r = recipeCache[slug];
+  if (!r) {
+    r = await api('/api/recipe/' + encodeURIComponent(slug));
+    if (r && r.slug) recipeCache[slug] = r;
+  }
+  const wrap = h('div', { class: 'screen recipe' });
+  const back = h('a', { class: 'iconbtn', href: '#/recipes', 'aria-label': 'Назад до рецептів' }, '←');
+  wrap.append(h('div', { class: 'topbar' }, back, h('span', { class: 'ctx' }, 'Рецепт')));
+  if (!r || !r.slug) {
+    wrap.append(emptyState('🤷', 'Рецепт не знайдено', 'Можливо, його прибрали з vault. Повернись до списку.', 'До рецептів', () => { location.hash = '#/recipes'; }));
+    return wrap;
+  }
+
+  wrap.append(
+    h('div', { class: 'card rhero', style: '--h:' + hue(r.slug) },
+      h('div', { class: 'cover' }, h('span', { class: 'emoji', 'aria-hidden': 'true' }, r.emoji)),
+      h('div', { class: 'rhero-body' },
+        h('div', { class: 'hero-meta' },
+          h('span', { class: 'tag acc' }, r.kind === 'sweet' ? 'Солодке' : 'Солоне'),
+          h('span', { class: 'tag' }, r.time_text),
+          h('span', { class: 'tag' }, r.servings + ' ' + pl(r.servings, ['порція', 'порції', 'порцій']))),
+        h('h1', {}, r.title))));
+
+  let factor = 1;
+  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Кількість порцій' });
+  const ingList = h('div', { class: 'ing-list' });
+  const servLabel = h('span', { class: 'muted small' }, '');
+  const segBtns = [1, 2, 4].map(f => {
+    const b = h('button', { class: 'seg-btn', type: 'button', 'aria-pressed': String(f === factor) }, '×' + f);
+    b.onclick = () => {
+      factor = f;
+      segBtns.forEach((el, i) => el.setAttribute('aria-pressed', String([1, 2, 4][i] === factor)));
+      renderIngs();
+      tap('light');
+    };
+    seg.append(b);
+    return b;
+  });
+
+  function renderIngs() {
+    servLabel.textContent = 'на ' + (r.servings * factor) + ' ' + pl(r.servings * factor, ['порцію', 'порції', 'порцій']);
+    ingList.replaceChildren(...r.ingredients.map(ing => {
+      const qty = qtyFmt(ing.qty == null ? null : ing.qty * factor, ing.unit);
+      return h('div', { class: 'ing' },
+        h('span', { class: 'ing-name' }, ing.name, ing.optional ? h('em', { class: 'opt' }, 'за бажанням') : null),
+        h('span', { class: 'ing-qty' }, qty));
+    }));
+  }
+  renderIngs();
+
+  wrap.append(seg);
+  wrap.append(h('section', { class: 'card pad' },
+    h('div', { class: 'row between' }, h('h2', { class: 'card-title' }, 'Інгредієнти'), servLabel),
+    ingList));
+
+  wrap.append(h('section', { class: 'card pad' },
+    h('h2', { class: 'card-title' }, 'Приготування'),
+    h('ol', { class: 'steps' }, ...r.steps.map(s => h('li', {}, s)))));
+
+  const n = r.nutrition || {};
+  wrap.append(h('section', { class: 'card pad' },
+    h('div', { class: 'row between' },
+      h('h2', { class: 'card-title' }, '≈ КБЖУ'),
+      h('span', { class: 'pill' }, '≈ оцінка')),
+    h('div', { class: 'kbju' },
+      h('div', { class: 'k' }, h('b', {}, String(n.kcal || 0)), h('span', {}, 'ккал')),
+      h('div', { class: 'k' }, h('b', {}, (n.protein || 0) + ' г'), h('span', {}, 'білки')),
+      h('div', { class: 'k' }, h('b', {}, (n.fat || 0) + ' г'), h('span', {}, 'жири')),
+      h('div', { class: 'k' }, h('b', {}, (n.carbs || 0) + ' г'), h('span', {}, 'вуглеводи'))),
+    h('p', { class: 'muted-line' }, 'На порцію. Розрахунок за таблицею інгредієнтів — це орієнтовна оцінка, не точні дані.')));
+
+  const cta = h('button', { class: 'btn primary', type: 'button' }, 'Додати в список покупок');
+  cta.onclick = async () => {
+    cta.disabled = true;
+    cta.textContent = 'Додаю…';
+    const items = r.ingredients.map(ing => ({
+      name: ing.name,
+      qty: ing.qty == null ? null : round2(ing.qty * factor),
+      unit: ing.unit,
+      category: ing.category || 'Інше',
+      source: 'рецепт'
+    }));
+    state.shopping = await api('/api/shopping', { method: 'POST', body: { items } });
+    tap('medium');
+    toast('Додано ' + items.length + ' ' + pl(items.length, ['інгредієнт', 'інгредієнти', 'інгредієнтів']) + ' у покупки');
+    cta.disabled = false;
+    cta.textContent = 'Додати в список покупок';
+  };
+  wrap.append(h('div', { class: 'cta' }, cta));
+  return wrap;
+}
+
+function openPicker(date, closeRef) {
+  const search = h('input', { class: 'input', type: 'search', placeholder: 'Пошук страви…', 'aria-label': 'Пошук страви' });
+  const list = h('div', { class: 'pick-list' });
+  let close = closeRef;
+
+  function fill() {
+    const q = search.value.trim().toLowerCase();
+    const found = state.recipes.filter(r => !q || r.title.toLowerCase().includes(q));
+    if (!found.length) {
+      list.replaceChildren(emptyState('🔍', 'Нічого не знайдено', 'Спробуй іншу назву.'));
+      return;
+    }
+    list.replaceChildren(...found.map(r => {
+      const b = h('button', { class: 'pick', type: 'button' },
+        h('span', { class: 'plan-emoji', style: '--h:' + hue(r.slug), 'aria-hidden': 'true' }, r.emoji),
+        h('div', {}, h('b', {}, r.title), h('span', {}, r.time_text + ' · ' + r.servings + ' ' + pl(r.servings, ['порція', 'порції', 'порцій']))));
+      b.onclick = async () => {
+        b.disabled = true;
+        state.plan = await api('/api/plan', { method: 'POST', body: { date: iso(date), slug: r.slug } });
+        tap('light');
+        close();
+        render();
+      };
+      return b;
+    }));
+  }
+  search.addEventListener('input', fill);
+  fill();
+  close = openSheet({
+    title: 'Обрати страву',
+    sub: fmtLong(date),
+    body: h('div', {}, search, list)
+  });
+  return close;
+}
+
+function renderPlan() {
+  const wk = weekDates();
+  const first = wk[0], last = wk[6];
+  const wrap = h('div', { class: 'screen' });
+  wrap.append(pageHead('План', first.getDate() + ' ' + MONTHS_SHORT[first.getMonth()] + ' – ' + last.getDate() + ' ' + MONTHS_SHORT[last.getMonth()]));
+
+  const card = h('div', { class: 'card plan' });
+  const todayIso = iso(new Date());
+  for (const d of wk) {
+    const dateIso = iso(d);
+    const entry = state.plan.find(p => p.date === dateIso);
+    const r = entry && state.recipes.find(x => x.slug === entry.slug);
+    const isToday = dateIso === todayIso;
+    const row = h('div', { class: 'plan-row' + (isToday ? ' today' : '') },
+      h('div', { class: 'plan-day' }, h('b', {}, WD[(d.getDay() + 6) % 7]), h('span', {}, d.getDate() + ' ' + MONTHS_SHORT[d.getMonth()])));
+    if (r) {
+      row.append(
+        h('a', { class: 'plan-dish', href: '#/recipe/' + r.slug },
+          h('span', { class: 'plan-emoji', style: '--h:' + hue(r.slug), 'aria-hidden': 'true' }, r.emoji),
+          h('span', { class: 'plan-name' }, r.title)),
+        h('button', {
+          class: 'plan-x', type: 'button', 'aria-label': 'Прибрати страву з ' + WD[(d.getDay() + 6) % 7],
+          onclick: async () => {
+            state.plan = await api('/api/plan', { method: 'DELETE', body: { date: dateIso } });
+            tap('light');
+            render();
+          }
+        }, '×'));
+    } else {
+      const btn = h('button', { class: 'plan-empty', type: 'button' }, '+ Обрати страву');
+      btn.onclick = () => openPicker(d, () => {});
+      row.append(btn);
+    }
+    card.append(row);
+  }
+  wrap.append(card);
+  return wrap;
+}
+
+function shoppingRow(it) {
+  const done = !!it.done;
+  const check = h('button', { class: 'check' + (done ? ' on' : ''), type: 'button', role: 'checkbox', 'aria-checked': String(done), 'aria-label': 'Куплено: ' + it.name });
+  check.append(h('span', { class: 'box', 'aria-hidden': 'true' }, done ? '✓' : ''));
+  check.onclick = async () => {
+    check.disabled = true;
+    const upd = await api('/api/shopping/' + it.id, { method: 'PATCH', body: { done: !done } });
+    Object.assign(it, upd && upd.id ? upd : { done: !done });
+    tap('light');
+    render();
+  };
+
+  const pantryOn = state.pantry.some(p => p.name.toLowerCase() === it.name.toLowerCase());
+  const pantryBtn = h('button', { class: 'pantry' + (pantryOn ? ' on' : ''), type: 'button', 'aria-pressed': String(pantryOn), 'aria-label': 'Є вдома: ' + it.name },
+    h('span', { class: 'sw', 'aria-hidden': 'true' }), h('span', {}, 'є вдома'));
+  pantryBtn.onclick = async () => {
+    pantryBtn.disabled = true;
+    if (pantryOn) {
+      const p = state.pantry.find(x => x.name.toLowerCase() === it.name.toLowerCase());
+      state.pantry = await api('/api/pantry/' + p.id, { method: 'DELETE' });
+      toast('Прибрано з комори: ' + it.name);
+    } else {
+      state.pantry = await api('/api/pantry', { method: 'POST', body: { name: it.name, qty: it.qty, unit: it.unit } });
+      toast('Додано в комору: ' + it.name);
+    }
+    tap('light');
+    render();
+  };
+
+  return h('div', { class: 's-item' },
+    check,
+    h('div', { class: 's-main' },
+      h('span', { class: 's-name' + (done ? ' done' : '') }, it.name),
+      h('span', { class: 's-qty' }, qtyText(it) + (it.source === 'вручну' ? ' · вручну' : ''))),
+    pantryBtn);
+}
+
+function renderShopping() {
+  const total = state.shopping.length;
+  const done = state.shopping.filter(i => i.done).length;
+  const wrap = h('div', { class: 'screen' });
+  wrap.append(pageHead('Покупки', total + ' ' + pl(total, ['позиція', 'позиції', 'позицій']) + ' · ' + done + ' куплено'));
+
+  const gen = h('button', { class: 'tool', type: 'button' },
+    h('span', { class: 'ico', 'aria-hidden': 'true' }, '✨'),
+    h('span', {}, 'Згенерувати з плану'),
+    h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'));
+  gen.onclick = async () => {
+    gen.disabled = true;
+    state.shopping = await api('/api/shopping/generate', { method: 'POST', body: { dates: weekDates().map(iso) } });
+    tap('medium');
+    toast('Оновлено з плану: ' + state.shopping.length + ' ' + pl(state.shopping.length, ['позиція', 'позиції', 'позицій']));
+    render();
+  };
+
+  const sync = h('button', { class: 'tool', type: 'button' },
+    h('span', { class: 'ico', 'aria-hidden': 'true' }, '📄'),
+    h('span', {}, 'Синхронізувати з vault'),
+    h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'));
+  sync.onclick = () => {
+    confirmSheet(
+      'Записати список у vault?',
+      [
+        'У 00 Cooking/🛒Список покупок.md оновляться рядки з тими самими продуктами і додадуться нові — на свої місця в розділах.',
+        'Нічого не видаляється: твої власні рядки, коментарі та блок «# **Меню:**» залишаються як є. Продукти з комори пропускаються.',
+        'Перед записом поруч збережеться копія старого файлу (🛒Список покупок.md.bak). Інші файли vault не змінюються.'
+      ],
+      'Записати у vault',
+      async () => {
+        const res = await api('/api/shopping/sync', { method: 'POST', body: { confirm: true } });
+        note('success');
+        toast('Vault оновлено: додано ' + (res.added || 0) + ', оновлено ' + (res.updated || 0) + ' із ' + (res.items || total));
+      }
+    );
+  };
+
+  wrap.append(h('div', { class: 'card tools' }, gen, sync));
+
+  const input = h('input', { class: 'input', type: 'text', placeholder: 'Додати продукт…', 'aria-label': 'Новий продукт' });
+  const form = h('form', { class: 'add-form' }, input,
+    h('button', { class: 'btn primary add-btn', type: 'submit', 'aria-label': 'Додати продукт' }, '+'));
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = input.value.trim();
+    if (!name) return;
+    input.value = '';
+    state.shopping = await api('/api/shopping', { method: 'POST', body: { items: [{ name, qty: 1, unit: 'pcs', category: 'Інше', source: 'вручну' }] } });
+    tap('light');
+    toast('Додано: ' + name);
+    await render();
+    const again = app.querySelector('.add-form .input');
+    if (again) again.focus();
+  });
+  wrap.append(form);
+
+  if (!state.shopping.length) {
+    wrap.append(h('div', { class: 'card pad' }, emptyState('🛒', 'Список порожній', 'Згенеруй його з плану тижня або додай продукт вручну.')));
+    return wrap;
+  }
+
+  const groups = {};
+  for (const it of state.shopping) (groups[it.category || 'Інше'] = groups[it.category || 'Інше'] || []).push(it);
+  const keys = Object.keys(groups).sort((a, b) => {
+    const ia = CATS.indexOf(a), ib = CATS.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  });
+  for (const k of keys) {
+    wrap.append(h('section', { class: 'card group' },
+      h('div', { class: 'group-head' }, h('h2', {}, k), h('span', { class: 'group-count' }, String(groups[k].length))),
+      ...groups[k].map(shoppingRow)));
+  }
+  return wrap;
+}
+
+function renderReceipts() {
+  const wrap = h('div', { class: 'screen' });
+  const today = new Date();
+  const n = state.receipts.length;
+  wrap.append(pageHead('Чеки', MONTHS_NOM[today.getMonth()] + ' · ' + n + ' ' + pl(n, ['чек', 'чеки', 'чеків'])));
+
+  const file = h('input', { class: 'sr-only', type: 'file', accept: 'image/*', capture: 'environment', 'aria-hidden': 'true', tabindex: '-1' });
+  file.addEventListener('change', () => {
+    uploadReceipt(file.files[0]);
+    file.value = '';
+  });
+  const capture = h('button', { class: 'card capture', type: 'button' },
+    h('span', { class: 'cap-ico', 'aria-hidden': 'true' }, '📷'),
+    h('div', {}, h('b', {}, 'Сфотографувати чек'), h('span', { class: 'sub' }, 'Камера або галерея · JPG, PNG')),
+    h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'));
+  capture.onclick = () => file.click();
+  wrap.append(capture, file);
+
+  if (!n) {
+    wrap.append(h('div', { class: 'card pad' }, emptyState('🧾', 'Чеків ще немає', 'Сфотографуй чек — OCR розпізнає магазин, дату й позиції.')));
+    return wrap;
+  }
+
+  const list = h('div', { class: 'r-list' });
+  const sorted = [...state.receipts].sort((a, b) => b.day.localeCompare(a.day));
+  for (const r of sorted) {
+    list.append(h('a', { class: 'card receipt', href: '#/receipts/' + r.id },
+      h('span', { class: 'store-dot', style: '--h:' + hue(r.store), 'aria-hidden': 'true' }, r.store.slice(0, 1)),
+      h('div', { class: 'r-main' },
+        h('b', {}, r.store),
+        h('span', {}, fmtDate(r.day) + ' · ' + (r.items || []).length + ' ' + pl((r.items || []).length, ['позиція', 'позиції', 'позицій']))),
+      h('div', { class: 'r-right' }, h('b', {}, fmtMoney(r.total)), h('span', { 'aria-hidden': 'true' }, '›'))));
+  }
+  wrap.append(list);
+
+  const st = spendStats(state.receipts);
+  wrap.append(h('section', { class: 'card pad' },
+    h('div', { class: 'row between' },
+      h('span', { class: 'eyebrow' }, 'Витрати за ' + MONTHS_NOM[today.getMonth()].toLowerCase()),
+      h('span', { class: 'muted small' }, n + ' ' + pl(n, ['чек', 'чеки', 'чеків']))),
+    h('div', { class: 'big-money' }, fmtMoney(st.total)),
+    h('div', { class: 'subhead' }, 'За категоріями'),
+    ...st.cats.map(c => barRow(c.name, c.value, (st.cats[0] || { value: 1 }).value)),
+    h('div', { class: 'subhead' }, 'За магазинами'),
+    ...st.stores.map(c => barRow(c.name, c.value, (st.stores[0] || { value: 1 }).value, true))));
+  return wrap;
+}
+
+function renderReceiptDetail(id) {
+  const wrap = h('div', { class: 'screen detail' });
+  wrap.append(h('div', { class: 'topbar' },
+    h('a', { class: 'iconbtn', href: '#/receipts', 'aria-label': 'Назад до чеків' }, '←'),
+    h('span', { class: 'ctx' }, 'Чек')));
+  const r = state.receipts.find(x => String(x.id) === String(id));
+  if (!r) {
+    wrap.append(emptyState('🧾', 'Чек не знайдено', 'Можливо, його видалили.', 'До чеків', () => { location.hash = '#/receipts'; }));
+    return wrap;
+  }
+
+  wrap.append(h('header', { class: 'page-head' },
+    h('h1', {}, r.store),
+    h('p', { class: 'sub' }, fmtDate(r.day) + ' · ' + (r.items || []).length + ' ' + pl((r.items || []).length, ['позиція', 'позиції', 'позицій']))));
+
+  wrap.append(h('section', { class: 'card pad total-card' },
+    h('span', { class: 'eyebrow' }, 'Разом за чеком'),
+    h('div', { class: 'big-money' }, fmtMoney(r.total))));
+
+  const editors = [];
+  const itemsCard = h('section', { class: 'card pad' }, h('h2', { class: 'card-title' }, 'Позиції'));
+  (r.items || []).forEach((item, i) => {
+    const name = h('input', { class: 'input', type: 'text', value: item.name, 'aria-label': 'Назва позиції ' + (i + 1) });
+    const qty = h('input', { class: 'input num', type: 'number', inputmode: 'decimal', step: '0.01', min: '0', value: item.qty == null ? 1 : item.qty, 'aria-label': 'Кількість: ' + item.name });
+    const price = h('input', { class: 'input num', type: 'number', inputmode: 'decimal', step: '0.01', min: '0', value: item.price, 'aria-label': 'Ціна, zł: ' + item.name });
+    const cat = h('select', { class: 'input', 'aria-label': 'Категорія: ' + item.name },
+      ...CATS.map(c => h('option', { value: c, selected: c === (item.category || 'Інше') }, c)));
+    const ed = h('div', { class: 'item-ed' }, name, h('div', { class: 'item-ed-row' }, qty, price, cat));
+    ed.read = () => ({ name: name.value.trim(), qty: Number(qty.value) || 0, price: Number(price.value) || 0, category: cat.value });
+    editors.push(ed);
+    itemsCard.append(ed);
+  });
+  if (!editors.length) itemsCard.append(h('p', { class: 'muted-line' }, 'У цьому чеку немає позицій.'));
+  wrap.append(itemsCard);
+
+  const save = h('button', { class: 'btn primary wide', type: 'button' }, 'Зберегти зміни');
+  save.onclick = async () => {
+    save.disabled = true;
+    save.textContent = 'Зберігаю…';
+    const items = editors.map(e => e.read());
+    const total = round2(items.reduce((s, i) => s + i.price * i.qty, 0));
+    const upd = await api('/api/receipts/' + r.id, { method: 'PATCH', body: { items, total } });
+    Object.assign(r, upd && upd.id ? upd : { items, total });
+    state.receipts = state.receipts.map(x => String(x.id) === String(r.id) ? r : x);
+    tap('light');
+    toast('Збережено');
+    render();
+  };
+  wrap.append(save);
+
+  let armed = false;
+  let timer = 0;
+  const del = h('button', { class: 'btn danger wide', type: 'button' }, 'Видалити чек');
+  del.onclick = async () => {
+    if (!armed) {
+      armed = true;
+      del.textContent = 'Точно видалити? Торкнись ще раз';
+      timer = setTimeout(() => { armed = false; del.textContent = 'Видалити чек'; }, 3000);
+      return;
+    }
+    clearTimeout(timer);
+    del.disabled = true;
+    await api('/api/receipts/' + r.id, { method: 'DELETE' });
+    state.receipts = state.receipts.filter(x => String(x.id) !== String(r.id));
+    note('warning');
+    toast('Чек видалено');
+    location.hash = '#/receipts';
+  };
+  wrap.append(del);
+  return wrap;
+}
+
+async function uploadReceipt(file) {
+  if (!file) return;
+  const fd = new FormData();
+  fd.append('photo', file);
+  const r = await api('/api/receipts', { method: 'POST', body: fd });
+  if (!r || !r.id) { toast('Не вдалося розпізнати чек'); return; }
+  state.receipts = [r, ...state.receipts.filter(x => String(x.id) !== String(r.id))];
+  note('success');
+  toast('Чек додано — перевір позиції');
+  location.hash = '#/receipts/' + r.id;
+}
+
+/* ---------- router ---------- */
+function parseHash() {
+  const parts = location.hash.replace(/^#\/?/, '').split('/');
+  return { name: parts[0] || 'today', arg: parts[1] || '' };
+}
+
+const TAB_OF = { today: 'today', recipes: 'recipes', recipe: 'recipes', plan: 'plan', shopping: 'shopping', receipts: 'receipts' };
+
+function setActive(name) {
+  const tab = TAB_OF[name] || 'today';
+  document.querySelectorAll('.tab').forEach(a => {
+    if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+}
+
+function skeleton() {
+  return h('div', { class: 'screen' },
+    h('div', { class: 'sk', style: 'width:120px;height:13px;margin-top:6px' }),
+    h('div', { class: 'sk', style: 'width:220px;height:32px' }),
+    h('div', { class: 'sk', style: 'height:206px;margin-top:6px' }),
+    h('div', { class: 'sk', style: 'height:62px;border-radius:18px' }),
+    h('div', { class: 'sk', style: 'height:62px;border-radius:18px' }),
+    h('div', { class: 'sk', style: 'height:96px;border-radius:18px' }));
+}
+
+let lastKey = '';
+let renderId = 0;
+
+async function render() {
+  const { name, arg } = parseHash();
+  const key = name + '/' + arg;
+  if (key !== lastKey) { lastKey = key; window.scrollTo(0, 0); }
+  setActive(name);
+  const id = ++renderId;
+
+  if (!state.loaded) {
+    app.replaceChildren(skeleton());
+    await load();
+    if (id !== renderId) return;
+  }
+
+  let el;
+  if (name === 'recipes') {
+    el = renderRecipes();
+  } else if (name === 'recipe') {
+    app.replaceChildren(skeleton());
+    el = await renderRecipe(arg);
+  } else if (name === 'plan') {
+    el = renderPlan();
+  } else if (name === 'shopping') {
+    el = renderShopping();
+  } else if (name === 'receipts') {
+    el = arg ? renderReceiptDetail(arg) : renderReceipts();
+  } else {
+    el = renderToday();
+  }
+  if (id !== renderId) return;
+  app.replaceChildren(el);
+}
+
+/* ---------- init ---------- */
+(async function init() {
+  if (new URLSearchParams(location.search).get('demo') === '1') setDemo();
+  else await ensureAuth();
+  if (!location.hash) history.replaceState(null, '', '#/today');
+  window.addEventListener('hashchange', render);
+  render();
+})();
+</script>
+</body>
+</html>

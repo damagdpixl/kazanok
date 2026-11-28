@@ -1,0 +1,206 @@
+/* Кухонний зошит — cream paper, ink pen, red margin notes.
+   Loaded after the base styles: overrides only, same markup. */
+
+:root{
+  color-scheme:light;
+  --paper:#f4ecd8; --sheet:#fbf6e8; --sheet2:#f7efdc;
+  --ink:#1e2b3a; --ink2:#3b4a5c; --pencil:#5b5343; --faint:#7b7160;
+  --rule:#d8cbb0; --red:#b03a2e;
+  --bg:var(--paper); --bg2:var(--sheet); --line:var(--rule);
+  --muted:var(--pencil); --dim:var(--faint);
+  --acc:var(--red); --acc2:#8c2a20; --acc-ink:#fbf6e8;
+  --violet:#3b5a7a; --danger:#a3271c; --tabbar:67px;
+  --serif:Georgia,"Iowan Old Style","Palatino Linotype","Book Antiqua",Palatino,"Times New Roman",serif;
+  --mono:"Cascadia Mono",Consolas,"SF Mono",ui-monospace,"Courier New",monospace;
+}
+body{
+  font:17px/1.55 var(--serif); color:var(--ink);
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23g)' opacity='.055'/%3E%3C/svg%3E") 0 0/140px 140px, var(--paper);
+  background-attachment:fixed;
+}
+::selection{background:rgba(176,58,46,.18)}
+:focus-visible{outline:2px solid var(--red);outline-offset:3px;border-radius:0}
+#app{position:relative}
+.demo-badge{height:24px;font-family:var(--mono);font-size:13px;letter-spacing:.14em;color:var(--red);
+  background:var(--sheet2);border-bottom:1px solid var(--rule);backdrop-filter:none}
+
+/* ---------- type: book serif, mono only for figures ---------- */
+.page-head h1{
+  font-family:var(--serif);font-size:34px;line-height:1.04;font-weight:400;letter-spacing:-.01em;
+  padding-bottom:9px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='6'%3E%3Cpath d='M1 4C14 1.6 27 5.4 40 3.4S67 .8 81 3.2 108 4.6 119 2' fill='none' stroke='%23b03a2e' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") left bottom/120px 6px no-repeat;
+}
+.page-head .sub{font-family:var(--serif);font-style:italic;font-size:15.5px;color:var(--pencil);margin-top:7px}
+.eyebrow{font-family:var(--serif);font-style:italic;font-size:14.5px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--pencil)}
+.subhead{font-family:var(--serif);font-style:italic;font-size:14px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--faint);margin:18px 0 8px}
+.small,.tag,.qa .sub,.plan-day span,.rcard .meta,.capture .sub,.r-main span,.s-qty{font-size:13px}
+.big-money,.bar-top b,.k b,.r-right b,.ing-qty,.group-count,.pill,.subhead + .bar-top b{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.link{font-family:var(--serif);font-style:italic;font-weight:400;font-size:14.5px;color:var(--red)}
+
+/* ---------- paper sheets ---------- */
+.card{
+  background:var(--sheet);border:1px solid rgba(30,43,58,.22);border-radius:3px;
+  box-shadow:0 1px 0 #fff inset,0 4px 14px rgba(74,58,32,.07);
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+.card-title{font-family:var(--serif);font-size:20px;font-weight:700;letter-spacing:0}
+.pill{height:24px;padding:0 7px;border-radius:2px;border:1px solid var(--rule);background:none;
+  color:var(--pencil);font-size:13px;font-weight:400;letter-spacing:0;text-transform:none}
+.muted-line{font-size:15px;color:var(--pencil);line-height:1.55}
+
+/* ---------- ink-stamped buttons ---------- */
+.btn{
+  border-radius:2px;border:1.5px solid var(--ink);background:var(--sheet);color:var(--ink);
+  font-family:var(--serif);font-size:16px;font-weight:700;letter-spacing:.02em;box-shadow:2px 2px 0 rgba(30,43,58,.16);
+  transition:transform .1s ease,box-shadow .1s ease,background .15s ease;
+}
+.btn:active{transform:translate(2px,2px);box-shadow:none}
+.btn.primary{background:var(--ink);color:var(--sheet);box-shadow:2px 2px 0 rgba(176,58,46,.5)}
+.btn.primary:active{box-shadow:none}
+.btn.ghost{background:none;border-color:var(--ink2);color:var(--ink)}
+.btn.danger{background:none;border-color:rgba(163,39,28,.55);color:var(--danger)}
+.iconbtn{background:none;border:1px solid var(--rule);border-radius:2px;font-family:var(--serif);font-size:19px}
+.topbar .ctx{font-family:var(--mono);font-size:13px;letter-spacing:.1em;color:var(--faint)}
+
+/* ---------- covers: pasted photo + tape ---------- */
+.cover{background:var(--sheet2);border-bottom:1px solid rgba(30,43,58,.1)}
+.cover::before{content:"";position:absolute;left:50%;top:50%;width:112px;height:112px;margin:-56px 0 0 -56px;
+  background:none;border:2px solid rgba(176,58,46,.42);border-radius:49% 51% 47% 53%/52% 47% 53% 48%;transform:rotate(-4deg)}
+.cover::after{content:"";inset:auto;left:14px;top:-9px;width:66px;height:20px;transform:rotate(-32deg);
+  background:rgba(206,188,144,.72);border:1px solid rgba(160,140,100,.25)}
+.emoji{font-size:60px;filter:none;transform:rotate(-2deg)}
+.emoji::before{content:"";position:absolute;right:-26px;top:-26px;width:56px;height:18px;transform:rotate(28deg);
+  background:rgba(206,188,144,.72);border:1px solid rgba(160,140,100,.25)}
+.rcard .cover::before{width:78px;height:78px;margin:-39px 0 0 -39px}
+.rcard .emoji::before{display:none}
+
+/* ---------- today ---------- */
+.hero-card{transform:rotate(-.3deg)}
+.hero-body h2{font-family:var(--serif);font-size:26px;font-weight:400;line-height:1.15;letter-spacing:0}
+.hero-meta{gap:0 12px}
+.tag{display:inline;height:auto;padding:0;background:none;border-radius:0;color:var(--pencil);font-style:italic}
+.tag.acc{background:none;color:var(--red)}
+.go{font-family:var(--serif);font-style:italic;font-weight:400;font-size:15px;color:var(--red);margin-top:14px}
+.qa .ico,.tool .ico,.cap-ico{border:1px solid var(--rule);border-radius:2px;background:none;filter:grayscale(1);opacity:.7}
+.qa b{font-family:var(--serif);font-size:17px;font-weight:700}
+.big-money{font-size:32px;font-weight:400;letter-spacing:-.02em}
+.bar-top{font-size:13.5px}
+.bar-track{height:7px;border-radius:0;background:rgba(30,43,58,.08)}
+.bar-fill,.bar-fill.alt{border-radius:0;background:var(--red)}
+.bar-fill.alt{background:var(--ink2)}
+.pchip{background:none;border-bottom:1px dotted var(--rule);border-radius:0;padding:0 0 1px;font-size:14px;color:var(--pencil)}
+
+/* ---------- inputs: underline only ---------- */
+.input{
+  min-height:46px;padding:0 2px;border:0;border-bottom:1.5px solid rgba(30,43,58,.45);border-radius:0;
+  background:transparent;color:var(--ink);font-family:var(--serif);font-size:17px;
+}
+.input::placeholder{color:var(--faint);font-style:italic}
+.input:focus{outline:none;border-bottom-color:var(--red);box-shadow:none}
+.search .ico{left:3px;width:11px;height:11px;margin-top:-6px;border-width:1.6px;opacity:.7}
+.search .ico::after{width:1.6px}
+.search .input{padding-left:27px}
+.chips{gap:9px}
+.chip{min-height:44px;padding:0 15px;border-radius:2px;border:1px solid var(--ink2);background:none;
+  font-family:var(--serif);font-size:15px;font-weight:400;color:var(--ink2)}
+.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--sheet)}
+.grid{gap:16px 14px}
+.rcard-body h3{font-family:var(--serif);font-size:17px;font-weight:400;line-height:1.25}
+.empty{color:var(--pencil);font-size:14.5px}
+.empty .e{font-size:26px;filter:grayscale(1) sepia(.35);opacity:.65;transform:rotate(-6deg)}
+.empty b{font-family:var(--serif);font-size:21px;font-weight:400}
+
+/* ---------- recipe: margin rule + red pen ---------- */
+.screen.recipe section.card{position:relative;padding-left:30px}
+.screen.recipe section.card::before{content:"";position:absolute;left:15px;top:14px;bottom:14px;width:1px;background:rgba(176,58,46,.3)}
+.rhero-body h1{font-family:var(--serif);font-size:29px;line-height:1.1;font-weight:400;letter-spacing:0}
+.seg{border-radius:2px;border:1px solid var(--rule);background:none;padding:3px}
+.seg-btn{border-radius:0;font-family:var(--serif);font-size:15px;font-weight:400;color:var(--ink2)}
+.seg-btn[aria-pressed="true"]{background:var(--ink);color:var(--sheet)}
+.ing{min-height:46px;border-bottom:1px dotted var(--rule);font-size:16.5px}
+.ing-name{color:var(--ink)}
+.ing-qty{font-size:14.5px}
+.opt{font-size:13px;color:var(--red);font-style:italic;transform:rotate(-2deg);display:inline-block}
+.steps li{grid-template-columns:22px 1fr;font-size:16.5px;color:var(--ink2);line-height:1.55}
+.steps li::before{content:counter(s) ".";width:22px;height:auto;background:none;border-radius:0;
+  color:var(--red);font-family:var(--serif);font-size:17px;font-weight:400;place-items:start;align-self:start}
+.kbju{gap:0;margin-top:12px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.k{border-radius:0;background:none;padding:10px 4px}
+.k + .k{border-left:1px solid var(--rule)}
+.k b{font-size:18px;font-weight:400}
+.k span{font-size:13px}
+.cta{background:var(--paper);border-top:1px solid var(--rule);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+.cta .btn{box-shadow:2px 2px 0 rgba(176,58,46,.5)}
+
+/* ---------- plan ---------- */
+.plan-row{border-bottom:1px solid var(--rule)}
+.plan-row.today{background:rgba(176,58,46,.055)}
+.plan-day b{font-family:var(--serif);font-size:15px;font-weight:700}
+.plan-row.today .plan-day b,.plan-row.today .plan-day span{color:var(--red)}
+.plan-emoji{background:var(--sheet2);border:1px solid var(--rule);border-radius:2px;transform:rotate(-2deg);font-size:21px}
+.plan-name{font-family:var(--serif);font-size:16.5px;font-weight:400}
+.plan-empty{border:1px dashed rgba(30,43,58,.3);border-radius:2px;color:var(--pencil);font-family:var(--serif);font-weight:400;font-style:italic}
+.plan-x{border-radius:2px;color:var(--faint)}
+
+/* ---------- shopping: ruled paper, margin line ---------- */
+.group{position:relative}
+.group::after{content:"";position:absolute;left:62px;top:36px;bottom:0;width:1px;background:rgba(176,58,46,.28);pointer-events:none}
+.group-head{padding:14px 16px 6px}
+.group-head h2{font-family:var(--serif);font-size:15px;font-weight:700;font-style:italic;letter-spacing:0;text-transform:none;color:var(--ink2)}
+.group-count{background:none;border-radius:0;padding:0 2px;border-bottom:1px solid var(--rule);font-size:13px;color:var(--faint)}
+.tool{font-family:var(--serif);font-size:16px;font-weight:400;border-bottom:1px solid var(--rule)}
+.s-item{min-height:52px;padding:0 14px 0 18px;border-top:0;border-bottom:1px solid rgba(30,43,58,.13);gap:8px}
+.s-item:last-child{border-bottom:0}
+.s-name{font-family:var(--serif);font-size:16.5px}
+.s-name.done{color:var(--faint);text-decoration-thickness:1.5px}
+.s-qty{color:var(--faint)}
+.check .box{width:26px;height:26px;border:1.5px solid rgba(30,43,58,.45);border-radius:2px;background:none;
+  color:var(--red);font-family:var(--serif);font-size:20px;font-weight:400;transform:rotate(-3deg)}
+.check.on .box{background:none;border-color:rgba(176,58,46,.55);color:var(--red);transform:rotate(-8deg)}
+.pantry{min-height:40px;padding:0 9px;border-radius:2px;border:1px dashed var(--rule);background:none;
+  color:var(--pencil);font-family:var(--serif);font-size:13px;font-weight:400}
+.pantry .sw{display:none}
+.pantry.on{background:none;border:1px solid rgba(176,58,46,.5);color:var(--red)}
+.pantry.on::before{content:"✓ "}
+.add-btn{border-radius:2px;font-size:20px}
+
+/* ---------- receipts: slips of paper ---------- */
+.capture{border-style:dashed;border-radius:2px;border-color:rgba(176,58,46,.35);background:rgba(176,58,46,.035)}
+.capture b{font-family:var(--serif);font-size:17px;font-weight:700}
+.r-list{gap:15px}
+.receipt{position:relative;transform:rotate(-.5deg);background:#fffdf4;box-shadow:0 3px 10px rgba(74,58,32,.09)}
+.r-list .receipt:nth-child(even){transform:rotate(.6deg)}
+.receipt::after{content:"";position:absolute;left:30px;top:-8px;width:54px;height:14px;transform:rotate(-4deg);
+  background:rgba(206,188,144,.75);border:1px solid rgba(160,140,100,.22)}
+.store-dot{background:none;border:1.5px solid currentColor;border-radius:2px;text-shadow:none;transform:rotate(-3deg);
+  color:hsl(var(--h,220) 45% 32%);font-family:var(--serif);font-size:20px;font-weight:700}
+.r-main b{font-family:var(--serif);font-size:17px;font-weight:700}
+.r-right b{font-size:16px;font-weight:400}
+.detail h1{font-family:var(--serif);font-weight:400;font-size:28px;letter-spacing:0}
+.item-ed{border-bottom:1px dotted var(--rule)}
+.item-ed .input{min-height:40px}
+
+/* ---------- thumb-index tabs ---------- */
+.tabs{background:var(--paper);border-top:1px solid rgba(30,43,58,.22);backdrop-filter:none;-webkit-backdrop-filter:none;gap:4px;padding:4px 8px calc(4px + env(safe-area-inset-bottom))}
+.tab{min-height:55px;border:1px solid var(--rule);border-bottom:0;border-radius:8px 8px 0 0;background:var(--sheet2);
+  transform:translateY(7px);color:var(--faint);font-family:var(--serif);font-size:13px;font-weight:400;padding:4px 0 6px}
+.tab svg{width:20px;height:20px;stroke-width:1.6}
+.tab[aria-current="page"]{background:var(--sheet);color:var(--ink);transform:translateY(0);box-shadow:inset 0 2px 0 var(--red)}
+
+/* ---------- sheet / toast / loading ---------- */
+.overlay{background:rgba(30,43,58,.42);backdrop-filter:none;-webkit-backdrop-filter:none}
+.sheet{background:var(--sheet);border:1px solid var(--ink);border-bottom:0;border-radius:3px 3px 0 0;box-shadow:0 -12px 44px rgba(45,35,18,.2)}
+.handle{width:64px;height:5px;border-radius:1px;background:var(--rule);margin:2px auto 14px}
+.sheet-title{font-family:var(--serif);font-size:24px;font-weight:400;letter-spacing:0}
+.sheet-sub{font-family:var(--serif);font-style:italic;font-size:14.5px}
+.pick{border-radius:2px}
+.toast{border-radius:2px;border:0;background:var(--ink);color:var(--sheet);font-family:var(--serif);font-size:14px;
+  box-shadow:2px 2px 0 rgba(176,58,46,.5)}
+.sk{border-radius:2px;background:repeating-linear-gradient(135deg,rgba(30,43,58,.12) 0 2px,transparent 2px 8px),var(--sheet2);
+  animation:pencil 1.6s ease-in-out infinite}
+@keyframes pencil{50%{opacity:.5}}
+@media (hover:hover){
+  .hero-card:hover,.rcard:hover{transform:none;border-color:var(--ink2)}
+  .pick:hover,.tool:hover{background:rgba(30,43,58,.04)}
+  .btn:hover{filter:none;background:var(--sheet2)}
+  .btn.primary:hover{background:#16212d}
+}

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f1e7">
+<title>Cooker — motion2 cards demo</title>
+<style>
+/* Local paper-shell stub. The app's own base is web/index.html (theme Стікери). */
+:root{color-scheme:light;--cream:#f6f1e7;--paper:#fffaf0;--sand:#e8dfcc;
+  --ink:#22252a;--muted:#565a50;--terra-ink:#a9502c;--sage-dk:#4f6044;
+  --display:ui-rounded,"Segoe UI Black","Arial Black",Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--ink);
+  font:17px/1.5 "Trebuchet MS",Verdana,"Segoe UI",sans-serif;-webkit-font-smoothing:auto}
+main{width:390px;max-width:100%;margin:0 auto;padding:22px 22px 64px}
+h1{font:900 30px/1.05 var(--display);letter-spacing:-.025em;margin:0}
+h2{font:900 17px/1.2 var(--display);margin:0}
+.lead{font-size:14px;color:var(--muted);margin:6px 0 22px}
+.tag{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);
+  border-bottom:2px dotted rgba(34,37,42,.3);padding-bottom:4px;margin:28px 0 14px}
+.screen{display:flex;flex-direction:column;gap:16px}
+.search{position:relative}
+.input{width:100%;min-height:50px;padding:0 14px;border:2px solid var(--ink);border-radius:3px;
+  background:var(--paper);color:var(--ink);font-size:16px;box-shadow:inset 3px 3px 0 rgba(34,37,42,.08)}
+.chips{display:flex;gap:8px;margin:0 -22px;padding:0 22px 4px;overflow-x:auto}
+.chip{min-height:44px;padding:0 15px;border:2px solid var(--ink);border-radius:2px;
+  background:var(--paper);color:var(--ink);font:700 14.5px var(--display);box-shadow:3px 3px 0 var(--ink);white-space:nowrap}
+.chip[aria-pressed="true"]{background:var(--sage-dk);color:var(--paper);box-shadow:2px 2px 0 var(--ink)}
+.chip:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.card{position:relative;background:var(--paper);border:2px solid var(--ink);border-radius:3px;
+  box-shadow:10px 10px 0 var(--ink);transform:rotate(var(--tilt,-1.2deg))}
+.rcard:nth-child(2n){--tilt:.8deg}
+.rcard{display:flex;flex-direction:column;overflow:hidden;color:inherit;text-decoration:none}
+.cover{height:112px;display:grid;place-items:center;background:hsl(var(--h,220) 26% 86%);
+  border-bottom:2px solid var(--ink)}
+.emoji{font-size:46px;line-height:1}
+.rcard-body{padding:12px 13px 13px}
+.meta{margin-top:6px;font-size:13px;color:var(--muted)}
+.seg{display:flex;gap:4px;padding:4px;background:var(--sand);border:2px solid var(--ink);
+  border-radius:3px;box-shadow:4px 4px 0 var(--ink)}
+.seg-btn{flex:1;min-height:44px;border:2px solid transparent;border-radius:2px;background:none;
+  color:var(--muted);font:800 15px var(--display)}
+.seg-btn[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.ing-list{margin-top:4px}
+.ing{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px;
+  border-bottom:2px dotted rgba(34,37,42,.22);font-size:16px}
+.ing-qty{font:900 16px var(--display);font-variant-numeric:tabular-nums}
+.kbju{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.k{background:var(--sand);border:2px solid var(--ink);border-radius:3px;padding:9px 3px;text-align:center}
+.k b{display:block;font:900 17px var(--display);font-variant-numeric:tabular-nums}
+.k span{font-size:12px;color:var(--muted)}
+:focus-visible{outline:3px solid var(--terra-ink);outline-offset:3px}
+</style>
+<link rel="stylesheet" href="cards.css">
+</head>
+<body>
+<main>
+  <h1>Рецепти</h1>
+  <p class="lead">motion2 · 390 px · пошук, фільтри, порції. Натисни картку, щоб побачити прес.</p>
+
+  <div class="tag">Сітка · 8 карток</div>
+  <section id="recipes" class="screen is-enter">
+    <div class="search"><input id="q" class="input" type="search" placeholder="Пошук рецепта…" aria-label="Пошук рецепта"></div>
+    <div class="chips" role="group" aria-label="Тип страви">
+      <button class="chip" type="button" data-kind="all" aria-pressed="true">Всі</button>
+      <button class="chip" type="button" data-kind="savory" aria-pressed="false">Солоні</button>
+      <button class="chip" type="button" data-kind="sweet" aria-pressed="false">Солодкі</button>
+    </div>
+    <div id="grid" class="grid">
+      <a class="card rcard" href="#r" style="--h:32" data-kind="savory" data-title="паста карбонара"><div class="cover"><span class="emoji" aria-hidden="true">🍝</span></div><div class="rcard-body"><h2>Паста Карбонара</h2><div class="meta">~30 хв · 2 порції</div></div></a>
+      <a class="card rcard" href="#r" style="--h:120" data-kind="savory" data-title="курка теріякі"><div class="cover"><span class="emoji" aria-hidden="true">🍗</span></div><div class="rcard-body"><h2>Курка теріякі</h2><div class="meta">~35 хв · 4 порції</div></div></a>
+      <a class="card rcard" href="#r" style="--h:280" data-kind="savory" data-title="грибний суп"><div class="cover"><span class="emoji" aria-hidden="true">🍄</span></div><div class="rcard-body"><h2>Грибний суп</h2><div class="meta">~40 хв · 4 порції</div></div></a>
+      <a class="card rcard" href="#r" style="--h:60" data-kind="sweet" data-title="сирники з медом"><div class="cover"><span class="emoji" aria-hidden="true">🥞</span></div><div class="rcard-body"><h2>Сирники з медом</h2><div class="meta">~20 хв · 2 порції</div></div></a>
+      <a class="card rcard" href="#r" style="--h:200" data-kind="savory" data-title="грецький салат"><div class="cover"><span class="emoji" aria-hidden="true">🥗</span></div><div class="rcard-body"><h2>Грецький салат</h2><div class="meta">~15 хв · 2 порції</div></div></a>
+      <a class="card rcard" href="#r" style="--h:12" data-kind="savory" data-title="борщ з капустою"><div class="cover"><span class="emoji" aria-hidden="true">🥣</span></div><div class="rcard-body"><h2>Борщ із квашеною капустою</h2><div class="meta">~60 хв · 6 порцій</div></div></a>
+      <a class="card rcard" href="#r" style="--h:320" data-kind="sweet" data-title="овсяні млинці"><div class="cover"><span class="emoji" aria-hidden="true">🥯</span></div><div class="rcard-body"><h2>Вівсяні млинці</h2><div class="meta">~25 хв · 3 порції</div></div></a>
+      <a class="card rcard" href="#r" style="--h:150" data-kind="sweet" data-title="яблучний пиріг"><div class="cover"><span class="emoji" aria-hidden="true">🥧</span></div><div class="rcard-body"><h2>Яблучний пиріг</h2><div class="meta">~55 хв · 8 порцій</div></div></a>
+    </div>
+  </section>
+
+  <div class="tag">Екран рецепта · інгредієнти й КБЖУ</div>
+  <section id="recipeScreen" class="screen recipe is-enter">
+    <div class="seg" role="group" aria-label="Кількість порцій">
+      <button class="seg-btn" type="button" data-f="1" aria-pressed="true">×1</button>
+      <button class="seg-btn" type="button" data-f="2" aria-pressed="false">×2</button>
+      <button class="seg-btn" type="button" data-f="4" aria-pressed="false">×4</button>
+    </div>
+    <div class="card pad" style="padding:14px 16px">
+      <h2>Інгредієнти</h2>
+      <div id="ingList" class="ing-list"></div>
+    </div>
+    <div class="card pad" style="padding:14px 16px">
+      <h2>≈ КБЖУ</h2>
+      <div class="kbju" style="margin-top:10px">
+        <div class="k"><b>485</b><span>ккал</span></div><div class="k"><b>22 г</b><span>білки</span></div>
+        <div class="k"><b>24 г</b><span>жири</span></div><div class="k"><b>46 г</b><span>вуглеводи</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+/* Demo-only JS: the app itself has no scripts. */
+var grid = document.getElementById('grid');
+var recipes = document.getElementById('recipes');
+var q = document.getElementById('q');
+var chips = [].slice.call(document.querySelectorAll('.chip'));
+var kind = 'all', busy = false;
+function apply(){
+  if (busy) return;
+  recipes.classList.remove('is-enter');
+  var term = q.value.trim().toLowerCase();
+  var cards = [].slice.call(grid.children);
+  var keep = cards.filter(function(c){ return (kind === 'all' || c.dataset.kind === kind) && c.dataset.title.indexOf(term) > -1; });
+  var out = cards.filter(function(c){ return keep.indexOf(c) === -1; });
+  if (!out.length) return;
+  busy = true;
+  out.forEach(function(c){ c.classList.add('is-exit'); });
+  keep.forEach(function(c){ c.classList.remove('is-exit'); });
+  setTimeout(function(){
+    grid.replaceChildren.apply(grid, keep);
+    keep.forEach(function(c){
+      c.classList.add('is-enter');
+      c.addEventListener('animationend', function(){ c.classList.remove('is-enter'); }, {once:true});
+    });
+    busy = false;
+  }, 90);
+}
+q.addEventListener('input', apply);
+chips.forEach(function(b){ b.onclick = function(){
+  kind = b.dataset.kind;
+  chips.forEach(function(el){ el.setAttribute('aria-pressed', String(el === b)); });
+  apply();
+};});
+
+var ingList = document.getElementById('ingList');
+var recipeScreen = document.getElementById('recipeScreen');
+var ings = [['Спагетті','200','г'],['Бекон','80','г'],['Жовтки','2','шт'],['Пармезан','60','г'],['Перець чорний','1','ч.л.']];
+function renderIngs(f){
+  ingList.replaceChildren.apply(ingList, ings.map(function(pair){
+    var row = document.createElement('div'); row.className = 'ing is-stagger';
+    var name = document.createElement('span'); name.textContent = pair[0];
+    var qty = document.createElement('span'); qty.className = 'ing-qty';
+    qty.textContent = (parseInt(pair[1], 10) * f) + ' ' + pair[2];
+    row.append(name, qty); return row;
+  }));
+}
+[].slice.call(document.querySelectorAll('.seg-btn')).forEach(function(b){
+  b.onclick = function(){
+    [].slice.call(document.querySelectorAll('.seg-btn')).forEach(function(el){
+      el.setAttribute('aria-pressed', String(el === b));
+    });
+    renderIngs(Number(b.dataset.f));
+  };
+});
+renderIngs(1);
+[].slice.call(document.querySelectorAll('main > .screen.is-enter')).forEach(function(s){
+  var t = s.querySelector('.rcard, .ing');
+  if (t) t.addEventListener('animationend', function(){ s.classList.remove('is-enter'); }, {once:true});
+});
+</script>
+</body>
+</html>

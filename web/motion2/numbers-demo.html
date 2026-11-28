@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f1e7">
+<title>Cooker — числа та лічильники</title>
+<link rel="stylesheet" href="numbers.css">
+<style>
+:root {
+  color-scheme: light;
+  --bg:#f6f1e7; --paper:#fffaf0; --sand:#e8dfcc;
+  --ink:#22252a; --muted:#565a50; --dim:#6b6f63;
+  --acc:#a9502c; --acc2:#c4643f; --sage:#6b7f5a;
+  --display:-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI",Roboto,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{min-height:100dvh;font:16px/1.5 var(--display);color:var(--ink);background:var(--bg)}
+.wrap{max-width:390px;margin:0 auto;padding:24px 16px 60px;display:flex;flex-direction:column;gap:22px}
+h1{font-size:28px;line-height:1.1;letter-spacing:-.03em;margin:0}
+h2{font-size:11.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+p{margin:0;color:var(--muted);font-size:14px}
+.sub{font-size:14px;color:var(--muted);margin-top:6px}
+.card{background:var(--paper);border:2px solid var(--ink);border-radius:3px;box-shadow:10px 10px 0 var(--ink);padding:18px;display:flex;flex-direction:column;gap:12px}
+.big-money{font-family:var(--display);font-size:36px;font-weight:900;letter-spacing:-.03em}
+.bars{display:flex;flex-direction:column;gap:13px;margin-top:8px}
+.bar-top{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;margin-bottom:6px}
+.bar-top span{color:var(--muted)}
+.bar-top b{font-variant-numeric:tabular-nums;font-weight:800}
+.bar-track{height:10px;border:2px solid var(--ink);border-radius:0;background:var(--paper);overflow:hidden}
+.bar-fill{height:100%;background:var(--sage)}
+.bar-fill.alt{background:var(--terra,#c4643f)}
+.kbju{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px}
+.k{background:var(--sand);border:2px solid var(--ink);border-radius:3px;padding:9px 3px;text-align:center}
+.k b{display:block;font-family:var(--display);font-size:17px;font-weight:900;font-variant-numeric:tabular-nums}
+.k span{font-size:12px;color:var(--muted)}
+.row{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.btn{min-height:48px;padding:0 14px;border:2px solid var(--ink);border-radius:3px;background:var(--acc);color:var(--paper);box-shadow:5px 5px 0 var(--ink);font:900 15px var(--display);cursor:pointer}
+.btn:active{transform:translate(2px,2px);box-shadow:3px 3px 0 var(--ink)}
+.btn:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.qty-display{font-family:var(--display);font-size:24px;font-weight:900;font-variant-numeric:tabular-nums}
+.hint{font-size:12px;color:var(--dim)}
+@media (prefers-reduced-motion: reduce){.btn:active{transform:none}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>Cooker · числа та лічильники</h1>
+    <p class="sub">390 px · паперова тема «Стікери» · рух тільки через transform/opacity.</p>
+  </header>
+
+  <section class="card">
+    <h2>1. Витрати · Odometer roll</h2>
+    <div class="big-money m-numbers-money" id="moneyVal">1 842,50 zł</div>
+    <div class="row">
+      <span class="hint">220 мс · один напрямок</span>
+      <button class="btn" type="button" onclick="updateMoney()">Змінити суму</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>2. Категорії · Grow + ink tick</h2>
+    <div class="bars m-numbers-bars">
+      <div class="bar" id="barRow1">
+        <div class="bar-top"><span>Супермаркети</span><b id="bar1Val">840 zł</b></div>
+        <div class="bar-track"><div class="bar-fill" style="width:75%"></div></div>
+      </div>
+      <div class="bar">
+        <div class="bar-top"><span>Ресторани</span><b>410 zł</b></div>
+        <div class="bar-track"><div class="bar-fill alt" style="width:40%"></div></div>
+      </div>
+      <div class="bar">
+        <div class="bar-top"><span>Ринки</span><b>230 zł</b></div>
+        <div class="bar-track"><div class="bar-fill" style="width:25%"></div></div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <span class="hint">420 мс + 40 мс · tick 90 мс</span>
+      <button class="btn" type="button" onclick="updateBars()">Оновити купівлю</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>3. КБЖУ · Steps(12)</h2>
+    <div class="kbju m-numbers-kbju" id="kbjuBlock">
+      <div class="k"><b id="k1">610</b><span>ккал</span></div>
+      <div class="k"><b id="k2">32 г</b><span>білки</span></div>
+      <div class="k"><b id="k3">24 г</b><span>жири</span></div>
+      <div class="k"><b id="k4">68 г</b><span>вуглеводи</span></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <span class="hint">12 дискретних кроків</span>
+      <button class="btn" type="button" onclick="updateKbju()">Перерахувати</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>4. Порції · Quantity flip</h2>
+    <div class="row">
+      <div><span>Спагеті</span><div class="qty-display m-numbers-qty" id="qtyVal">400 г</div></div>
+      <button class="btn" type="button" onclick="toggleQty()">×2 порції</button>
+    </div>
+    <span class="hint">90 мс · мікро-відгук</span>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+function replay(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+
+const moneyVals = ['2 109,20 zł', '1 530,00 zł', '1 842,50 zł'];
+let mi = 0;
+function updateMoney() {
+  const el = $('moneyVal');
+  el.dataset.old = el.textContent;      // ghost slice from the CSS module
+  el.textContent = moneyVals[++mi % moneyVals.length];
+  replay(el, 'is-rolling');
+}
+
+let bought = false;
+function updateBars() {
+  bought = !bought;
+  $('bar1Val').textContent = bought ? '920 zł' : '840 zł';
+  $('barRow1').querySelector('.bar-fill').style.width = bought ? '82%' : '75%'; // data, not animation
+  replay($('barRow1'), 'm-numbers-tick'); // grow is NOT replayed on update
+}
+
+let recalc = false;
+function updateKbju() {
+  recalc = !recalc;
+  const v = recalc ? ['740','38 г','28 г','75 г'] : ['610','32 г','24 г','68 г'];
+  ['k1','k2','k3','k4'].forEach((id, i) => { $(id).textContent = v[i]; });
+  replay($('kbjuBlock'), 'm-numbers-kbju'); // CSS cannot count; JS owns the text
+}
+
+let doubled = false;
+function toggleQty() {
+  doubled = !doubled;
+  $('qtyVal').textContent = doubled ? '800 г' : '400 г';
+  replay($('qtyVal'), 'm-numbers-qty');
+}
+</script>
+</body>
+</html>
