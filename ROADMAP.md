@@ -29,16 +29,16 @@ Order of priorities: **zero cost** → **fast adding of recipes** → **offline*
 ## Decision (taken 2026-11-29): the DB only
 
 The owner chose option **2**: recipes live in the database, the Obsidian vault is not part of the
-runtime any more.
+runtime. `/api/refresh` imports the 46 notes once; nothing is written back. The shopping-note
+write-back, its endpoint, the `vault_pull`/`vault_push` scripts and the scheduled task were removed
+on 2026-11-29 — the database is the only store.
 
 What that means concretely:
 
 - `POST /api/refresh` stays as a **one-off import tool** (it parsed the 46 notes); after the migration
   the app never reads or writes `00 Cooking/…` again.
-- The shopping-list write-back to `🛒Список покупок.md` goes with it: the list lives in the app. The
-  endpoint still writes if you press «Синхронізувати з vault» — it is just no longer part of the plan;
-  say the word and it gets removed together with `infra/vault_pull.sh`/`vault_push.sh` and the
-  scheduled task.
+- The shopping-list write-back to `🛒Список покупок.md` is gone together with `/api/shopping/sync`,
+  the two `vault_*.sh` scripts and the `cooker-vault-pull` scheduled task: the list lives in the app.
 - Consequence to keep in mind: editing a recipe in Obsidian no longer affects the app, and the app no
   longer produces notes. One writer, one truth, no merge rules.
 

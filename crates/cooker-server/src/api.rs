@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 
 use crate::db::{now, today, Db};
 use crate::labels::{canonical_ua, ua_category};
-use crate::{auth, photos, receipts, vault, AppState};
+use crate::{auth, labels, photos, receipts, vault, AppState};
 
 pub type St = Arc<AppState>;
 
@@ -70,7 +70,6 @@ pub fn router(state: St) -> Router {
         .route("/api/plan", get(plan_get).post(plan_set).delete(plan_del))
         .route("/api/shopping", get(shopping_get).post(shopping_add))
         .route("/api/shopping/generate", post(shopping_generate))
-        .route("/api/shopping/sync", post(shopping_sync))
         .route("/api/shopping/{id}", patch(shopping_patch))
         .route("/api/pantry", get(pantry_get).post(pantry_add))
         .route("/api/pantry/{id}", delete(pantry_del))
@@ -255,6 +254,8 @@ async fn bootstrap(State(st): State<St>) -> Result<Json<Value>, ApiErr> {
         "plan": plan_rows(&st.db)?,
         "shopping": shopping_rows(&st.db)?,
         "pantry": pantry_rows(&st.db)?,
+        // one source of truth for category labels (emoji included) so the client never drifts
+        "categories": labels::CATS,
     })))
 }
 
@@ -582,28 +583,6 @@ fn best_category(name: &str) -> String {
         }
     }
     ua_category(whole).to_string()
-}
-
-async fn shopping_sync(
-    State(st): State<St>,
-    Json(body): Json<Value>,
-) -> Result<Json<Value>, ApiErr> {
-    let preview = body.get("preview").and_then(|v| v.as_bool()).unwrap_or(false);
-    let confirm = body.get("confirm").and_then(|v| v.as_bool()).unwrap_or(false);
-    if !preview && !confirm {
-        return Err(bad("confirm:true required to write the note"));
-    }
-    let out = vault::sync_shopping(&st, preview)
-        .map_err(|e| ApiErr(StatusCode::CONFLICT, format!("{e:#}")))?;
-    Ok(Json(json!({
-        "ok": !preview,
-        "preview": preview,
-        "added": out.added,
-        "updated": out.updated,
-        "items": out.total,
-        "sha256": out.sha256,
-        "file": "00 Cooking/🛒Список покупок.md",
-    })))
 }
 
 // ---------------------------------------------------------------- pantry

@@ -5,6 +5,7 @@ ONNX models inside the wheel, so no network call happens at runtime.
 """
 
 import io
+import json
 import os
 import re
 import threading
@@ -40,6 +41,8 @@ def engines():
 
 def load_image(src):
     """Path or raw bytes -> EXIF-upright RGB image. Raises on anything unreadable."""
+    if isinstance(src, Image.Image):
+        return src.convert("RGB")
     if isinstance(src, (bytes, bytearray)):
         if len(src) > MAX_BYTES:
             raise ValueError("image over 8 MB")
@@ -142,13 +145,14 @@ def _money(tok):
     return float(tok.replace(",", "."))
 
 
-SKIP = ("SUMA", "PTU", "NIP", "KASA", "ROZLICZENIE", "ZAPLATA", "RESZTA", "GOTOWKA", "KARTA",
+SKIP = ("SUMA", "PTU", "NIP", "KASA", "ROZLICZENIE", "ZAPLAT", "RESZTA", "GOTOWKA", "KARTA",
         "PODATEK", "PARAGON", "FISKAL", "SPRZEDAZ", "DZIEKUJE", "VAT", "RABAT", "PODSUMOWANIE", "BILANS",
+        "OPUSTY", "UDZIELONO", "W TYM", "PROMOC", "NUMER", "DATA ", "CENA", "WARTOSC", "NAZWA",
         "NON-FISCAL", "TAXED SALE", "TOTAL", "SAVED", "YOUR SAVINGS", "CHANGE", "TRANSACTION",
         "CASH REGISTER", "THANK YOU", "STORE ", "UL.", "JERONIMO")
 
 # A discount line belongs to the product above it; the bare number below it is the net price.
-DISC_LINE = re.compile(r"^DISCOUNT\s*-?\s*(\d{1,3}[.,]\s?\d{1,2})")
+DISC_LINE = re.compile(r"^(?:DISCOUNT|OPUST|RABAT)\s*-?\s*(\d{1,3}[.,]\s?\d{1,2})")
 NET_LINE = re.compile(r"^(\d{1,4}[.,]\d{1,2})\s*[A-F]?$")
 TAX_LETTER = re.compile(r"(\d[.,]\d{2})[0-9]$")   # OCR turns the tax letter into a digit: 6,498 -> 6,49
 QTY_X = re.compile(r"(\d{1,4}(?:[.,]\d{1,3})?)\s*[x×*]")
@@ -285,24 +289,36 @@ def parse_date(text):
 
 
 def parse_time(text):
+    # 'Data 28/11/202618:23:53' — the date digits glue to the clock, so a plain \b regex lands on
+    # the '23:53' tail. Prefer a full HH:MM:SS stamp.
+    m = re.search(r"(\d{1,2}):(\d{2}):(\d{2})", text)
+    if m and int(m.group(1)) < 24:
+        return f"{int(m.group(1)):02d}:{m.group(2)}"
     m = re.search(r"\b([01]?\d|2[0-3]):([0-5]\d)\b", text)
     return f"{int(m.group(1)):02d}:{m.group(2)}" if m else None
 
 
 CATEGORIES = [
+    # Order matters: the first matching stem wins. A packet of "ChipsyPaprykowe" contains "PAPRYK"
+    # (paprika), so snacks/sweets/sauces have to be tested before vegetables.
     ("alcohol", ("PIWO", "WINO", "WODKA", "WHISKY", "GIN", "RUM")),
     ("hygiene", ("PASTA", "SZCZOTECZ", "SZAMPON", "MYDLO", "DEZODOR", "PODPASKI", "PIELUCH", "CHUSTECZKI")),
     ("household", ("PLYN", "PROSZEK", "WORKI", "PAPIER", "SERWETKI", "RECZNIK", "DOMESTOS", "LUDWIK", "ZMIEKCZACZ")),
     ("frozen", ("MROZON", "MROZONK", "LODY")),
+    ("snacks", ("CHIPS", "KRAKERS", "ORZESZ", "PALUSZKI", "PALUSZK", "PRECEL", "CHRUPK", "KEKS")),
+    ("sauces", ("SOS", "KETCHUP", "MAJONEZ", "MUSTARD", "PRZYPRAW", "OCET")),
+    ("sweets", ("CZEKOLAD", "CZEK", "CIASTK", "CIAST", "ZELKI", "CUKIERK", "PRALIN", "BATON", "WAFEL", "PIERNIK")),
     ("dairy", ("MLEK", "MASLO", "SER ", "SERKI", "JOGURT", "KEFIR", "SMIETAN", "TWAROG", "JOG", "MOZZAREL", "OSCYPEK")),
     ("fish", ("RYBA", "LOSOS", "TUNCZYK", "MAKREL", "SLEDZ", "KREWET")),
-    ("meat", ("KURCZ", "WIEPRZ", "WOLOW", "MIELON", "KIELBAS", "SZYNKA", "PAROW", "BOCZEK", "SCHAB", "POLEDW", "INDYK", "MIESO", "GOLONK")),
-    ("bakery", ("CHLEB", "BULK", "BAGIET", "ROGAL", "PICZYW", "KAJZER", "CHALKA", "PIECZYW")),
-    ("vegetables", ("POMIDOR", "OGOREK", "CEBUL", "ZIEMNIAK", "MARCHEW", "PIETRUSZ", "KAPUST", "PAPRYK", "SALAT", "BURAK", "BROKUL", "CUKINI", "DYNIA", "POR ", "CZOSNEK", "AWOKADO", "PIECZARK")),
-    ("fruit", ("JABLK", "BANAN", "POMARANCZ", "MANDARYNK", "GRUSZK", "TRUSKAWK", "WINOGRO", "CYTRYNA", "ARBUZ", "BRZOSKWIN", "SLIWK", "MALIN", "JAGOD")),
-    ("sweets", ("CZEKOLAD", "CIASTK", "CIAST", "ZELKI", "CUKIERK", "PRALIN", "BATON", "WAFEL", "PIERNIK")),
-    ("snacks", ("CHIPS", "KRAKERS", "ORZESZ", "PALUSZKI", "PRECEL", "CHRUPK")),
-    ("drinks", ("WODA", "SOK", "COLA", "KAWA", "HERBATA", "NAPOJ", "CAPPUCC", "RED BULL", "PEPSI", "FANTA")),
+    ("meat", ("KURCZ", "WIEPRZ", "WOLOW", "MIELON", "KIELBAS", "KIEL", "SZYNKA", "PAROW", "BOCZEK",
+              "SCHAB", "POLEDW", "INDYK", "MIESO", "GOLONK", "KIET")),
+    ("bakery", ("CHLEB", "TOST", "BULK", "BAGIET", "ROGAL", "PICZYW", "KAJZER", "CHALKA", "PIECZYW")),
+    ("drinks", ("WODA", "SOK", "COLA", "KAWA", "HERBATA", "NAPOJ", "NAPG", "CAPPUCC", "RED BULL",
+                "PEPSI", "FANTA", "SPRITE", "ENERG")),
+    ("vegetables", ("POMIDOR", "OGOREK", "CEBUL", "ZIEMNIAK", "MARCHEW", "PIETRUSZ", "KAPUST", "PAPRYK",
+                    "SALAT", "BURAK", "BROKUL", "CUKINI", "DYNIA", "POR ", "CZOSNEK", "AWOKADO", "PIECZARK")),
+    ("fruit", ("JABLK", "BANAN", "POMARANCZ", "MANDARYNK", "GRUSZK", "TRUSKAWK", "WINOGRO", "CYTRYNA",
+               "ARBUZ", "BRZOSKWIN", "SLIWK", "MALIN", "JAGOD")),
 ]
 
 
@@ -315,7 +331,19 @@ def categorize(name):
 # --- public API -------------------------------------------------------------
 
 def analyze(src):
-    img = load_image(src)
+    raw = src if isinstance(src, (bytes, bytearray)) else Path(src).read_bytes()
+    head = raw[:1024].lstrip()
+    # A fiscal receipt can arrive three ways: the printed photo, the e-paragon JSON, or the fiscal
+    # PDF. The first two carry exact data; the PDF often has no text layer at all.
+    if raw[:5] == b"%PDF-":
+        return analyze_pdf(raw)
+    if head[:1] in (b"{", b"["):
+        return analyze_eparagon(raw)
+    return analyze_image(raw)
+
+
+def analyze_image(raw):
+    img = load_image(raw)
     qr = decode_qr(img)
     lines = run_ocr(img)
     texts = [t for t, _ in lines]
@@ -339,3 +367,153 @@ def analyze(src):
         "items": parse_items(texts),
         "raw_text": text,
     }
+
+
+# --- e-paragon JSON / fiscal PDF ---------------------------------------------
+
+def _grosze(v):
+    """The e-paragon keeps money in grosze (integers)."""
+    try:
+        return round(float(v) / 100.0, 2)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _html_text(html):
+    s = re.sub(r"<[^>]+>", " ", html or "")
+    return re.sub(r"\s+", " ", s.replace("&nbsp;", " ").replace("&quot;", '"')).strip()
+
+
+def analyze_eparagon(raw):
+    """Polish e-paragon: `body[]` with sellLine / discountLine / pack / sumInCurrency."""
+    data = json.loads(raw.decode("utf-8", "replace"))
+    body = [n for n in (data.get("body") or []) if isinstance(n, dict)]
+    items = []
+    last = None
+    for node in body:
+        if "sellLine" in node:
+            s = node["sellLine"] or {}
+            name = re.sub(r"\s+[A-Z]$", "", (s.get("name") or "").strip()).strip()
+            qty = _money_loose(str(s.get("quantity") or "1"))
+            price = _grosze(s.get("total"))
+            if s.get("isStorno"):
+                qty = -qty
+            items.append({"name": name, "qty": qty, "unit": "pcs", "price": price,
+                          "category": categorize(name)})
+            last = len(items) - 1
+        elif "discountLine" in node and last is not None:
+            d = node["discountLine"] or {}
+            if d.get("isDiscount", True):
+                items[last]["price"] = round(max(0.0, items[last]["price"] - _grosze(d.get("value"))), 2)
+        elif "pack" in node:
+            p = node["pack"] or {}
+            name = (p.get("name") or "Opakowanie").strip()
+            qty = _money_loose(str(p.get("quantity") or "1"))
+            items.append({"name": name, "qty": qty, "unit": "pcs", "price": _grosze(p.get("total")),
+                          "category": categorize(name)})
+            last = None
+
+    total = None
+    for node in body:
+        s = node.get("sumInCurrency")
+        if s:
+            total = _grosze(s.get("totalWithPacks") or s.get("fiscalTotal"))
+
+    header_text = ""
+    nip = None
+    stamp = None
+    for h in data.get("header") or []:
+        if not isinstance(h, dict):
+            continue
+        if "headerText" in h:
+            header_text += " " + _html_text((h["headerText"] or {}).get("headerTextLines"))
+        if "headerData" in h:
+            hd = h["headerData"] or {}
+            nip = hd.get("tin") or nip
+            stamp = hd.get("date") or stamp
+    for node in body:
+        if node.get("fiscalFooter"):
+            stamp = node["fiscalFooter"].get("date") or stamp
+
+    day, clock = None, None
+    if stamp:
+        try:
+            from datetime import datetime, timedelta, timezone
+            dt = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+            try:
+                from zoneinfo import ZoneInfo
+                dt = dt.astimezone(ZoneInfo("Europe/Warsaw"))
+            except Exception:
+                # shortcut: no tzdata (bare Windows) → fixed CET; the container has real tzdata,
+                # upgrade only if a receipt ever lands an hour off in summer on a dev machine
+                dt = dt.astimezone(timezone(timedelta(hours=1)))
+            day, clock = dt.date().isoformat(), dt.strftime("%H:%M")
+        except Exception:
+            pass
+
+    name_line = next((li for li in header_text.split("  ") if li.strip()), header_text.strip())
+    text = "\n".join([name_line] + [f"{i['name']} {i['qty']:g} x {i['price']:.2f}" for i in items] +
+                     [f"TOTAL {total:.2f}"] if total is not None else [name_line])
+    return {
+        "ok": True,
+        "store": parse_store(header_text),
+        "nip": nip,
+        "date": day,
+        "time": clock,
+        "total": total,
+        "qr_raw": None,
+        "engine": "eparagon",
+        "confidence": 1.0,
+        "items": items,
+        "raw_text": text,
+    }
+
+
+def analyze_pdf(raw):
+    """Fiscal PDF: use its text layer when there is one, otherwise OCR the embedded page image."""
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        raise ValueError("pypdf missing in the sidecar image")
+    reader = PdfReader(io.BytesIO(raw))
+    text = "\n".join((page.extract_text() or "") for page in reader.pages).strip()
+    if len(text) > 40:
+        lines = [l for l in text.splitlines() if l.strip()]
+        return {
+            "ok": True,
+            "store": parse_store(text),
+            "nip": parse_nip(text),
+            "date": parse_date(text),
+            "time": parse_time(text),
+            "total": parse_total(lines),
+            "qr_raw": None,
+            "engine": "pdf-text",
+            "confidence": 0.9,
+            "items": parse_items(lines),
+            "raw_text": text,
+        }
+    # No text layer: the page is drawn text with a logo image on top, so the embedded image alone
+    # is useless (it is just the header strip). Render the whole page and OCR that.
+    try:
+        import pypdfium2 as pdfium
+    except ImportError:
+        pdfium = None
+    if pdfium is not None:
+        doc = pdfium.PdfDocument(io.BytesIO(raw))
+        page = doc[0]
+        width_pt, height_pt = page.get_size()
+        # Supersample to 2x MAX_SIDE and let `thumbnail` land on MAX_SIDE: a native small render
+        # keeps hairlines the detector drops, while the LANCZOS downscale keeps 6 pt text readable.
+        scale = min(8.0, max(3.0, 2.0 * MAX_SIDE / max(width_pt, height_pt)))
+        got = analyze_image(page.render(scale=scale).to_pil().convert("RGB"))
+        got["engine"] = "pdf-render"
+        return got
+    for page in reader.pages:
+        for image in page.images:
+            try:
+                got = analyze_image(image.data)
+                got["engine"] = "pdf-ocr"
+                return got
+            except Exception:
+                continue
+    raise ValueError("PDF has neither text nor an embedded image")

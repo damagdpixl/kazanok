@@ -62,7 +62,9 @@ Mounts: `./data → /data` (receipt photos, tunnel URL, logs), named volume `coo
 * **Vault write** — merge by normalised item name; manual lines, other sections and the
   `# **Меню:**` block are never touched; read→hash→re-read, refuses on drift (409); temp file +
   fsync + rename; one `.bak` next to the note. Only `🛒Список покупок.md` is ever written.
-* **Receipts** — QR gives store/NIP/date/total; line items come from OCR and are always editable.
+* **Receipts** — three inputs, one parser: a photo (QR gives store/NIP/date/total, line items come
+  from OCR), an e-paragon `.json` (exact items, discounts and deposit), or a fiscal `.pdf` (rendered
+  with pypdfium2 and OCR'd when the page has no text layer). Items are always editable.
   Photos are stored by content hash (the same receipt twice = one row) and pruned after 90 days
   together with their rows; orphan files are swept too.
 * **Nutrition** — computed from a 155-row per-100 g table; unknown ingredients are listed, `None`

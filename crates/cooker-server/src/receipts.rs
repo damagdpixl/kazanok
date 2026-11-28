@@ -23,7 +23,16 @@ pub async fn ingest(state: &AppState, bytes: Vec<u8>, user: i64) -> Result<Value
     }
     let dir = state.cfg.receipts_dir();
     fs::create_dir_all(&dir)?;
-    let path = dir.join(format!("{hash}.jpg"));
+    // Keep the real type: a fiscal receipt may be a photo, an e-paragon JSON or a PDF, and the
+    // sidecar sniffs the content anyway — but a sensible extension makes the folder readable.
+    let ext = if bytes.starts_with(b"%PDF-") {
+        "pdf"
+    } else if matches!(bytes.iter().find(|b| !b.is_ascii_whitespace()), Some(b'{') | Some(b'[')) {
+        "json"
+    } else {
+        "jpg"
+    };
+    let path = dir.join(format!("{hash}.{ext}"));
     fs::write(&path, &bytes)?;
 
     let parsed = match call_ocr(state, &path).await {

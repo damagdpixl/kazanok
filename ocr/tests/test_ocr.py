@@ -192,3 +192,63 @@ def test_normalize_photo_makes_a_card_sized_webp():
     with Image.open(io.BytesIO(out)) as im:
         assert im.size == (640, 480)
         assert im.format == "WEBP"
+
+
+# --- fiscal e-paragon JSON and PDF -------------------------------------------------
+
+FIX = Path(__file__).parent / "fixtures"
+
+
+def test_eparagon_json_imports_exact_numbers():
+    from pipeline import analyze
+
+    got = analyze((FIX / "eparagon_biedronka.json").read_bytes())
+    assert got["engine"] == "eparagon"
+    assert got["store"] == "BIEDRONKA"
+    assert got["nip"] == "7791011327"
+    assert got["date"] == "2026-11-28" and got["time"] == "18:23"
+    assert got["total"] == pytest.approx(128.23)
+    assert len(got["items"]) == 10
+    # discounts are applied to the sell line they follow, so the rows add up to the total
+    assert sum(i["price"] for i in got["items"]) == pytest.approx(got["total"])
+    # the deposit the shop adds is not a product but still a line on the bill
+    assert any("kaucja" in i["name"].lower() for i in got["items"])
+
+
+def test_eparagon_rows_land_in_their_real_categories():
+    from pipeline import analyze
+
+    items = {i["name"]: i["category"] for i in analyze((FIX / "eparagon_biedronka.json").read_bytes())["items"]}
+    assert items["ChipsyPaprykowe150g"] == "snacks"
+    assert items["NapGazPepsiZero1,75l"] == "drinks"
+    assert items["CzekMleNussbOrze100g"] == "sweets"
+    assert items["SosRanchRoleski290g"] == "sauces"
+    assert items["Tost Maślany 500g"] == "bakery"
+    assert items["KiełKraTarcz330 g"] == "meat"
+    assert items["Ser Gouda Świat1kg"] == "dairy"
+    assert items["But Plastik kaucja"] == "other"
+
+
+def test_pdf_without_a_text_layer_is_rasterised_and_ocrd(monkeypatch):
+    import io
+
+    import pipeline
+
+    pytest.importorskip("pypdf")
+    pytest.importorskip("pypdfium2")
+    # Pillow writes the page as a single image and no text layer — the shape of a fiscal PDF
+    buf = io.BytesIO()
+    Image.new("RGB", (220, 589), "white").save(buf, "PDF")
+    seen = {}
+
+    def fake_image(raw):
+        seen["width"] = getattr(raw, "width", None) or len(raw)
+        return {"ok": True, "engine": "ocr", "total": 12.34, "items": [], "store": "X",
+                "date": None, "time": None, "nip": None, "qr_raw": None,
+                "confidence": 0.5, "raw_text": ""}
+
+    monkeypatch.setattr(pipeline, "analyze_image", fake_image)
+    got = pipeline.analyze(buf.getvalue())
+    assert got["engine"] == "pdf-render"
+    assert got["total"] == 12.34
+    assert seen["width"] > 200  # the page was rasterised at a supersampled scale

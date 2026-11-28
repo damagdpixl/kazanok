@@ -129,7 +129,7 @@ All routes under `/api`, JSON, bearer auth except `/api/auth`. Token via `Author
 | GET | `/api/shopping` | current list (generated + manual items, with done flags) |
 | POST | `/api/shopping/generate` | `{dates:[...]}` → aggregated list, pantry excluded |
 | PATCH | `/api/shopping/{id}` | `{done:bool}`, `{qty:..}`, `{name:..}` |
-| POST | `/api/shopping/sync` | writes `🛒Список покупок.md`; requires `{confirm:true}`. **Merge by item name** (owner decision 2026-11-28): existing line updated/marked, new line appended, manual notes and the `# **Меню:**` block never touched. Merge by item name; never rewrite the whole block |
+| POST | ~~`/api/shopping/sync`~~ | **Removed 2026-11-29** (owner: «вырезать совсем») — the database is the only store; the note merge, `infra/vault_*.sh` and the `cooker-vault-pull` task are gone. Historical contract: writes `🛒Список покупок.md`; requires `{confirm:true}`; merge by item name |
 | GET/POST/DELETE | `/api/pantry` | pantry items |
 | POST | `/api/receipts` | multipart photo → OCR draft, returns receipt draft |
 | GET | `/api/receipts?month=YYYY-MM` | receipts + items |

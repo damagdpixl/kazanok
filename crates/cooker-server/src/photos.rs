@@ -123,10 +123,6 @@ pub fn delete(db: &Db, cfg: &Config, slug: &str, id: i64) -> Result<bool> {
 }
 
 /// The photo to show for a recipe: primary first, then newest.
-pub fn primary_for(db: &Db, slug: &str) -> Result<Option<String>> {
-    Ok(primary_with_id(db, slug)?.0)
-}
-
 /// Same lookup, but also returns the row id so the client can delete that exact photo.
 pub fn primary_with_id(db: &Db, slug: &str) -> Result<(Option<String>, Option<i64>)> {
     db.with(|c| {

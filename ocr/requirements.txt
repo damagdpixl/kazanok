@@ -5,6 +5,11 @@ opencv-python==5.1.0.95
 pillow==13.0.0
 rapidocr-onnxruntime==1.2.3
 zxing-cpp==3.2.0.post1
+# Fiscal PDF receipts have no text layer in one common variant; pypdf pulls the embedded page
+# image so the same RapidOCR pass can read it. Pure python, ~300 KB.
+pypdf==6.1.1
+# Page rasteriser for fiscal PDFs whose text is drawn as paths (Apache-2.0/BSD, wheel only).
+pypdfium2==5.15.2
 
 # Tests only
 pytest==9.2.0

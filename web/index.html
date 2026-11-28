@@ -1780,7 +1780,9 @@ document.addEventListener('scroll', () => {
 }, { passive: true });
 
 /* ---------- mock data ---------- */
-const CATS = ['Овочі', 'Молочне', 'М’ясо', 'Бакалія', 'Хліб', 'Інше'];
+let CATS = ['🥬 Овочі', '🍎 Фрукти', '🥛 Молочне', '🥩 М’ясо', '🐟 Риба', '🍞 Хліб', '🍝 Бакалія',
+  '🥤 Напої', '🍫 Солодке', '🥨 Снеки', '🧊 Заморозка', '🥫 Соуси', '🍷 Алкоголь',
+  '🧴 Гігієна', '🧻 Побутове', '📦 Інше'];   // replaced by bootstrap.categories on load
 
 function R(slug, title, emoji, kind, time_min, servings, ings, steps, nutrition) {
   return {
@@ -2036,7 +2038,6 @@ async function demoApi(path, opts) {
     return MOCK.shopping;
   }
   if (route === '/api/shopping/generate') return generateShopping();
-  if (route === '/api/shopping/sync') return { ok: true, items: MOCK.shopping.length, file: '00 Cooking/🛒Список покупок.md' };
   if (route.startsWith('/api/shopping/') && method === 'PATCH') {
     const id = route.split('/').pop();
     const item = MOCK.shopping.find(x => String(x.id) === id);
@@ -2233,6 +2234,7 @@ async function load() {
     api('/api/receipts?month=' + monthKey())
   ]);
   state.recipes = boot.recipes || [];
+  if (Array.isArray(boot.categories) && boot.categories.length) CATS = boot.categories;
   state.plan = boot.plan || [];
   state.shopping = boot.shopping || [];
   state.pantry = boot.pantry || [];
@@ -2740,28 +2742,7 @@ function renderShopping() {
     });
   };
 
-  const sync = h('button', { class: 'tool', type: 'button' },
-    h('span', { class: 'ico', 'aria-hidden': 'true' }, '📄'),
-    h('span', {}, 'Синхронізувати з vault'),
-    h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'));
-  sync.onclick = () => {
-    confirmSheet(
-      'Записати список у vault?',
-      [
-        'У 00 Cooking/🛒Список покупок.md оновляться рядки з тими самими продуктами і додадуться нові — на свої місця в розділах.',
-        'Нічого не видаляється: твої власні рядки, коментарі та блок «# **Меню:**» залишаються як є. Продукти з комори пропускаються.',
-        'Перед записом поруч збережеться копія старого файлу (🛒Список покупок.md.bak). Інші файли vault не змінюються.'
-      ],
-      'Записати у vault',
-      async () => {
-        const res = await api('/api/shopping/sync', { method: 'POST', body: { confirm: true } });
-        note('success');
-        toast('Vault оновлено: додано ' + (res.added || 0) + ', оновлено ' + (res.updated || 0) + ' із ' + (res.items || total));
-      }
-    );
-  };
-
-  wrap.append(h('div', { class: 'card tools' }, gen, sync));
+  wrap.append(h('div', { class: 'card tools' }, gen));   // vault sync was removed: the DB is the only store
 
   const input = h('input', { class: 'input', type: 'text', placeholder: 'Додати продукт…', 'aria-label': 'Новий продукт' });
   const form = h('form', { class: 'add-form' }, input,
@@ -2805,14 +2786,14 @@ function renderReceipts() {
   const n = state.receipts.length;
   wrap.append(pageHead('Чеки', MONTHS_NOM[today.getMonth()] + ' · ' + n + ' ' + pl(n, ['чек', 'чеки', 'чеків'])));
 
-  const file = h('input', { class: 'sr-only', type: 'file', accept: 'image/*', capture: 'environment', 'aria-hidden': 'true', tabindex: '-1' });
+  const file = h('input', { class: 'sr-only', type: 'file', accept: 'image/*,.pdf,application/pdf,.json,application/json', 'aria-hidden': 'true', tabindex: '-1' });
   file.addEventListener('change', () => {
     uploadReceipt(file.files[0]);
     file.value = '';
   });
   const capture = h('button', { class: 'card capture', type: 'button' },
     h('span', { class: 'cap-ico', 'aria-hidden': 'true' }, '📷'),
-    h('div', {}, h('b', {}, 'Сфотографувати чек'), h('span', { class: 'sub' }, 'Камера або галерея · JPG, PNG')),
+    h('div', {}, h('b', {}, 'Додати чек'), h('span', { class: 'sub' }, 'Фото · e-paragon .json · фіскальний .pdf')),
     h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'));
   capture.onclick = () => file.click();
   wrap.append(capture, file);
