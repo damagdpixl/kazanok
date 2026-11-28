@@ -162,16 +162,31 @@ def _money_loose(tok):
     return float(tok.replace(",", ".").replace(" ", ""))
 
 
+def _unit_and_qty(qty, line_total):
+    """The app multiplies price by qty, so a weighed line (2.24 kg) keeps the line value and qty 1.
+
+    Rounding a unit price to grosze drifts the bill by a cent or two; integer quantities are exact.
+    """
+    q = qty or 1
+    if abs(q - round(q)) > 0.01:
+        return 1.0, round(line_total, 2)
+    # 3 decimals: 19,98 / 4 = 4,995 and rounding that to grosze overshoots the bill by 2 gr
+    return q, round(line_total / q, 3)
+
+
 def _flush(pending, items):
     if not pending:
         return
-    price = pending.get("net")
-    if price is None:
-        price = pending["price"] - pending["disc"] if pending.get("disc") else pending["price"]
+    total = pending.get("net")
+    if total is None:
+        total = pending["price"] - pending["disc"] if pending.get("disc") else pending["price"]
     name = pending["name"]
-    if sum(c.isalpha() for c in name) >= 3 and 0 < price < 10000:
-        items.append({"name": name, "qty": pending["qty"], "unit": "pcs",
-                      "price": round(price, 2), "category": categorize(name)})
+    # The app stores the unit price everywhere and multiplies by qty (receipts.rs, stats, editing),
+    # so a line total has to be divided once, here, instead of at every reader.
+    qty, unit = _unit_and_qty(pending["qty"], total)
+    if sum(c.isalpha() for c in name) >= 3 and 0 < total < 10000:
+        items.append({"name": name, "qty": qty, "unit": "pcs",
+                      "price": unit, "category": categorize(name)})
 
 
 def parse_items(lines):
@@ -395,23 +410,26 @@ def analyze_eparagon(raw):
             s = node["sellLine"] or {}
             name = re.sub(r"\s+[A-Z]$", "", (s.get("name") or "").strip()).strip()
             qty = _money_loose(str(s.get("quantity") or "1"))
-            price = _grosze(s.get("total"))
             if s.get("isStorno"):
                 qty = -qty
-            items.append({"name": name, "qty": qty, "unit": "pcs", "price": price,
-                          "category": categorize(name)})
+            items.append({"name": name, "qty": qty, "unit": "pcs", "_line": _grosze(s.get("total")),
+                          "_disc": 0.0, "price": 0.0, "category": categorize(name)})
             last = len(items) - 1
         elif "discountLine" in node and last is not None:
             d = node["discountLine"] or {}
             if d.get("isDiscount", True):
-                items[last]["price"] = round(max(0.0, items[last]["price"] - _grosze(d.get("value"))), 2)
+                items[last]["_disc"] += _grosze(d.get("value"))
         elif "pack" in node:
             p = node["pack"] or {}
             name = (p.get("name") or "Opakowanie").strip()
             qty = _money_loose(str(p.get("quantity") or "1"))
-            items.append({"name": name, "qty": qty, "unit": "pcs", "price": _grosze(p.get("total")),
-                          "category": categorize(name)})
+            items.append({"name": name, "qty": qty, "unit": "pcs", "_line": _grosze(p.get("total")),
+                          "_disc": 0.0, "price": 0.0, "category": categorize(name)})
             last = None
+
+    # `total` in an e-paragon is the line value; every reader in the app multiplies price by qty.
+    for it in items:
+        it["qty"], it["price"] = _unit_and_qty(it["qty"], max(0.0, it.pop("_line") - it.pop("_disc")))
 
     total = None
     for node in body:

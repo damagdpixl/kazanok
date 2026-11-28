@@ -209,8 +209,8 @@ def test_eparagon_json_imports_exact_numbers():
     assert got["date"] == "2026-11-28" and got["time"] == "18:23"
     assert got["total"] == pytest.approx(128.23)
     assert len(got["items"]) == 10
-    # discounts are applied to the sell line they follow, so the rows add up to the total
-    assert sum(i["price"] for i in got["items"]) == pytest.approx(got["total"])
+    # price is the unit price (the app multiplies by qty), and discounts land on their own line
+    assert sum(i["price"] * i["qty"] for i in got["items"]) == pytest.approx(got["total"], abs=0.005)
     # the deposit the shop adds is not a product but still a line on the bill
     assert any("kaucja" in i["name"].lower() for i in got["items"])
 
