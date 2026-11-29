@@ -140,7 +140,10 @@ pub fn now() -> String {
 
 /// Forward-only migrations, one file per `user_version`. Each step and its version bump commit
 /// together, so a failed step leaves both the schema and the version untouched.
-const MIGRATIONS: &[&str] = &[include_str!("../../../infra/migrations/0001_multi_user.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../../../infra/migrations/0001_multi_user.sql"),
+    include_str!("../../../infra/migrations/0002_sessions_snapshots.sql"),
+];
 
 fn migrate(conn: &Connection) -> Result<()> {
     let mut version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
@@ -206,7 +209,13 @@ mod tests {
                     [],
                 )?;
                 let v: i64 = c.pragma_query_value(None, "user_version", |r| r.get(0))?;
-                assert_eq!(v, 1);
+                assert_eq!(v, 2);
+                assert!(c
+                    .query_row("SELECT 1 FROM sessions LIMIT 1", [], |r| r.get::<_, i64>(0))
+                    .is_err(), "sessions table exists but is empty");
+                assert!(c
+                    .query_row("SELECT 1 FROM snapshots LIMIT 1", [], |r| r.get::<_, i64>(0))
+                    .is_err(), "snapshots table exists but is empty");
                 Ok(())
             })
             .unwrap();
@@ -215,7 +224,7 @@ mod tests {
         let db = Db::open(&path).unwrap();
         db.with(|c| {
             let v: i64 = c.pragma_query_value(None, "user_version", |r| r.get(0))?;
-            assert_eq!(v, 1);
+            assert_eq!(v, 2);
             assert_eq!(
                 c.query_row("SELECT COUNT(*) FROM plan", [], |r| r.get::<_, i64>(0))?,
                 2

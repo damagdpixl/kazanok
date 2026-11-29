@@ -9,6 +9,7 @@ mod db;
 mod labels;
 mod photos;
 mod receipts;
+mod snapshot;
 mod vault;
 
 use std::sync::Arc;
@@ -22,6 +23,7 @@ pub struct AppState {
     pub cfg: config::Config,
     pub http: reqwest::Client,
     pub secret: Vec<u8>,
+    pub login: auth::LoginLimiter,
 }
 
 /// Minimal `.env` reader for local runs; the container gets real env vars from compose.
@@ -78,6 +80,7 @@ async fn main() -> Result<()> {
         cfg,
         http,
         secret,
+        login: auth::LoginLimiter::default(),
     });
 
     match vault::refresh(&state.db, &state.cfg.recipes_dir) {

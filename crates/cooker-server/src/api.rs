@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 
 use crate::db::{now, today, Db};
 use crate::labels::{canonical_ua, ua_category};
-use crate::{auth, labels, photos, receipts, vault, AppState};
+use crate::{auth, labels, photos, receipts, snapshot, vault, AppState};
 
 pub type St = Arc<AppState>;
 
@@ -24,7 +24,7 @@ const INDEX_HTML: &str = include_str!("../../../web/index.html");
 #[derive(Clone, Copy)]
 pub struct UserId(pub i64);
 
-pub struct ApiErr(pub StatusCode, String);
+pub struct ApiErr(pub StatusCode, pub String);
 
 impl IntoResponse for ApiErr {
     fn into_response(self) -> Response {
@@ -59,6 +59,8 @@ pub fn router(state: St) -> Router {
         .route("/api/health", get(health))
         .route("/api/auth", post(auth_init))
         .route("/api/auth/dev", post(auth_dev))
+        .route("/api/auth/login", post(auth_login))
+        .route("/api/auth/logout", post(auth_logout))
         .route("/assets/{*path}", get(asset))
         .route("/photos/{*name}", get(photo_file))
         .route("/api/diag", post(diag));
@@ -74,6 +76,13 @@ pub fn router(state: St) -> Router {
         .route("/api/pantry", get(pantry_get).post(pantry_add))
         .route("/api/pantry/{id}", delete(pantry_del))
         .route("/api/receipts", get(receipts_get).post(receipts_post))
+        .route("/api/receipts/{id}/photo", get(receipt_photo))
+        .route(
+            "/api/snapshot",
+            post(snapshot::create).layer(DefaultBodyLimit::max(snapshot::MAX_BODY)),
+        )
+        .route("/api/snapshot/latest", get(snapshot::latest))
+        .route("/api/snapshot/list", get(snapshot::list))
         .route("/api/recipes/{slug}/photo", post(recipe_photo_post))
         .route("/api/recipes/{slug}/photo/{id}", delete(recipe_photo_delete))
         .route(
@@ -199,23 +208,173 @@ async fn auth_dev(State(st): State<St>, Json(body): Json<Value>) -> Result<Json<
     }
 }
 
+fn bearer(headers: &axum::http::HeaderMap) -> Option<&str> {
+    headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .map(|v| v.trim())
+}
+
+/// A valid hash of random bytes, verified when the email is unknown: a miss costs the same
+/// Argon2id work as a wrong password, so timing does not reveal which accounts exist.
+fn dummy_hash() -> &'static str {
+    static DUMMY: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    DUMMY.get_or_init(|| {
+        use argon2::PasswordHasher;
+        let mut secret = [0u8; 32];
+        rand::RngCore::fill_bytes(&mut rand::rng(), &mut secret);
+        let salt = argon2::password_hash::SaltString::encode_b64(&[9u8; 16]).unwrap();
+        let params = argon2::Params::new(19456, 2, 1, None).unwrap();
+        argon2::Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params)
+            .hash_password(&secret, &salt)
+            .unwrap()
+            .to_string()
+    })
+}
+
+/// Password login for a device: argon2id verify off the async thread, then a session token.
+async fn auth_login(
+    State(st): State<St>,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, ApiErr> {
+    let email = body
+        .get("email")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_lowercase();
+    let password = body.get("password").and_then(|v| v.as_str()).unwrap_or("");
+    let device = body
+        .get("device")
+        .and_then(|v| v.as_str())
+        .map(|d| d.chars().take(64).collect::<String>());
+    if email.is_empty() || password.is_empty() {
+        return Err(ApiErr(StatusCode::UNAUTHORIZED, "invalid credentials".into()));
+    }
+    if !st.login.allow(&email) {
+        return Err(ApiErr(
+            StatusCode::TOO_MANY_REQUESTS,
+            "too many attempts, try again later".into(),
+        ));
+    }
+
+    let row: Option<(i64, Option<String>, Option<String>)> = st.db.with(|c| {
+        c.query_row(
+            "SELECT id, name, pass_hash FROM users WHERE email = ?1",
+            [&email],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .map(Some)
+        .or_else(|e| match e {
+            rusqlite::Error::QueryReturnedNoRows => Ok(None),
+            other => Err(other),
+        })
+    })?;
+
+    let known = row.as_ref().map(|r| r.2.is_some()).unwrap_or(false);
+    let stored = row
+        .as_ref()
+        .and_then(|r| r.2.clone())
+        .unwrap_or_else(|| dummy_hash().to_string());
+    let password = password.to_string();
+    let ok = tokio::task::spawn_blocking(move || {
+        use argon2::PasswordVerifier;
+        argon2::PasswordHash::new(&stored)
+            .map(|p| argon2::Argon2::default().verify_password(password.as_bytes(), &p).is_ok())
+            .unwrap_or(false)
+    })
+    .await
+    .unwrap_or(false);
+    let Some((id, name, _)) = row.filter(|_| known && ok) else {
+        st.login.fail(&email);
+        return Err(ApiErr(StatusCode::UNAUTHORIZED, "invalid credentials".into()));
+    };
+
+    let token = auth::new_token();
+    let token_hash = auth::token_hash(&token);
+    st.db.with(|c| {
+        c.execute(
+            "INSERT INTO sessions (token_hash, user_id, device, created_at, last_seen)
+             VALUES (?1,?2,?3,?4,?4)",
+            rusqlite::params![token_hash, id, device, now()],
+        )?;
+        Ok(())
+    })?;
+    Ok(Json(json!({
+        "token": token,
+        "user": { "id": id, "email": email, "name": name },
+    })))
+}
+
+/// Revokes the presented session, if any. Always 200: the client cannot learn whether the
+/// token existed, and a retried logout is harmless.
+async fn auth_logout(State(st): State<St>, headers: axum::http::HeaderMap) -> Json<Value> {
+    if let Some(token) = bearer(&headers) {
+        let hash = auth::token_hash(token);
+        let _ = st.db.with(|c| {
+            c.execute(
+                "UPDATE sessions SET revoked_at = ?1 WHERE token_hash = ?2 AND revoked_at IS NULL",
+                rusqlite::params![now(), hash],
+            )
+            .map(|_| ())
+        });
+    }
+    Json(json!({ "ok": true }))
+}
+
+/// A live session token's user; `last_seen` is refreshed at most once an hour.
+fn session_user(st: &St, token: &str) -> Option<i64> {
+    let hash = auth::token_hash(token);
+    let row: Option<(i64, String)> = st
+        .db
+        .with(|c| {
+            c.query_row(
+                "SELECT user_id, last_seen FROM sessions
+                 WHERE token_hash = ?1 AND revoked_at IS NULL",
+                [&hash],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .map(Some)
+            .or_else(|e| match e {
+                rusqlite::Error::QueryReturnedNoRows => Ok(None),
+                other => Err(other),
+            })
+        })
+        .ok()?;
+    let (uid, last_seen) = row?;
+    let stale = chrono::DateTime::parse_from_rfc3339(&last_seen)
+        .map(|t| chrono::Utc::now().signed_duration_since(t).num_seconds() >= 3600)
+        .unwrap_or(true);
+    if stale {
+        let _ = st.db.with(|c| {
+            c.execute(
+                "UPDATE sessions SET last_seen = ?1 WHERE token_hash = ?2",
+                rusqlite::params![now(), hash],
+            )
+            .map(|_| ())
+        });
+    }
+    Some(uid)
+}
+
 async fn require_auth(
     State(st): State<St>,
     mut req: Request<axum::body::Body>,
     next: Next,
 ) -> Result<Response, ApiErr> {
-    let raw_bearer = req
-        .headers()
-        .get(header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.strip_prefix("Bearer "))
-        .map(|v| v.trim());
+    let raw_bearer = bearer(req.headers());
     // Console-style admin token: the configured key is itself a valid bearer, so a link or a
     // script needs no exchange step. shortcut: plain compare; make it constant-time if this key
     // ever becomes a user-typed password.
     let admin = raw_bearer.filter(|v| st.cfg.dev_key.as_deref() == Some(*v));
-    let bearer = raw_bearer.and_then(|v| auth::verify_token(&st.secret, v));
-    let dev = if bearer.is_none() && !st.cfg.prod {
+    let mut uid = admin.map(|_| st.cfg.owner_id);
+    if uid.is_none() {
+        if let Some(v) = raw_bearer {
+            uid = auth::verify_token(&st.secret, v).or_else(|| session_user(&st, v));
+        }
+    }
+    let dev = if uid.is_none() && !st.cfg.prod {
         match &st.cfg.dev_key {
             Some(k)
                 if req.headers().get("x-dev-key").and_then(|v| v.to_str().ok())
@@ -228,9 +387,7 @@ async fn require_auth(
     } else {
         None
     };
-    let uid = admin
-        .map(|_| st.cfg.owner_id)
-        .or(bearer)
+    let uid = uid
         .or(dev)
         .ok_or(ApiErr(StatusCode::UNAUTHORIZED, "auth required".into()))?;
     if !st.db.user_exists(uid)? {
@@ -813,6 +970,53 @@ async fn receipts_delete(
     Ok(Json(json!({"ok": ok})))
 }
 
+/// Receipt photos are private: same bytes as before, but behind the session and never cached.
+/// The file lives under `<data>/receipts`, so the public `/photos/*` route never serves it.
+async fn receipt_photo(
+    State(st): State<St>,
+    Extension(uid): Extension<UserId>,
+    Path(id): Path<i64>,
+) -> Response {
+    let photo = st
+        .db
+        .with(|c| {
+            c.query_row(
+                "SELECT photo FROM receipts WHERE user_id = ?1 AND id = ?2",
+                rusqlite::params![uid.0, id],
+                |r| r.get::<_, Option<String>>(0),
+            )
+            .map(Some)
+            .or_else(|e| match e {
+                rusqlite::Error::QueryReturnedNoRows => Ok(None),
+                other => Err(other),
+            })
+        })
+        .ok()
+        .flatten()
+        .flatten();
+    let Some(path) = photo else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Ok(bytes) = tokio::fs::read(&path).await else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let mime = match std::path::Path::new(&path).extension().and_then(|e| e.to_str()) {
+        Some("pdf") => "application/pdf",
+        Some("json") => "application/json",
+        Some("png") => "image/png",
+        Some("webp") => "image/webp",
+        _ => "image/jpeg",
+    };
+    (
+        [
+            (header::CONTENT_TYPE, mime),
+            (header::CACHE_CONTROL, "private, no-store"),
+        ],
+        bytes,
+    )
+        .into_response()
+}
+
 // ---------------------------------------------------------------- stats
 
 async fn stats(
@@ -860,4 +1064,330 @@ async fn stats(
         "by_category": by_category,
         "by_store": by_store,
     })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::{to_bytes, Body};
+    use axum::http::HeaderMap;
+    use tower::ServiceExt;
+
+    /// A fresh database + data dir per test, with the owner seeded exactly like main.rs does.
+    fn harness() -> (St, std::path::PathBuf) {
+        static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "cooker-api-test-{}-{}-{}",
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap(),
+            SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfg = crate::config::Config {
+            bot_token: None,
+            bot_username: "test".into(),
+            owner_id: 7,
+            vault: dir.clone(),
+            recipes_dir: dir.join("recipes"),
+            data_dir: dir.clone(),
+            db_path: dir.join("cooker.db"),
+            ocr_url: "http://127.0.0.1:1".into(),
+            dev_key: Some("test-dev-key".into()),
+            owner_email: None,
+            owner_password: None,
+            prod: false,
+            host: "127.0.0.1".into(),
+            port: 0,
+            assets_dir: dir.join("assets"),
+        };
+        let db = Db::open(&cfg.db_path).unwrap();
+        db.ensure_owner(7).unwrap();
+        db.seed_owner_password(7, Some("owner@example.com"), Some("pw"))
+            .unwrap();
+        let st = Arc::new(AppState {
+            db,
+            cfg,
+            http: reqwest::Client::new(),
+            secret: b"test-secret".to_vec(),
+            login: Default::default(),
+        });
+        (st, dir)
+    }
+
+    fn cleanup(dir: &std::path::Path) {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    async fn send(
+        app: &Router,
+        method: &str,
+        uri: &str,
+        token: Option<&str>,
+        json: Option<Value>,
+        raw: Option<Vec<u8>>,
+    ) -> (StatusCode, HeaderMap, Vec<u8>) {
+        let mut b = Request::builder().method(method).uri(uri);
+        if let Some(t) = token {
+            b = b.header(header::AUTHORIZATION, format!("Bearer {t}"));
+        }
+        let body = match (json, raw) {
+            (Some(v), _) => {
+                b = b.header(header::CONTENT_TYPE, "application/json");
+                Body::from(v.to_string())
+            }
+            (_, Some(bytes)) => Body::from(bytes),
+            _ => Body::empty(),
+        };
+        let resp = app.clone().oneshot(b.body(body).unwrap()).await.unwrap();
+        let status = resp.status();
+        let headers = resp.headers().clone();
+        let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap().to_vec();
+        (status, headers, bytes)
+    }
+
+    async fn login(app: &Router) -> String {
+        let (s, _, b) = send(
+            app,
+            "POST",
+            "/api/auth/login",
+            None,
+            Some(json!({"email": "owner@example.com", "password": "pw"})),
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK);
+        serde_json::from_slice::<Value>(&b).unwrap()["token"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    }
+
+    #[tokio::test]
+    async fn login_ok_bad_password_and_rate_limit() {
+        let (st, dir) = harness();
+        let app = router(st.clone());
+
+        let token = login(&app).await;
+        assert_eq!(token.len(), 64, "32 random bytes as hex");
+
+        let bad = json!({"email": "owner@example.com", "password": "wrong"});
+        let (s, _, b) = send(&app, "POST", "/api/auth/login", None, Some(bad.clone()), None).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED);
+        let text = String::from_utf8_lossy(&b);
+        assert!(text.contains("invalid credentials"), "{text}");
+        assert!(!text.contains("wrong"), "no echo of the submitted password");
+
+        for _ in 0..4 {
+            let (s, _, _) = send(&app, "POST", "/api/auth/login", None, Some(bad.clone()), None).await;
+            assert_eq!(s, StatusCode::UNAUTHORIZED);
+        }
+        let (s, _, _) = send(
+            &app,
+            "POST",
+            "/api/auth/login",
+            None,
+            Some(json!({"email": "owner@example.com", "password": "pw"})),
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::TOO_MANY_REQUESTS, "five failures lock the email");
+        assert!(!st.login.allow("owner@example.com"));
+        drop(app);
+        cleanup(&dir);
+    }
+
+    #[tokio::test]
+    async fn logout_revokes_the_session_but_the_dev_key_still_works() {
+        let (st, dir) = harness();
+        let app = router(st.clone());
+
+        let token = login(&app).await;
+        let (s, _, _) = send(&app, "GET", "/api/bootstrap", Some(&token), None, None).await;
+        assert_eq!(s, StatusCode::OK);
+
+        // last_seen is refreshed at most hourly: backdate it, one request moves it, the next does not.
+        let hash = auth::token_hash(&token);
+        let backdated = (chrono::Local::now() - chrono::Duration::hours(2)).to_rfc3339();
+        st.db
+            .with(|c| {
+                c.execute(
+                    "UPDATE sessions SET last_seen = ?1 WHERE token_hash = ?2",
+                    rusqlite::params![backdated, hash],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let (s, _, _) = send(&app, "GET", "/api/bootstrap", Some(&token), None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        let seen: String = st
+            .db
+            .with(|c| {
+                c.query_row(
+                    "SELECT last_seen FROM sessions WHERE token_hash = ?1",
+                    [&hash],
+                    |r| r.get(0),
+                )
+            })
+            .unwrap();
+        assert_ne!(seen, backdated, "stale last_seen is refreshed");
+        let (s, _, _) = send(&app, "GET", "/api/bootstrap", Some(&token), None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        let seen_again: String = st
+            .db
+            .with(|c| {
+                c.query_row(
+                    "SELECT last_seen FROM sessions WHERE token_hash = ?1",
+                    [&hash],
+                    |r| r.get(0),
+                )
+            })
+            .unwrap();
+        assert_eq!(seen, seen_again, "a fresh last_seen is left alone");
+
+        let (s, _, _) = send(&app, "GET", "/api/bootstrap", Some("test-dev-key"), None, None).await;
+        assert_eq!(s, StatusCode::OK, "COOKER_DEV_KEY stays a usable bearer");
+
+        let (s, _, _) = send(&app, "POST", "/api/auth/logout", Some(&token), None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        let (s, _, _) = send(&app, "GET", "/api/bootstrap", Some(&token), None, None).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED, "revoked token is dead");
+        drop(app);
+        cleanup(&dir);
+    }
+
+    fn gz(bytes: &[u8]) -> Vec<u8> {
+        use std::io::Write;
+        let mut e = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        e.write_all(bytes).unwrap();
+        e.finish().unwrap()
+    }
+
+    #[tokio::test]
+    async fn snapshot_roundtrip_and_retention() {
+        let (st, dir) = harness();
+        let app = router(st);
+        let token = login(&app).await;
+
+        let first = json!({"version": 1, "recipes": [], "note": "first"});
+        let (s, _, _) = send(&app, "POST", "/api/snapshot", Some(&token), Some(first.clone()), None).await;
+        assert_eq!(s, StatusCode::OK);
+
+        let (s, h, b) = send(&app, "GET", "/api/snapshot/latest", Some(&token), None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(h.get(header::CONTENT_TYPE).unwrap(), "application/json");
+        assert_eq!(h.get(header::CACHE_CONTROL).unwrap(), "no-store");
+        assert_eq!(serde_json::from_slice::<Value>(&b).unwrap(), first);
+
+        // gzip upload is stored as .gz and served as plain JSON
+        let second = json!({"n": 2});
+        let (s, _, _) = send(
+            &app,
+            "POST",
+            "/api/snapshot",
+            Some(&token),
+            None,
+            Some(gz(second.to_string().as_bytes())),
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK);
+        let (s, _, b) = send(&app, "GET", "/api/snapshot/latest", Some(&token), None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(serde_json::from_slice::<Value>(&b).unwrap(), second);
+
+        for n in 3..=4 {
+            let (s, _, _) = send(&app, "POST", "/api/snapshot", Some(&token), Some(json!({"n": n})), None).await;
+            assert_eq!(s, StatusCode::OK);
+        }
+        let (s, _, b) = send(&app, "GET", "/api/snapshot/list", Some(&token), None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        let list: Vec<Value> = serde_json::from_slice(&b).unwrap();
+        assert_eq!(list.len(), 3);
+        assert_eq!(
+            list[0]["bytes"].as_u64().unwrap(),
+            json!({"n": 4}).to_string().len() as u64
+        );
+
+        let files = std::fs::read_dir(dir.join("snapshots").join("7"))
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .count();
+        assert_eq!(files, 3, "only the newest three files stay on disk");
+        drop(app);
+        cleanup(&dir);
+    }
+
+    #[test]
+    fn photo_store_uses_full_hash_and_delete_keeps_shared_blob() {
+        let (st, dir) = harness();
+        st.db
+            .with(|c| {
+                c.execute(
+                    "INSERT INTO recipes (slug,title,kind,json,parsed_at) VALUES
+                       ('r1','R1','dish','{}','x'), ('r2','R2','dish','{}','x')",
+                    [],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+
+        let row = photos::store(&st.db, &st.cfg, "r1", b"same-bytes", 7).unwrap();
+        let url = row["photo"].as_str().unwrap().to_string();
+        let name = url.rsplit('/').next().unwrap().to_string();
+        assert_eq!(name.len(), 64 + 5, "full sha256 hex plus .webp");
+
+        let row2 = photos::store(&st.db, &st.cfg, "r2", b"same-bytes", 7).unwrap();
+        assert_eq!(row2["photo"], url, "identical bytes share one blob");
+
+        assert!(photos::delete(
+            &st.db,
+            &st.cfg,
+            "r1",
+            row["id"].as_i64().unwrap()
+        )
+        .unwrap());
+        assert!(
+            photos::photos_dir(&st.cfg).join(&name).exists(),
+            "another row still points at the blob"
+        );
+        assert!(photos::delete(
+            &st.db,
+            &st.cfg,
+            "r2",
+            row2["id"].as_i64().unwrap()
+        )
+        .unwrap());
+        assert!(!photos::photos_dir(&st.cfg).join(&name).exists(), "last row unlinks");
+        cleanup(&dir);
+    }
+
+    #[tokio::test]
+    async fn receipt_photo_requires_a_bearer() {
+        let (st, dir) = harness();
+        let app = router(st.clone());
+        let photo = dir.join("receipts").join("test.jpg");
+        std::fs::create_dir_all(photo.parent().unwrap()).unwrap();
+        std::fs::write(&photo, b"jpeg-bytes").unwrap();
+        st.db
+            .with(|c| {
+                c.execute(
+                    "INSERT INTO receipts (id,user_id,store,day,total,currency,photo,created_at,updated_at)
+                     VALUES (1,7,'Shop','2026-11-01',10.0,'PLN',?1,'x','x')",
+                    [photo.to_string_lossy().to_string()],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+
+        let (s, _, _) = send(&app, "GET", "/api/receipts/1/photo", None, None, None).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED);
+
+        let token = login(&app).await;
+        let (s, h, b) = send(&app, "GET", "/api/receipts/1/photo", Some(&token), None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(h.get(header::CONTENT_TYPE).unwrap(), "image/jpeg");
+        assert_eq!(h.get(header::CACHE_CONTROL).unwrap(), "private, no-store");
+        assert_eq!(b, b"jpeg-bytes");
+        drop(app);
+        cleanup(&dir);
+    }
 }

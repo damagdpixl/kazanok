@@ -5,6 +5,9 @@
 
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
+use std::collections::HashMap;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 fn hmac_bytes(key: &[u8], msg: &[u8]) -> Vec<u8> {
     let mut mac = Hmac::<Sha256>::new_from_slice(key).expect("hmac accepts any key length");
@@ -104,6 +107,64 @@ pub fn verify_token(secret: &[u8], token: &str) -> Option<i64> {
     Some(uid)
 }
 
+/// A device session token: 32 random bytes, shown once to the client.
+pub fn new_token() -> String {
+    let mut buf = [0u8; 32];
+    rand::RngCore::fill_bytes(&mut rand::rng(), &mut buf);
+    hex::encode(buf)
+}
+
+/// What the `sessions` table stores; the token itself is never written down.
+pub fn token_hash(token: &str) -> String {
+    use sha2::Digest;
+    hex::encode(Sha256::digest(token.as_bytes()))
+}
+
+const LOGIN_LIMIT: usize = 5;
+const LOGIN_WINDOW: Duration = Duration::from_secs(15 * 60);
+
+/// Failed password logins per email, in memory: a restart forgives every lockout.
+/// shortcut: per-process state, move to the `settings` table if the server ever runs twice.
+#[derive(Default)]
+pub struct LoginLimiter {
+    failures: Mutex<HashMap<String, Vec<Instant>>>,
+}
+
+impl LoginLimiter {
+    /// False when this email already burned its five failures inside the window.
+    pub fn allow(&self, email: &str) -> bool {
+        let mut map = self.failures.lock().unwrap();
+        let now = Instant::now();
+        if map.len() > 1024 {
+            // an attacker with a list of emails must not grow the map forever
+            map.retain(|_, v| {
+                v.retain(|t| now.duration_since(*t) < LOGIN_WINDOW);
+                !v.is_empty()
+            });
+        }
+        let (count, empty) = match map.get_mut(email) {
+            Some(list) => {
+                list.retain(|t| now.duration_since(*t) < LOGIN_WINDOW);
+                (list.len(), list.is_empty())
+            }
+            None => (0, false),
+        };
+        if empty {
+            map.remove(email);
+        }
+        count < LOGIN_LIMIT
+    }
+
+    pub fn fail(&self, email: &str) {
+        self.failures
+            .lock()
+            .unwrap()
+            .entry(email.to_string())
+            .or_default()
+            .push(Instant::now());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -119,5 +180,16 @@ mod tests {
     #[test]
     fn percent_decoding() {
         assert_eq!(percent_decode("a%20b+c").as_deref(), Some("a b c"));
+    }
+
+    #[test]
+    fn login_limiter_blocks_the_sixth_failure() {
+        let lim = LoginLimiter::default();
+        for _ in 0..LOGIN_LIMIT {
+            assert!(lim.allow("a@b.c"), "attempts up to the limit pass");
+            lim.fail("a@b.c");
+        }
+        assert!(!lim.allow("a@b.c"), "sixth attempt is refused");
+        assert!(lim.allow("other@b.c"), "the lockout is per email");
     }
 }

@@ -19,6 +19,8 @@ services:
       HOST: 0.0.0.0
       PROD: "1"
       COOKER_DEV_KEY: ${COOKER_DEV_KEY}
+      COOKER_OWNER_EMAIL: ${COOKER_OWNER_EMAIL}
+      COOKER_OWNER_PASSWORD: ${COOKER_OWNER_PASSWORD}
       TZ: Europe/Warsaw
     ports:
       - "127.0.0.1:8790:8790" # loopback only: cloudflared is the public door

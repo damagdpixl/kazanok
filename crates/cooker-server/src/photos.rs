@@ -56,8 +56,9 @@ pub fn store(db: &Db, cfg: &Config, slug: &str, webp: &[u8], uploaded_by: i64) -
 
     let dir = photos_dir(cfg);
     std::fs::create_dir_all(&dir)?;
-    let hash = hex::encode(Sha256::digest(webp));
-    let name = format!("{}.webp", &hash[..32]);
+    // Full sha256: two recipes sharing identical bytes share the file, so deleting one photo
+    // must not unlink a blob another row still points at.
+    let name = format!("{}.webp", hex::encode(Sha256::digest(webp)));
     let path = dir.join(&name);
     std::fs::write(&path, webp)?;
 
@@ -105,8 +106,21 @@ pub fn delete(db: &Db, cfg: &Config, slug: &str, id: i64) -> Result<bool> {
         c.execute("DELETE FROM recipe_photos WHERE id = ?1", [id])?;
         Ok(())
     })?;
-    if let Some(name) = path.rsplit('/').next() {
-        let _ = std::fs::remove_file(photos_dir(cfg).join(name));
+    // Another recipe can point at the same content-addressed blob; only the last row unlinks it.
+    let still_used: bool = db.with(|c| {
+        c.query_row("SELECT 1 FROM recipe_photos WHERE path = ?1 LIMIT 1", [&path], |_| {
+            Ok(())
+        })
+        .map(|_| true)
+        .or_else(|e| match e {
+            rusqlite::Error::QueryReturnedNoRows => Ok(false),
+            other => Err(other),
+        })
+    })?;
+    if !still_used {
+        if let Some(name) = path.rsplit('/').next() {
+            let _ = std::fs::remove_file(photos_dir(cfg).join(name));
+        }
     }
     if was_primary == 1 {
         db.with(|c| {
