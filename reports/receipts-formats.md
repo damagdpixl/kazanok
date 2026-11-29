@@ -46,6 +46,14 @@ Owner decision 2026-11-29: the database is the only store. `/api/shopping/sync`,
 `vault.rs`, both sync scripts and the Windows scheduled task are removed; `/api/refresh` stays as the
 one-shot note import.
 
+## Unit price, not line total
+
+Every reader in the app multiplies `price * qty` (`receipts.rs`, the stats screen, the item editor),
+so a `4 x 19,98` line made the category totals double count. The parser now divides the line value
+once: `price` is the unit price, `qty` stays as printed, a weighed line (`2,24 kg`) keeps `qty 1` and
+the line value, and the unit price keeps 3 decimals because `19,98 / 4 = 4,995` rounds the bill up by
+2 gr at two decimals. `price * qty` equals the printed total on the photo, JSON and PDF paths.
+
 ## Tests
 
 `cargo test --workspace` — 10 suites ok. `pytest ocr/tests` — 12 passed, including the new
