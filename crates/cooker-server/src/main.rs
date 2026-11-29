@@ -51,6 +51,11 @@ async fn main() -> Result<()> {
 
     let db = db::Db::open(&cfg.db_path)?;
     db.ensure_owner(cfg.owner_id)?;
+    db.seed_owner_password(
+        cfg.owner_id,
+        cfg.owner_email.as_deref(),
+        cfg.owner_password.as_deref(),
+    )?;
 
     let secret_hex = match db.setting("auth_secret")? {
         Some(s) => s,

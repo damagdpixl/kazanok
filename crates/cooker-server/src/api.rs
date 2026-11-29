@@ -248,12 +248,15 @@ async fn refresh(State(st): State<St>) -> Result<Json<Value>, ApiErr> {
     Ok(Json(json!({"ok": true, "recipes": recipes, "warnings": warnings})))
 }
 
-async fn bootstrap(State(st): State<St>) -> Result<Json<Value>, ApiErr> {
+async fn bootstrap(
+    State(st): State<St>,
+    Extension(uid): Extension<UserId>,
+) -> Result<Json<Value>, ApiErr> {
     Ok(Json(json!({
         "recipes": vault::recipes_list(&st.db)?,
-        "plan": plan_rows(&st.db)?,
-        "shopping": shopping_rows(&st.db)?,
-        "pantry": pantry_rows(&st.db)?,
+        "plan": plan_rows(&st.db, uid.0)?,
+        "shopping": shopping_rows(&st.db, uid.0)?,
+        "pantry": pantry_rows(&st.db, uid.0)?,
         // one source of truth for category labels (emoji included) so the client never drifts
         "categories": labels::CATS,
     })))
@@ -285,10 +288,10 @@ async fn recipe(State(st): State<St>, Path(slug): Path<String>) -> Result<Json<V
 
 // ---------------------------------------------------------------- plan
 
-fn plan_rows(db: &Db) -> Result<Vec<Value>, ApiErr> {
+fn plan_rows(db: &Db, user: i64) -> Result<Vec<Value>, ApiErr> {
     Ok(db.with(|c| {
-        let mut st = c.prepare("SELECT day, slug, portions FROM plan ORDER BY day")?;
-        let rows = st.query_map([], |r| {
+        let mut st = c.prepare("SELECT day, slug, portions FROM plan WHERE user_id = ?1 ORDER BY day")?;
+        let rows = st.query_map([user], |r| {
             Ok(json!({
                 "date": r.get::<_, String>(0)?,
                 "slug": r.get::<_, String>(1)?,
@@ -299,11 +302,18 @@ fn plan_rows(db: &Db) -> Result<Vec<Value>, ApiErr> {
     })?)
 }
 
-async fn plan_get(State(st): State<St>) -> Result<Json<Value>, ApiErr> {
-    Ok(Json(Value::Array(plan_rows(&st.db)?)))
+async fn plan_get(
+    State(st): State<St>,
+    Extension(uid): Extension<UserId>,
+) -> Result<Json<Value>, ApiErr> {
+    Ok(Json(Value::Array(plan_rows(&st.db, uid.0)?)))
 }
 
-async fn plan_set(State(st): State<St>, Json(body): Json<Value>) -> Result<Json<Value>, ApiErr> {
+async fn plan_set(
+    State(st): State<St>,
+    Extension(uid): Extension<UserId>,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, ApiErr> {
     let date = body.get("date").and_then(|v| v.as_str()).unwrap_or("");
     let slug = body.get("slug").and_then(|v| v.as_str()).unwrap_or("");
     if !valid_day(date) {
@@ -325,25 +335,32 @@ async fn plan_set(State(st): State<St>, Json(body): Json<Value>) -> Result<Json<
     let portions = body.get("portions").and_then(|v| v.as_f64()).unwrap_or(1.0);
     st.db.with(|c| {
         c.execute(
-            "INSERT INTO plan (day, slug, portions) VALUES (?1,?2,?3)
-             ON CONFLICT(day) DO UPDATE SET slug=excluded.slug, portions=excluded.portions",
-            rusqlite::params![date, slug, portions],
+            "INSERT INTO plan (user_id, day, slug, portions) VALUES (?1,?2,?3,?4)
+             ON CONFLICT(user_id, day) DO UPDATE SET slug=excluded.slug, portions=excluded.portions",
+            rusqlite::params![uid.0, date, slug, portions],
         )?;
         Ok(())
     })?;
-    Ok(Json(Value::Array(plan_rows(&st.db)?)))
+    Ok(Json(Value::Array(plan_rows(&st.db, uid.0)?)))
 }
 
-async fn plan_del(State(st): State<St>, Json(body): Json<Value>) -> Result<Json<Value>, ApiErr> {
+async fn plan_del(
+    State(st): State<St>,
+    Extension(uid): Extension<UserId>,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, ApiErr> {
     let date = body.get("date").and_then(|v| v.as_str()).unwrap_or("");
     if !valid_day(date) {
         return Err(bad("date must be YYYY-MM-DD"));
     }
     st.db.with(|c| {
-        c.execute("DELETE FROM plan WHERE day = ?1", [date])?;
+        c.execute(
+            "DELETE FROM plan WHERE user_id = ?1 AND day = ?2",
+            rusqlite::params![uid.0, date],
+        )?;
         Ok(())
     })?;
-    Ok(Json(Value::Array(plan_rows(&st.db)?)))
+    Ok(Json(Value::Array(plan_rows(&st.db, uid.0)?)))
 }
 
 fn valid_day(s: &str) -> bool {
@@ -352,13 +369,13 @@ fn valid_day(s: &str) -> bool {
 
 // ---------------------------------------------------------------- shopping
 
-fn shopping_rows(db: &Db) -> Result<Vec<Value>, ApiErr> {
+fn shopping_rows(db: &Db, user: i64) -> Result<Vec<Value>, ApiErr> {
     Ok(db.with(|c| {
         let mut st = c.prepare(
             "SELECT id,name,qty,unit,category,source,done,note FROM shopping
-             ORDER BY category, done, name",
+             WHERE user_id = ?1 ORDER BY category, done, name",
         )?;
-        let rows = st.query_map([], |r| {
+        let rows = st.query_map([user], |r| {
             Ok(json!({
                 "id": r.get::<_, i64>(0)?,
                 "name": r.get::<_, String>(1)?,
@@ -374,12 +391,16 @@ fn shopping_rows(db: &Db) -> Result<Vec<Value>, ApiErr> {
     })?)
 }
 
-async fn shopping_get(State(st): State<St>) -> Result<Json<Value>, ApiErr> {
-    Ok(Json(Value::Array(shopping_rows(&st.db)?)))
+async fn shopping_get(
+    State(st): State<St>,
+    Extension(uid): Extension<UserId>,
+) -> Result<Json<Value>, ApiErr> {
+    Ok(Json(Value::Array(shopping_rows(&st.db, uid.0)?)))
 }
 
 async fn shopping_add(
     State(st): State<St>,
+    Extension(uid): Extension<UserId>,
     Json(body): Json<Value>,
 ) -> Result<Json<Value>, ApiErr> {
     let items = body
@@ -403,39 +424,45 @@ async fn shopping_add(
         let source = it.get("source").and_then(|v| v.as_str()).unwrap_or("вручну").to_string();
         st.db.with(|c| {
             let existing: Option<i64> = c
-                .query_row("SELECT id FROM shopping WHERE norm = ?1", [&norm], |r| r.get(0))
+                .query_row(
+                    "SELECT id FROM shopping WHERE user_id = ?1 AND norm = ?2",
+                    rusqlite::params![uid.0, &norm],
+                    |r| r.get(0),
+                )
                 .ok();
             match existing {
                 Some(id) => {
                     c.execute(
-                        "UPDATE shopping SET qty = COALESCE(?1, qty), unit = ?2, category = ?3, updated_at = ?4 WHERE id = ?5",
-                        rusqlite::params![qty, unit, category, now(), id],
+                        "UPDATE shopping SET qty = COALESCE(?1, qty), unit = ?2, category = ?3,
+                           updated_at = ?4 WHERE user_id = ?5 AND id = ?6",
+                        rusqlite::params![qty, unit, category, now(), uid.0, id],
                     )?;
                 }
                 None => {
                     c.execute(
-                        "INSERT INTO shopping (name, norm, qty, unit, category, source, done, updated_at)
-                         VALUES (?1,?2,?3,?4,?5,?6,0,?7)",
-                        rusqlite::params![name, norm, qty, unit, category, source, now()],
+                        "INSERT INTO shopping (user_id, name, norm, qty, unit, category, source, done, updated_at)
+                         VALUES (?1,?2,?3,?4,?5,?6,?7,0,?8)",
+                        rusqlite::params![uid.0, name, norm, qty, unit, category, source, now()],
                     )?;
                 }
             }
             Ok(())
         })?;
     }
-    Ok(Json(Value::Array(shopping_rows(&st.db)?)))
+    Ok(Json(Value::Array(shopping_rows(&st.db, uid.0)?)))
 }
 
 async fn shopping_patch(
     State(st): State<St>,
+    Extension(uid): Extension<UserId>,
     Path(id): Path<i64>,
     Json(body): Json<Value>,
 ) -> Result<Json<Value>, ApiErr> {
     if let Some(done) = body.get("done").and_then(|v| v.as_bool()) {
         st.db.with(|c| {
             c.execute(
-                "UPDATE shopping SET done = ?1, updated_at = ?2 WHERE id = ?3",
-                rusqlite::params![done as i64, now(), id],
+                "UPDATE shopping SET done = ?1, updated_at = ?2 WHERE user_id = ?3 AND id = ?4",
+                rusqlite::params![done as i64, now(), uid.0, id],
             )?;
             Ok(())
         })?;
@@ -444,22 +471,26 @@ async fn shopping_patch(
         let norm = cooker_domain::normalize_name(name);
         st.db.with(|c| {
             c.execute(
-                "UPDATE shopping SET name = ?1, norm = ?2 WHERE id = ?3",
-                rusqlite::params![name, norm, id],
+                "UPDATE shopping SET name = ?1, norm = ?2 WHERE user_id = ?3 AND id = ?4",
+                rusqlite::params![name, norm, uid.0, id],
             )?;
             Ok(())
         })?;
     }
     if let Some(qty) = body.get("qty").and_then(|v| v.as_f64()) {
         st.db.with(|c| {
-            c.execute("UPDATE shopping SET qty = ?1 WHERE id = ?2", rusqlite::params![qty, id])?;
+            c.execute(
+                "UPDATE shopping SET qty = ?1 WHERE user_id = ?2 AND id = ?3",
+                rusqlite::params![qty, uid.0, id],
+            )?;
             Ok(())
         })?;
     }
     let row = st.db.with(|c| {
         c.query_row(
-            "SELECT id,name,qty,unit,category,source,done,note FROM shopping WHERE id = ?1",
-            [id],
+            "SELECT id,name,qty,unit,category,source,done,note FROM shopping
+             WHERE user_id = ?1 AND id = ?2",
+            rusqlite::params![uid.0, id],
             |r| {
                 Ok(json!({
                     "id": r.get::<_, i64>(0)?,
@@ -479,6 +510,7 @@ async fn shopping_patch(
 
 async fn shopping_generate(
     State(st): State<St>,
+    Extension(uid): Extension<UserId>,
     Json(body): Json<Value>,
 ) -> Result<Json<Value>, ApiErr> {
     let dates: Vec<String> = body
@@ -498,12 +530,16 @@ async fn shopping_generate(
         let slug: Option<String> = st
             .db
             .with(|c| {
-                c.query_row("SELECT slug FROM plan WHERE day = ?1", [day], |r| r.get(0))
-                    .map(Some)
-                    .or_else(|e| match e {
-                        rusqlite::Error::QueryReturnedNoRows => Ok(None),
-                        other => Err(other),
-                    })
+                c.query_row(
+                    "SELECT slug FROM plan WHERE user_id = ?1 AND day = ?2",
+                    rusqlite::params![uid.0, day],
+                    |r| r.get(0),
+                )
+                .map(Some)
+                .or_else(|e| match e {
+                    rusqlite::Error::QueryReturnedNoRows => Ok(None),
+                    other => Err(other),
+                })
             })?;
         if let Some(slug) = slug {
             if let Some(rec) = vault::recipe_json(&st.db, &slug)? {
@@ -511,11 +547,14 @@ async fn shopping_generate(
             }
         }
     }
-    let pantry = vault::pantry_items(&st.db)?;
+    let pantry = vault::pantry_items(&st.db, uid.0)?;
     let agg = cooker_domain::aggregate(&needs, &pantry);
 
     st.db.with(|c| {
-        c.execute("DELETE FROM shopping WHERE source = 'план'", [])?;
+        c.execute(
+            "DELETE FROM shopping WHERE user_id = ?1 AND source = 'план'",
+            [uid.0],
+        )?;
         Ok(())
     })?;
     for i in agg {
@@ -527,14 +566,14 @@ async fn shopping_generate(
         let qty: Option<f64> = if i.qty > 0.0 { Some(i.qty) } else { None };
         st.db.with(|c| {
             c.execute(
-                "INSERT INTO shopping (name, norm, qty, unit, category, source, done, note, updated_at)
-                 VALUES (?1,?2,?3,?4,?5,'план',0,?6,?7)",
-                rusqlite::params![i.name, norm, qty, i.unit, cat, i.note, now()],
+                "INSERT INTO shopping (user_id, name, norm, qty, unit, category, source, done, note, updated_at)
+                 VALUES (?1,?2,?3,?4,?5,?6,'план',0,?7,?8)",
+                rusqlite::params![uid.0, i.name, norm, qty, i.unit, cat, i.note, now()],
             )?;
             Ok(())
         })?;
     }
-    Ok(Json(Value::Array(shopping_rows(&st.db)?)))
+    Ok(Json(Value::Array(shopping_rows(&st.db, uid.0)?)))
 }
 
 /// Water, ice, parchment, sleeves — things a shopping list must not contain.
@@ -587,10 +626,10 @@ fn best_category(name: &str) -> String {
 
 // ---------------------------------------------------------------- pantry
 
-fn pantry_rows(db: &Db) -> Result<Vec<Value>, ApiErr> {
+fn pantry_rows(db: &Db, user: i64) -> Result<Vec<Value>, ApiErr> {
     Ok(db.with(|c| {
-        let mut st = c.prepare("SELECT id,name,qty,unit FROM pantry ORDER BY name")?;
-        let rows = st.query_map([], |r| {
+        let mut st = c.prepare("SELECT id,name,qty,unit FROM pantry WHERE user_id = ?1 ORDER BY name")?;
+        let rows = st.query_map([user], |r| {
             Ok(json!({
                 "id": r.get::<_, i64>(0)?,
                 "name": r.get::<_, String>(1)?,
@@ -602,11 +641,18 @@ fn pantry_rows(db: &Db) -> Result<Vec<Value>, ApiErr> {
     })?)
 }
 
-async fn pantry_get(State(st): State<St>) -> Result<Json<Value>, ApiErr> {
-    Ok(Json(Value::Array(pantry_rows(&st.db)?)))
+async fn pantry_get(
+    State(st): State<St>,
+    Extension(uid): Extension<UserId>,
+) -> Result<Json<Value>, ApiErr> {
+    Ok(Json(Value::Array(pantry_rows(&st.db, uid.0)?)))
 }
 
-async fn pantry_add(State(st): State<St>, Json(body): Json<Value>) -> Result<Json<Value>, ApiErr> {
+async fn pantry_add(
+    State(st): State<St>,
+    Extension(uid): Extension<UserId>,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, ApiErr> {
     let name = body.get("name").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
     if name.is_empty() {
         return Err(bad("name required"));
@@ -616,21 +662,28 @@ async fn pantry_add(State(st): State<St>, Json(body): Json<Value>) -> Result<Jso
     let unit = body.get("unit").and_then(|v| v.as_str()).unwrap_or("pcs").to_string();
     st.db.with(|c| {
         c.execute(
-            "INSERT INTO pantry (name, norm, qty, unit, updated_at) VALUES (?1,?2,?3,?4,?5)
-             ON CONFLICT(norm) DO UPDATE SET qty=excluded.qty, unit=excluded.unit, updated_at=excluded.updated_at",
-            rusqlite::params![name, norm, qty, unit, now()],
+            "INSERT INTO pantry (user_id, name, norm, qty, unit, updated_at) VALUES (?1,?2,?3,?4,?5,?6)
+             ON CONFLICT(user_id, norm) DO UPDATE SET qty=excluded.qty, unit=excluded.unit, updated_at=excluded.updated_at",
+            rusqlite::params![uid.0, name, norm, qty, unit, now()],
         )?;
         Ok(())
     })?;
-    Ok(Json(Value::Array(pantry_rows(&st.db)?)))
+    Ok(Json(Value::Array(pantry_rows(&st.db, uid.0)?)))
 }
 
-async fn pantry_del(State(st): State<St>, Path(id): Path<i64>) -> Result<Json<Value>, ApiErr> {
+async fn pantry_del(
+    State(st): State<St>,
+    Extension(uid): Extension<UserId>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, ApiErr> {
     st.db.with(|c| {
-        c.execute("DELETE FROM pantry WHERE id = ?1", [id])?;
+        c.execute(
+            "DELETE FROM pantry WHERE user_id = ?1 AND id = ?2",
+            rusqlite::params![uid.0, id],
+        )?;
         Ok(())
     })?;
-    Ok(Json(Value::Array(pantry_rows(&st.db)?)))
+    Ok(Json(Value::Array(pantry_rows(&st.db, uid.0)?)))
 }
 
 // ---------------------------------------------------------------- receipts
@@ -667,18 +720,20 @@ async fn receipts_post(
 
 async fn receipts_get(
     State(st): State<St>,
+    Extension(uid): Extension<UserId>,
     Query(q): Query<HashMap<String, String>>,
 ) -> Result<Json<Value>, ApiErr> {
     let month = q.get("month").map(|s| s.as_str()).filter(|s| s.len() == 7);
-    Ok(Json(Value::Array(receipts::list(&st.db, month)?)))
+    Ok(Json(Value::Array(receipts::list(&st.db, month, uid.0)?)))
 }
 
 async fn receipts_patch(
     State(st): State<St>,
+    Extension(uid): Extension<UserId>,
     Path(id): Path<i64>,
     Json(body): Json<Value>,
 ) -> Result<Json<Value>, ApiErr> {
-    Ok(Json(receipts::patch(&st.db, id, &body)?))
+    Ok(Json(receipts::patch(&st.db, id, &body, uid.0)?))
 }
 
 // ---------------------------------------------------------------- recipe photos
@@ -751,9 +806,10 @@ async fn photo_file(State(st): State<St>, Path(name): Path<String>) -> Response 
 
 async fn receipts_delete(
     State(st): State<St>,
+    Extension(uid): Extension<UserId>,
     Path(id): Path<i64>,
 ) -> Result<Json<Value>, ApiErr> {
-    let ok = receipts::delete(&st.db, id)?;
+    let ok = receipts::delete(&st.db, id, uid.0)?;
     Ok(Json(json!({"ok": ok})))
 }
 
@@ -761,6 +817,7 @@ async fn receipts_delete(
 
 async fn stats(
     State(st): State<St>,
+    Extension(uid): Extension<UserId>,
     Query(q): Query<HashMap<String, String>>,
 ) -> Result<Json<Value>, ApiErr> {
     let month = q
@@ -770,8 +827,8 @@ async fn stats(
     let like = format!("{month}%");
     let total: f64 = st.db.with(|c| {
         c.query_row(
-            "SELECT COALESCE(SUM(total),0) FROM receipts WHERE day LIKE ?1",
-            [&like],
+            "SELECT COALESCE(SUM(total),0) FROM receipts WHERE user_id = ?1 AND day LIKE ?2",
+            rusqlite::params![uid.0, &like],
             |r| r.get(0),
         )
     })?;
@@ -779,19 +836,20 @@ async fn stats(
         let mut st = c.prepare(
             "SELECT COALESCE(it.category,'Інше') c, SUM(COALESCE(it.price,0)*COALESCE(it.qty,1)) v
              FROM receipt_items it JOIN receipts r ON r.id = it.receipt_id
-             WHERE r.day LIKE ?1 GROUP BY c ORDER BY v DESC",
+             WHERE r.user_id = ?1 AND r.day LIKE ?2 GROUP BY c ORDER BY v DESC",
         )?;
-        let rows = st.query_map([&like], |r| {
+        let rows = st.query_map(rusqlite::params![uid.0, &like], |r| {
             Ok(json!({"name": r.get::<_, String>(0)?, "value": r.get::<_, f64>(1)?}))
         })?;
         Ok(rows.filter_map(|r| r.ok()).collect::<Vec<_>>())
     })?;
     let by_store = st.db.with(|c| {
         let mut st = c.prepare(
-            "SELECT COALESCE(store,'—'), SUM(total) FROM receipts WHERE day LIKE ?1
+            "SELECT COALESCE(store,'—'), SUM(total) FROM receipts
+             WHERE user_id = ?1 AND day LIKE ?2
              GROUP BY 1 ORDER BY 2 DESC",
         )?;
-        let rows = st.query_map([&like], |r| {
+        let rows = st.query_map(rusqlite::params![uid.0, &like], |r| {
             Ok(json!({"name": r.get::<_, String>(0)?, "value": r.get::<_, f64>(1)?}))
         })?;
         Ok(rows.filter_map(|r| r.ok()).collect::<Vec<_>>())

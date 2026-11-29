@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kazanok</string>
+    <string name="tab_today">Dziś</string>
+    <string name="tab_recipes">Przepisy</string>
+    <string name="tab_plan">Plan</string>
+    <string name="tab_shopping">Zakupy</string>
+    <string name="tab_receipts">Paragony</string>
+    <string name="tab_more">Więcej</string>
+    <string name="recipes_eyebrow">Kuchnia</string>
+    <string name="recipes_title">Przepisy</string>
+    <plurals name="recipes_count">
+        <item quantity="one">%d danie</item>
+        <item quantity="few">%d dania</item>
+        <item quantity="many">%d dań</item>
+        <item quantity="other">%d dania</item>
+    </plurals>
+    <string name="recipe_time">~%d min</string>
+    <plurals name="recipe_portions">
+        <item quantity="one">%d porcja</item>
+        <item quantity="few">%d porcje</item>
+        <item quantity="many">%d porcji</item>
+        <item quantity="other">%d porcje</item>
+    </plurals>
+    <string name="recipe_back">Wstecz</string>
+    <string name="detail_ingredients">Składniki</string>
+    <string name="detail_steps">Kroki</string>
+    <string name="detail_optional">opcjonalne</string>
+    <string name="kind_savory">wytrawne</string>
+    <string name="kind_sweet">słodkie</string>
+    <string name="placeholder_body">Ta sekcja nie należy jeszcze do szkieletu. Działa „Przepisy”: 46 dań ze zdjęciami, składnikami i krokami.</string>
+    <string name="loading">Ładowanie…</string>
+    <string name="seed_error">Nie udało się odczytać assets/seed.json</string>
+    <string name="theme_title">Motyw</string>
+    <string name="theme_auto">Auto</string>
+    <string name="theme_light">Jasny</string>
+    <string name="theme_dark">Ciemny</string>
+    <string name="more_version">Wersja %1$s (build %2$d)</string>
+    <string name="more_server_check">Sprawdź serwer</string>
+    <string name="more_server_ok">Serwer online</string>
+    <string name="more_server_fail">Serwer niedostępny</string>
+    <string name="more_note">Dane przepisów są w APK (assets/seed.json), zdjęcia w assets/dishes/.</string>
+    <string name="cd_back">Wstecz</string>
+
+    <string name="account_title">Konto</string>
+    <string name="account_note">Konto jest opcjonalne: aplikacja działa offline na wbudowanych przepisach.</string>
+    <string name="account_email">E-mail</string>
+    <string name="account_password">Hasło</string>
+    <string name="account_sign_in">Zaloguj się</string>
+    <string name="account_sign_out">Wyloguj</string>
+    <string name="account_signed_in">Zalogowano jako %1$s</string>
+    <string name="account_missing">Podaj e-mail i hasło</string>
+    <string name="account_error">Logowanie nie udało się: %1$s</string>
+</resources>

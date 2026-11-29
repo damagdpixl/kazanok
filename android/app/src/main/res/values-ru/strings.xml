@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kazanok</string>
+    <string name="tab_today">Сегодня</string>
+    <string name="tab_recipes">Рецепты</string>
+    <string name="tab_plan">План</string>
+    <string name="tab_shopping">Покупки</string>
+    <string name="tab_receipts">Чеки</string>
+    <string name="tab_more">Ещё</string>
+    <string name="recipes_eyebrow">Кухня</string>
+    <string name="recipes_title">Рецепты</string>
+    <plurals name="recipes_count">
+        <item quantity="one">%d блюдо</item>
+        <item quantity="few">%d блюда</item>
+        <item quantity="many">%d блюд</item>
+        <item quantity="other">%d блюда</item>
+    </plurals>
+    <string name="recipe_time">~%d мин</string>
+    <plurals name="recipe_portions">
+        <item quantity="one">%d порция</item>
+        <item quantity="few">%d порции</item>
+        <item quantity="many">%d порций</item>
+        <item quantity="other">%d порции</item>
+    </plurals>
+    <string name="recipe_back">Назад</string>
+    <string name="detail_ingredients">Ингредиенты</string>
+    <string name="detail_steps">Шаги</string>
+    <string name="detail_optional">по желанию</string>
+    <string name="kind_savory">солёное</string>
+    <string name="kind_sweet">сладкое</string>
+    <string name="placeholder_body">Этот раздел пока не входит в скелет. Работают «Рецепты»: 46 блюд с фото, ингредиентами и шагами.</string>
+    <string name="loading">Загрузка…</string>
+    <string name="seed_error">Не удалось прочитать assets/seed.json</string>
+    <string name="theme_title">Тема</string>
+    <string name="theme_auto">Авто</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="more_version">Версия %1$s (build %2$d)</string>
+    <string name="more_server_check">Проверить сервер</string>
+    <string name="more_server_ok">Сервер онлайн</string>
+    <string name="more_server_fail">Сервер недоступен</string>
+    <string name="more_note">Данные рецептов встроены в APK (assets/seed.json), фото — assets/dishes/.</string>
+    <string name="cd_back">Назад</string>
+
+    <string name="account_title">Аккаунт</string>
+    <string name="account_note">Аккаунт необязателен: приложение работает офлайн на встроенных рецептах.</string>
+    <string name="account_email">Эл. почта</string>
+    <string name="account_password">Пароль</string>
+    <string name="account_sign_in">Войти</string>
+    <string name="account_sign_out">Выйти</string>
+    <string name="account_signed_in">Вы вошли как %1$s</string>
+    <string name="account_missing">Введите email и пароль</string>
+    <string name="account_error">Не удалось войти: %1$s</string>
+</resources>

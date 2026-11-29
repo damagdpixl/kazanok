@@ -148,10 +148,10 @@ pub fn needs_of(recipe: &Value) -> Vec<cooker_domain::Need> {
         .unwrap_or_default()
 }
 
-pub fn pantry_items(db: &Db) -> Result<Vec<cooker_domain::PantryItem>> {
+pub fn pantry_items(db: &Db, user: i64) -> Result<Vec<cooker_domain::PantryItem>> {
     db.with(|c| {
-        let mut st = c.prepare("SELECT name, qty, unit FROM pantry")?;
-        let rows = st.query_map([], |r| {
+        let mut st = c.prepare("SELECT name, qty, unit FROM pantry WHERE user_id = ?1")?;
+        let rows = st.query_map([user], |r| {
             Ok(cooker_domain::PantryItem {
                 name: r.get::<_, String>(0)?,
                 qty: r.get::<_, Option<f64>>(1)?,

@@ -41,7 +41,8 @@ impl Store for BotStore {
         if ok {
             let _ = self.db.with(|c| {
                 c.execute(
-                    "INSERT INTO users (tg_id, name, role, created_at) VALUES (?1, ?2, 'member', ?3)
+                    "INSERT INTO users (id, tg_id, name, role, created_at)
+                     VALUES (?1, ?1, ?2, 'member', ?3)
                      ON CONFLICT(tg_id) DO NOTHING",
                     params![tg_id, format!("tg:{tg_id}"), now()],
                 )?;
@@ -176,13 +177,13 @@ async fn handle(state: St, client: TgClient, update: Update) -> Result<()> {
 
 async fn dispatch(state: &AppState, client: &TgClient, chat: i64, action: &str) -> Result<()> {
     let (text, kb) = match action {
-        "plan" => (plan_text(state)?, Some(keyboard(state))),
-        "shop" => (shop_text(state)?, Some(keyboard(state))),
+        "plan" => (plan_text(state, chat)?, Some(keyboard(state))),
+        "shop" => (shop_text(state, chat)?, Some(keyboard(state))),
         "receipt" => (
             "🧾 Надішли фото чека сюди або відкрий Cooker → Чеки.".to_string(),
             Some(keyboard(state)),
         ),
-        "stats" => (stats_text(state)?, Some(keyboard(state))),
+        "stats" => (stats_text(state, chat)?, Some(keyboard(state))),
         "invite" => {
             let by = state.cfg.owner_id;
             let code = create_invite(state, by);
@@ -205,13 +206,14 @@ fn create_invite(state: &AppState, by: i64) -> String {
     store.create_invite(by)
 }
 
-fn plan_text(state: &AppState) -> Result<String> {
+fn plan_text(state: &AppState, user: i64) -> Result<String> {
     let rows: Vec<(String, String, String)> = state.db.with(|c| {
         let mut st = c.prepare(
             "SELECT p.day, p.slug, COALESCE(r.title, p.slug) FROM plan p
-             LEFT JOIN recipes r ON r.slug = p.slug ORDER BY p.day LIMIT 8",
+             LEFT JOIN recipes r ON r.slug = p.slug
+             WHERE p.user_id = ?1 ORDER BY p.day LIMIT 8",
         )?;
-        let rows = st.query_map([], |r| {
+        let rows = st.query_map([user], |r| {
             Ok((
                 r.get::<_, String>(0)?,
                 r.get::<_, String>(1)?,
@@ -230,18 +232,21 @@ fn plan_text(state: &AppState) -> Result<String> {
     Ok(out)
 }
 
-fn shop_text(state: &AppState) -> Result<String> {
+fn shop_text(state: &AppState, user: i64) -> Result<String> {
     let rows: Vec<String> = state.db.with(|c| {
         let mut st = c.prepare(
-            "SELECT name FROM shopping WHERE done = 0 ORDER BY category, name LIMIT 40",
+            "SELECT name FROM shopping WHERE user_id = ?1 AND done = 0
+             ORDER BY category, name LIMIT 40",
         )?;
-        let rows = st.query_map([], |r| r.get::<_, String>(0))?;
+        let rows = st.query_map([user], |r| r.get::<_, String>(0))?;
         Ok(rows.filter_map(|r| r.ok()).collect::<Vec<_>>())
     })?;
     let pending: i64 = state.db.with(|c| {
-        c.query_row("SELECT COUNT(*) FROM shopping WHERE done = 0", [], |r| {
-            r.get(0)
-        })
+        c.query_row(
+            "SELECT COUNT(*) FROM shopping WHERE user_id = ?1 AND done = 0",
+            [user],
+            |r| r.get(0),
+        )
     })?;
     if rows.is_empty() {
         return Ok("🛒 Список порожній — згенеруй його з плану в Cooker.".into());
@@ -253,13 +258,14 @@ fn shop_text(state: &AppState) -> Result<String> {
     Ok(out)
 }
 
-fn stats_text(state: &AppState) -> Result<String> {
+fn stats_text(state: &AppState, user: i64) -> Result<String> {
     let month = &today()[..7];
     let like = format!("{month}%");
     let (total, n): (f64, i64) = state.db.with(|c| {
         c.query_row(
-            "SELECT COALESCE(SUM(total),0), COUNT(*) FROM receipts WHERE day LIKE ?1",
-            [&like],
+            "SELECT COALESCE(SUM(total),0), COUNT(*) FROM receipts
+             WHERE user_id = ?1 AND day LIKE ?2",
+            params![user, &like],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
     })?;
@@ -269,8 +275,8 @@ fn stats_text(state: &AppState) -> Result<String> {
             c.query_row(
                 "SELECT COALESCE(it.category,'Інше'), SUM(COALESCE(it.price,0)*COALESCE(it.qty,1)) v
              FROM receipt_items it JOIN receipts r ON r.id = it.receipt_id
-             WHERE r.day LIKE ?1 GROUP BY 1 ORDER BY v DESC LIMIT 1",
-                [&like],
+             WHERE r.user_id = ?1 AND r.day LIKE ?2 GROUP BY 1 ORDER BY v DESC LIMIT 1",
+                params![user, &like],
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
         })
@@ -318,8 +324,9 @@ fn spawn_weekly_report(state: St) {
                 .db
                 .with(|c| {
                     c.query_row(
-                        "SELECT COALESCE(SUM(total),0) FROM receipts WHERE day >= ?1",
-                        [&since],
+                        "SELECT COALESCE(SUM(total),0) FROM receipts
+                         WHERE user_id = ?1 AND day >= ?2",
+                        params![state.cfg.owner_id, &since],
                         |r| r.get(0),
                     )
                 })

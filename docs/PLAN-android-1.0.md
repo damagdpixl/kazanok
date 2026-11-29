@@ -141,6 +141,9 @@ the one open question below.
 | 21 | 1.0 ships **snapshot backup only**; per-record push/pull sync moves to 1.1 |
 | 22 | 1.0 has **exactly one account — the owner's**; no registration and no invites until later |
 | 23 | `COOKER_DEV_KEY` stays for development and is **disabled in PROD** the moment email+password login works |
+| 24 | Owner account: `damagdpixl@proton.me`, password from `.env` (`COOKER_OWNER_EMAIL`/`COOKER_OWNER_PASSWORD`), argon2id hash in the DB only |
+| 25 | Test device runs Android 16+ → minSdk 33 / target 34 unchanged (no native libs, so 16 KB pages are a non-issue) |
+| 26 | Snapshot payload is **JSON without photos** (~50–200 KB); a ZIP with receipt photos waits for 1.1 |
 
 That collapses 1.0 auth to: owner user seeded from `COOKER_OWNER_EMAIL`/`COOKER_OWNER_PASSWORD`
 (argon2id), `POST /api/auth/login`, `POST /api/auth/logout`, opaque sessions hashed in SQLite, and

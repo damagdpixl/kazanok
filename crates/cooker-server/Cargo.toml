@@ -21,6 +21,7 @@ sha2 = "0.10"
 hmac = "0.12"
 hex = "0.4"
 rand = "0.9"
+argon2 = "0.5"
 cooker-core = { path = "../cooker-core" }
 cooker-domain = { path = "../cooker-domain" }
 cooker-tg = { path = "../cooker-tg" }

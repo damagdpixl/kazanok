@@ -18,7 +18,7 @@ pub async fn ingest(state: &AppState, bytes: Vec<u8>, user: i64) -> Result<Value
         return Err(anyhow!("empty photo"));
     }
     let hash = hex::encode(Sha256::digest(&bytes));
-    if let Some(existing) = by_photo(&state.db, &hash)? {
+    if let Some(existing) = by_photo(&state.db, &hash, user)? {
         return Ok(existing);
     }
     let dir = state.cfg.receipts_dir();
@@ -75,11 +75,12 @@ pub async fn ingest(state: &AppState, bytes: Vec<u8>, user: i64) -> Result<Value
 
     let id = state.db.with(|c| {
         c.execute(
-            "INSERT INTO receipts (store,nip,day,total,currency,photo,qr_raw,engine,confidence,created_by,created_at)
-             VALUES (?1,?2,?3,?4,'PLN',?5,?6,?7,?8,?9,?10)",
+            "INSERT INTO receipts
+               (user_id,store,nip,day,total,currency,photo,qr_raw,engine,confidence,created_by,created_at,updated_at)
+             VALUES (?1,?2,?3,?4,?5,'PLN',?6,?7,?8,?9,?10,?11,?12)",
             params![
-                store, nip, day, total,
-                path.to_string_lossy(), qr_raw, engine, confidence, user, now()
+                user, store, nip, day, total,
+                path.to_string_lossy(), qr_raw, engine, confidence, user, now(), now()
             ],
         )?;
         Ok(c.last_insert_rowid())
@@ -97,15 +98,17 @@ pub async fn ingest(state: &AppState, bytes: Vec<u8>, user: i64) -> Result<Value
             .unwrap_or("Інше");
         state.db.with(|c| {
             c.execute(
-                "INSERT INTO receipt_items (receipt_id,name,qty,unit,price,category)
-                 VALUES (?1,?2,?3,?4,?5,?6)",
+                "INSERT INTO receipt_items (receipt_id,user_id,name,qty,unit,price,category,updated_at)
+                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
                 params![
                     id,
+                    user,
                     name,
                     it.get("qty").and_then(|v| v.as_f64()),
                     it.get("unit").and_then(|v| v.as_str()).unwrap_or("pcs"),
                     it.get("price").and_then(|v| v.as_f64()),
-                    cat
+                    cat,
+                    now()
                 ],
             )?;
             Ok(())
@@ -129,7 +132,7 @@ pub async fn ingest(state: &AppState, bytes: Vec<u8>, user: i64) -> Result<Value
         }
     }
 
-    get(&state.db, id)?.ok_or_else(|| anyhow!("receipt vanished after insert"))
+    get(&state.db, id, user)?.ok_or_else(|| anyhow!("receipt vanished after insert"))
 }
 
 async fn call_ocr(state: &AppState, path: &std::path::Path) -> Result<Value> {
@@ -155,11 +158,12 @@ async fn call_ocr(state: &AppState, path: &std::path::Path) -> Result<Value> {
     Ok(body)
 }
 
-fn by_photo(db: &Db, hash: &str) -> Result<Option<Value>> {
+fn by_photo(db: &Db, hash: &str, user: i64) -> Result<Option<Value>> {
     let id: Option<i64> = db.with(|c| {
         c.query_row(
-            "SELECT id FROM receipts WHERE photo LIKE ?1 ORDER BY id DESC LIMIT 1",
-            [format!("%{hash}%")],
+            "SELECT id FROM receipts WHERE user_id = ?1 AND photo LIKE ?2
+             ORDER BY id DESC LIMIT 1",
+            params![user, format!("%{hash}%")],
             |r| r.get::<_, i64>(0),
         )
         .map(Some)
@@ -169,16 +173,17 @@ fn by_photo(db: &Db, hash: &str) -> Result<Option<Value>> {
         })
     })?;
     match id {
-        Some(id) => get(db, id),
+        Some(id) => get(db, id, user),
         None => Ok(None),
     }
 }
 
-pub fn get(db: &Db, id: i64) -> Result<Option<Value>> {
+pub fn get(db: &Db, id: i64, user: i64) -> Result<Option<Value>> {
     let base: Option<Value> = db.with(|c| {
         c.query_row(
-            "SELECT id,store,day,total,engine,confidence,created_at FROM receipts WHERE id = ?1",
-            [id],
+            "SELECT id,store,day,total,engine,confidence,created_at FROM receipts
+             WHERE user_id = ?1 AND id = ?2",
+            params![user, id],
             |r| {
                 Ok(json!({
                     "id": r.get::<_, i64>(0)?,
@@ -223,47 +228,60 @@ fn items_of(db: &Db, id: i64) -> Result<Vec<Value>> {
     })
 }
 
-pub fn list(db: &Db, month: Option<&str>) -> Result<Vec<Value>> {
+pub fn list(db: &Db, month: Option<&str>, user: i64) -> Result<Vec<Value>> {
     let ids: Vec<i64> = db.with(|c| {
-        let (sql, arg) = match month {
-            Some(m) => (
-                "SELECT id FROM receipts WHERE day LIKE ?1 ORDER BY day DESC, id DESC",
-                format!("{m}%"),
-            ),
-            None => (
-                "SELECT id FROM receipts ORDER BY day DESC, id DESC LIMIT 200",
-                "%".to_string(),
-            ),
-        };
-        let mut st = c.prepare(sql)?;
-        let rows = st.query_map([arg], |r| r.get::<_, i64>(0))?;
-        Ok(rows.filter_map(|r| r.ok()).collect::<Vec<_>>())
+        if let Some(m) = month {
+            let mut st = c.prepare(
+                "SELECT id FROM receipts WHERE user_id = ?1 AND day LIKE ?2
+                 ORDER BY day DESC, id DESC",
+            )?;
+            let rows = st.query_map(params![user, format!("{m}%")], |r| r.get::<_, i64>(0))?;
+            Ok(rows.filter_map(|r| r.ok()).collect::<Vec<_>>())
+        } else {
+            let mut st = c.prepare(
+                "SELECT id FROM receipts WHERE user_id = ?1 ORDER BY day DESC, id DESC LIMIT 200",
+            )?;
+            let rows = st.query_map([user], |r| r.get::<_, i64>(0))?;
+            Ok(rows.filter_map(|r| r.ok()).collect::<Vec<_>>())
+        }
     })?;
     let mut out = Vec::with_capacity(ids.len());
     for id in ids {
-        if let Some(r) = get(db, id)? {
+        if let Some(r) = get(db, id, user)? {
             out.push(r);
         }
     }
     Ok(out)
 }
 
-pub fn patch(db: &Db, id: i64, body: &Value) -> Result<Value> {
+pub fn patch(db: &Db, id: i64, body: &Value, user: i64) -> Result<Value> {
+    if get(db, id, user)?.is_none() {
+        return Err(anyhow!("receipt {id} not found"));
+    }
     if let Some(store) = body.get("store").and_then(|v| v.as_str()) {
         db.with(|c| {
-            c.execute("UPDATE receipts SET store = ?1 WHERE id = ?2", params![store, id])?;
+            c.execute(
+                "UPDATE receipts SET store = ?1, updated_at = ?2 WHERE user_id = ?3 AND id = ?4",
+                params![store, now(), user, id],
+            )?;
             Ok(())
         })?;
     }
     if let Some(day) = body.get("day").and_then(|v| v.as_str()) {
         db.with(|c| {
-            c.execute("UPDATE receipts SET day = ?1 WHERE id = ?2", params![day, id])?;
+            c.execute(
+                "UPDATE receipts SET day = ?1, updated_at = ?2 WHERE user_id = ?3 AND id = ?4",
+                params![day, now(), user, id],
+            )?;
             Ok(())
         })?;
     }
     if let Some(items) = body.get("items").and_then(|v| v.as_array()) {
         db.with(|c| {
-            c.execute("DELETE FROM receipt_items WHERE receipt_id = ?1", [id])?;
+            c.execute(
+                "DELETE FROM receipt_items WHERE user_id = ?1 AND receipt_id = ?2",
+                params![user, id],
+            )?;
             Ok(())
         })?;
         for it in items {
@@ -278,14 +296,16 @@ pub fn patch(db: &Db, id: i64, body: &Value) -> Result<Value> {
                 .unwrap_or_else(|| "Інше".to_string());
             db.with(|c| {
                 c.execute(
-                    "INSERT INTO receipt_items (receipt_id,name,qty,price,category)
-                     VALUES (?1,?2,?3,?4,?5)",
+                    "INSERT INTO receipt_items (receipt_id,user_id,name,qty,price,category,updated_at)
+                     VALUES (?1,?2,?3,?4,?5,?6,?7)",
                     params![
                         id,
+                        user,
                         name,
                         it.get("qty").and_then(|v| v.as_f64()),
                         it.get("price").and_then(|v| v.as_f64()),
-                        cat
+                        cat,
+                        now()
                     ],
                 )?;
                 Ok(())
@@ -298,8 +318,9 @@ pub fn patch(db: &Db, id: i64, body: &Value) -> Result<Value> {
         .or_else(|| {
             db.with(|c| {
                 c.query_row(
-                    "SELECT COALESCE(SUM(COALESCE(price,0)*COALESCE(qty,1)),0) FROM receipt_items WHERE receipt_id = ?1",
-                    [id],
+                    "SELECT COALESCE(SUM(COALESCE(price,0)*COALESCE(qty,1)),0) FROM receipt_items
+                     WHERE user_id = ?1 AND receipt_id = ?2",
+                    params![user, id],
                     |r| r.get::<_, f64>(0),
                 )
             })
@@ -307,18 +328,23 @@ pub fn patch(db: &Db, id: i64, body: &Value) -> Result<Value> {
         })
         .unwrap_or(0.0);
     db.with(|c| {
-        c.execute("UPDATE receipts SET total = ?1 WHERE id = ?2", params![total, id])?;
+        c.execute(
+            "UPDATE receipts SET total = ?1, updated_at = ?2 WHERE user_id = ?3 AND id = ?4",
+            params![total, now(), user, id],
+        )?;
         Ok(())
     })?;
-    get(db, id)?.ok_or_else(|| anyhow!("receipt {id} not found"))
+    get(db, id, user)?.ok_or_else(|| anyhow!("receipt {id} not found"))
 }
 
-pub fn delete(db: &Db, id: i64) -> Result<bool> {
+pub fn delete(db: &Db, id: i64, user: i64) -> Result<bool> {
     let photo: Option<String> = db
         .with(|c| {
-            c.query_row("SELECT photo FROM receipts WHERE id = ?1", [id], |r| {
-                r.get::<_, Option<String>>(0)
-            })
+            c.query_row(
+                "SELECT photo FROM receipts WHERE user_id = ?1 AND id = ?2",
+                params![user, id],
+                |r| r.get::<_, Option<String>>(0),
+            )
             .map(Some)
             .or_else(|e| match e {
                 rusqlite::Error::QueryReturnedNoRows => Ok(None),
@@ -327,11 +353,26 @@ pub fn delete(db: &Db, id: i64) -> Result<bool> {
         })?
         .flatten();
     let changed = db.with(|c| {
-        c.execute("DELETE FROM receipts WHERE id = ?1", [id])?;
+        c.execute(
+            "DELETE FROM receipts WHERE user_id = ?1 AND id = ?2",
+            params![user, id],
+        )?;
         Ok(c.changes() as usize)
     })?;
     if let Some(p) = photo {
-        let _ = fs::remove_file(p);
+        // The same photo bytes can back receipts of another user (content-hash filename).
+        let used: bool = db.with(|c| {
+            c.query_row("SELECT 1 FROM receipts WHERE photo = ?1 LIMIT 1", [&p], |_| {
+                Ok(true)
+            })
+            .or_else(|e| match e {
+                rusqlite::Error::QueryReturnedNoRows => Ok(false),
+                other => Err(other),
+            })
+        })?;
+        if !used {
+            let _ = fs::remove_file(p);
+        }
     }
     Ok(changed > 0)
 }
@@ -340,16 +381,20 @@ pub fn delete(db: &Db, id: i64) -> Result<bool> {
 pub fn prune(db: &Db, data_dir: &std::path::Path) -> Result<usize> {
     let cutoff = (chrono::Local::now() - chrono::Duration::days(90))
         .to_rfc3339();
-    let stale: Vec<(i64, Option<String>)> = db.with(|c| {
-        let mut st = c.prepare("SELECT id, photo FROM receipts WHERE created_at < ?1")?;
+    let stale: Vec<(i64, i64, Option<String>)> = db.with(|c| {
+        let mut st = c.prepare("SELECT id, user_id, photo FROM receipts WHERE created_at < ?1")?;
         let rows = st.query_map([cutoff], |r| {
-            Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?))
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, Option<String>>(2)?,
+            ))
         })?;
         Ok(rows.filter_map(|r| r.ok()).collect::<Vec<_>>())
     })?;
     let mut removed = 0;
-    for (id, photo) in stale {
-        delete(db, id)?;
+    for (id, user, photo) in stale {
+        delete(db, id, user)?;
         if photo.is_some() {
             removed += 1;
         }
@@ -375,4 +420,42 @@ pub fn prune(db: &Db, data_dir: &std::path::Path) -> Result<usize> {
         }
     }
     Ok(removed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn list_filters_by_user_and_optional_month() {
+        let path = std::env::temp_dir().join(format!(
+            "cooker-receipts-test-{}-{}.db",
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap()
+        ));
+        let db = Db::open(&path).unwrap();
+        db.ensure_owner(1).unwrap();
+        db.with(|c| {
+            c.execute(
+                "INSERT INTO users (id, email, created_at) VALUES (2, 'b@c.d', 'x')",
+                [],
+            )?;
+            c.execute(
+                "INSERT INTO receipts (id, user_id, day, total, currency, created_at, updated_at)
+                 VALUES (1, 1, '2026-05-01', 10, 'PLN', 'x', 'x'),
+                        (2, 1, '2026-06-02', 20, 'PLN', 'x', 'x'),
+                        (3, 2, '2026-05-03', 30, 'PLN', 'x', 'x')",
+                [],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(list(&db, None, 1).unwrap().len(), 2);
+        assert_eq!(list(&db, Some("2026-05"), 1).unwrap().len(), 1);
+        assert_eq!(list(&db, Some("2026-05"), 2).unwrap().len(), 1);
+        drop(db);
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{}", path.display(), suffix));
+        }
+    }
 }
