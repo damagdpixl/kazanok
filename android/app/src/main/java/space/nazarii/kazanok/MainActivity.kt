@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import space.nazarii.kazanok.data.LocalStore
 import space.nazarii.kazanok.data.Seed
+import space.nazarii.kazanok.data.Session
 import space.nazarii.kazanok.data.SeedData
 import space.nazarii.kazanok.data.ThemeMode
 import space.nazarii.kazanok.ui.AppRoot
@@ -35,6 +36,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val store = LocalStore(applicationContext)
+        Session.load(applicationContext, store)
         val coldMode = ThemeMode.from(store.theme())
         val coldDark = resolveDark(coldMode, nightMode())
 

@@ -16,6 +16,9 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -31,10 +34,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -180,7 +186,9 @@ fun PaperButton(
         ) {
             Box(
                 Modifier
-                    .fillMaxSize()
+                    // matchParentSize, not fillMaxSize: in an unbounded column the plate has no
+                    // height of its own and the label lands ink-on-ink on the chassis.
+                    .matchParentSize()
                     .background(plate, RoundedCornerShape(Paper.radius))
                     .border(2.dp, chassis, RoundedCornerShape(Paper.radius))
                     .graphicsLayer {
@@ -379,5 +387,82 @@ fun PaperInput(
             interactionSource = interaction,
             cursorBrush = SolidColor(Paper.Ink),
         )
+    }
+}
+
+/** Room the fixed tab bar takes, plus the gesture inset when the window goes edge to edge. */
+@Composable
+fun tabBarRoom(): Dp = 70.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+/** 44 dp touch target with the 28 dp paper check inside it. */
+@Composable
+fun PaperCheck(checked: Boolean, modifier: Modifier = Modifier, onCheckedChange: (Boolean) -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val press = pressProgress(interaction, true)
+    Box(
+        modifier
+            .size(44.dp)
+            .clickable(interaction, indication = null, role = Role.Checkbox) { onCheckedChange(!checked) }
+            .semantics { contentDescription = if (checked) "✓" else "" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(28.dp)
+                .graphicsLayer {
+                    translationX = (press * 2).dp.toPx()
+                    translationY = (press * 2).dp.toPx()
+                }
+                .clip(CircleShape)
+                .background(if (checked) Paper.Sage else Paper.Paper)
+                .border(Paper.border, Paper.Ink, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (checked) {
+                Text(
+                    text = "✓",
+                    color = if (Paper.isDark) Paper.OnAccent else Paper.Paper,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Black,
+                )
+            }
+        }
+    }
+}
+
+/** 1 dp separator: ink at 14 %, never a grey line. */
+@Composable
+fun Hairline(modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().height(1.dp).background(Paper.Ink.copy(alpha = 0.14f)))
+}
+
+/** Bottom sheet in paper: flat scrim, 6 dp top corners, ink drag handle. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PaperSheet(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        containerColor = Paper.Paper,
+        contentColor = Paper.Ink,
+        scrimColor = Paper.Shadow.copy(alpha = 0.45f),
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp),
+        dragHandle = {
+            Box(
+                Modifier
+                    .padding(vertical = 10.dp)
+                    .size(width = 44.dp, height = 4.dp)
+                    .background(Paper.Ink),
+            )
+        },
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineLarge,
+            color = Paper.Ink,
+            modifier = Modifier.padding(horizontal = 22.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+        content()
     }
 }

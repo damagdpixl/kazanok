@@ -144,7 +144,7 @@ private fun RecipeCard(recipe: Recipe, onClick: () -> Unit) {
 }
 
 @Composable
-private fun recipeMeta(recipe: Recipe): String {
+fun recipeMeta(recipe: Recipe): String {
     val time = stringResource(R.string.recipe_time, recipe.timeMin)
     val portions = recipe.wholeServings()
     if (portions <= 0) return time
@@ -319,36 +319,6 @@ private fun StepsCard(recipe: Recipe) {
                 )
             }
             if (index != recipe.steps.lastIndex) Spacer(Modifier.height(14.dp))
-        }
-    }
-}
-
-/** Not a recipe: the tab exists, the feature does not. */
-@Composable
-fun PlaceholderScreen(emoji: String, title: String) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(22.dp),
-    ) {
-        PageHead(eyebrow = stringResource(R.string.app_name), title = title)
-        Spacer(Modifier.height(22.dp))
-        PaperCard {
-            Text(
-                text = emoji,
-                fontSize = 44.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = stringResource(R.string.placeholder_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Paper.Muted,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
     }
 }

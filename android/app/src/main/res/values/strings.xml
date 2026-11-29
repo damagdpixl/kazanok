@@ -28,9 +28,99 @@
     <string name="detail_optional">за бажанням</string>
     <string name="kind_savory">солоне</string>
     <string name="kind_sweet">солодке</string>
-    <string name="placeholder_body">Цей розділ ще не входить у скелет. Зараз працюють «Рецепти»: 46 страв з фото, інгредієнтами та кроками.</string>
+    <string name="placeholder_body">Цей розділ ще не входить у скелет.</string>
     <string name="loading">Завантаження…</string>
     <string name="seed_error">Не вдалося прочитати assets/seed.json</string>
+
+    <string name="today_sub">План на день і швидкий доступ до чеків.</string>
+    <string name="today_empty_title">На сьогодні нічого не заплановано</string>
+    <string name="today_empty_line">Додайте страву в розділі «План» — тут з’явиться фото й рецепт.</string>
+    <plurals name="today_portions">
+        <item quantity="one">%d порція</item>
+        <item quantity="few">%d порції</item>
+        <item quantity="many">%d порцій</item>
+        <item quantity="other">%d порції</item>
+    </plurals>
+    <string name="today_add">Додати страву</string>
+    <string name="today_receipts_title">Чеки й витрати</string>
+    <string name="today_receipts_line">Скануйте чек після покупки — витрати зберуться за категоріями.</string>
+    <string name="today_month_total">За місяць: %1$s</string>
+    <string name="today_scan">Сканувати чек</string>
+    <string name="today_stats">Статистика</string>
+
+    <string name="plan_eyebrow">План</string>
+    <string name="plan_title">Тиждень</string>
+    <string name="plan_sub">Сім днів, одна страва на день. Зберігається офлайн.</string>
+    <string name="plan_add">Додати страву</string>
+    <string name="plan_pick">Виберіть страву</string>
+    <string name="plan_remove">Прибрати страву</string>
+    <string name="plan_search">Пошук</string>
+
+    <plurals name="sync_queued">
+        <item quantity="one">Офлайн: %d зміна в черзі</item>
+        <item quantity="few">Офлайн: %d зміни в черзі</item>
+        <item quantity="many">Офлайн: %d змін у черзі</item>
+        <item quantity="other">Офлайн: %d зміни в черзі</item>
+    </plurals>
+    <string name="shopping_eyebrow">Покупки</string>
+    <string name="shopping_title">Список</string>
+    <string name="shopping_sub">Список локальний; зміни підуть на сервер, коли є вхід.</string>
+    <string name="shopping_add_hint">Що купити</string>
+    <string name="shopping_qty">К-сть</string>
+    <string name="shopping_add">Додати</string>
+    <string name="shopping_generate">Згенерувати з плану</string>
+    <string name="shopping_generate_hint">Увійдіть, щоб згенерувати список із плану на сервері.</string>
+    <string name="shopping_empty_title">Список порожній</string>
+    <string name="shopping_empty_line">Додайте покупку вгорі або згенеруйте список із плану.</string>
+    <string name="shopping_edit">Редагувати покупку</string>
+    <string name="shopping_save">Зберегти</string>
+
+    <string name="receipts_eyebrow">Чеки</string>
+    <string name="receipts_title">Місяць</string>
+    <string name="receipts_prev_month">Попередній місяць</string>
+    <string name="receipts_next_month">Наступний місяць</string>
+    <string name="receipts_camera">Камера</string>
+    <string name="receipts_gallery">Галерея</string>
+    <string name="receipts_camera_failed">Не вдалося відкрити камеру</string>
+    <string name="receipts_need_auth">Увійдіть, щоб бачити чеки з сервера.</string>
+    <plurals name="receipts_queued_count">
+        <item quantity="one">У черзі: %d фото</item>
+        <item quantity="few">У черзі: %d фото</item>
+        <item quantity="many">У черзі: %d фото</item>
+        <item quantity="other">У черзі: %d фото</item>
+    </plurals>
+    <string name="receipts_queued">У черзі: %1$d — надішлемо, коли буде вхід і мережа.</string>
+    <string name="receipts_write_failed">Не вдалося зберегти фото в чергу</string>
+    <string name="receipts_read_failed">Не вдалося прочитати фото</string>
+    <string name="receipts_sending">Надсилання… %1$d КБ</string>
+    <string name="receipts_sent">Чек додано</string>
+    <string name="receipts_empty_title">Чеків за цей місяць немає</string>
+    <string name="receipts_empty_line">Сфотографуйте чек — сервер розпізнає позиції.</string>
+    <string name="receipts_no_store">Магазин не вказано</string>
+    <plurals name="receipts_items">
+        <item quantity="one">%d позиція</item>
+        <item quantity="few">%d позиції</item>
+        <item quantity="many">%d позицій</item>
+        <item quantity="other">%d позиції</item>
+    </plurals>
+
+    <string name="stats_eyebrow">Витрати</string>
+    <string name="stats_total">За місяць</string>
+    <string name="stats_by_category">За категоріями</string>
+    <string name="stats_top_store">Найбільше витрат</string>
+    <string name="stats_empty">За цей місяць ще немає чеків.</string>
+    <string name="stats_need_auth">Увійдіть, щоб рахувати витрати з чеків.</string>
+
+    <string name="settings_language">Мова</string>
+    <string name="settings_backup">Бекап</string>
+    <string name="settings_backup_note">Знімок даних на сервері, без фото. Зберігаються останні три.</string>
+    <string name="settings_backup_now">Зробити бекап</string>
+    <string name="settings_backup_ok">Бекап створено: %1$s</string>
+    <string name="settings_restore">Відновити останній</string>
+    <string name="settings_restore_ok">Відновлено записів: %1$d</string>
+    <string name="settings_restore_unknown">Відповідь не схожа на знімок (%1$d байт)</string>
+    <string name="settings_need_auth">Увійдіть, щоб робити бекап.</string>
+
     <string name="theme_title">Тема</string>
     <string name="theme_auto">Авто</string>
     <string name="theme_light">Світла</string>
@@ -43,7 +133,7 @@
     <string name="cd_back">Назад</string>
 
     <string name="account_title">Акаунт</string>
-    <string name="account_note">Акаунт необов’язковий: застосунок працює офлайн на вбудованих рецептах.</string>
+    <string name="account_note">Акаунт необов’язковий: план, покупки й чеки працюють офлайн.</string>
     <string name="account_email">Email</string>
     <string name="account_password">Пароль</string>
     <string name="account_sign_in">Увійти</string>

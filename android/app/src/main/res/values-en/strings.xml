@@ -24,9 +24,91 @@
     <string name="detail_optional">optional</string>
     <string name="kind_savory">savory</string>
     <string name="kind_sweet">sweet</string>
-    <string name="placeholder_body">This section is not part of the skeleton yet. Recipes works: 46 dishes with photos, ingredients and steps.</string>
+    <string name="placeholder_body">This section is not part of the skeleton yet.</string>
     <string name="loading">Loading…</string>
     <string name="seed_error">Could not read assets/seed.json</string>
+
+    <string name="today_sub">The day’s plan and a shortcut to receipts.</string>
+    <string name="today_empty_title">Nothing planned for today</string>
+    <string name="today_empty_line">Add a dish in Plan — its photo and recipe show up here.</string>
+    <plurals name="today_portions">
+        <item quantity="one">%d serving</item>
+        <item quantity="other">%d servings</item>
+    </plurals>
+    <string name="today_add">Add a dish</string>
+    <string name="today_receipts_title">Receipts and spending</string>
+    <string name="today_receipts_line">Scan a receipt after shopping — spending is grouped by category.</string>
+    <string name="today_month_total">This month: %1$s</string>
+    <string name="today_scan">Scan a receipt</string>
+    <string name="today_stats">Stats</string>
+
+    <string name="plan_eyebrow">Plan</string>
+    <string name="plan_title">The week</string>
+    <string name="plan_sub">Seven days, one dish a day. Stored offline.</string>
+    <string name="plan_add">Add a dish</string>
+    <string name="plan_pick">Pick a dish</string>
+    <string name="plan_remove">Remove the dish</string>
+    <string name="plan_search">Search</string>
+
+    <plurals name="sync_queued">
+        <item quantity="one">Offline: %d change queued</item>
+        <item quantity="other">Offline: %d changes queued</item>
+    </plurals>
+    <string name="shopping_eyebrow">Shopping</string>
+    <string name="shopping_title">The list</string>
+    <string name="shopping_sub">The list is local; changes go to the server when signed in.</string>
+    <string name="shopping_add_hint">What to buy</string>
+    <string name="shopping_qty">Qty</string>
+    <string name="shopping_add">Add</string>
+    <string name="shopping_generate">Generate from plan</string>
+    <string name="shopping_generate_hint">Sign in to generate the list from the plan on the server.</string>
+    <string name="shopping_empty_title">The list is empty</string>
+    <string name="shopping_empty_line">Add an item above or generate the list from the plan.</string>
+    <string name="shopping_edit">Edit the item</string>
+    <string name="shopping_save">Save</string>
+
+    <string name="receipts_eyebrow">Receipts</string>
+    <string name="receipts_title">The month</string>
+    <string name="receipts_prev_month">Previous month</string>
+    <string name="receipts_next_month">Next month</string>
+    <string name="receipts_camera">Camera</string>
+    <string name="receipts_gallery">Gallery</string>
+    <string name="receipts_camera_failed">Could not open the camera</string>
+    <string name="receipts_need_auth">Sign in to see receipts from the server.</string>
+    <plurals name="receipts_queued_count">
+        <item quantity="one">Queued: %d photo</item>
+        <item quantity="other">Queued: %d photos</item>
+    </plurals>
+    <string name="receipts_queued">Queued: %1$d — sent once there is a sign-in and a network.</string>
+    <string name="receipts_write_failed">Could not save the photo to the queue</string>
+    <string name="receipts_read_failed">Could not read the photo</string>
+    <string name="receipts_sending">Sending… %1$d KB</string>
+    <string name="receipts_sent">Receipt added</string>
+    <string name="receipts_empty_title">No receipts this month</string>
+    <string name="receipts_empty_line">Photograph a receipt — the server reads the items.</string>
+    <string name="receipts_no_store">Unknown store</string>
+    <plurals name="receipts_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+
+    <string name="stats_eyebrow">Spending</string>
+    <string name="stats_total">This month</string>
+    <string name="stats_by_category">By category</string>
+    <string name="stats_top_store">Biggest spend</string>
+    <string name="stats_empty">No receipts for this month yet.</string>
+    <string name="stats_need_auth">Sign in to total the receipts.</string>
+
+    <string name="settings_language">Language</string>
+    <string name="settings_backup">Backup</string>
+    <string name="settings_backup_note">A data snapshot on the server, without photos. The last three are kept.</string>
+    <string name="settings_backup_now">Back up now</string>
+    <string name="settings_backup_ok">Backup created: %1$s</string>
+    <string name="settings_restore">Restore latest</string>
+    <string name="settings_restore_ok">Restored %1$d records</string>
+    <string name="settings_restore_unknown">The answer does not look like a snapshot (%1$d bytes)</string>
+    <string name="settings_need_auth">Sign in to back up.</string>
+
     <string name="theme_title">Theme</string>
     <string name="theme_auto">Auto</string>
     <string name="theme_light">Light</string>
@@ -39,7 +121,7 @@
     <string name="cd_back">Back</string>
 
     <string name="account_title">Account</string>
-    <string name="account_note">The account is optional: the app works offline on bundled recipes.</string>
+    <string name="account_note">The account is optional: plan, shopping and receipts work offline.</string>
     <string name="account_email">Email</string>
     <string name="account_password">Password</string>
     <string name="account_sign_in">Sign in</string>

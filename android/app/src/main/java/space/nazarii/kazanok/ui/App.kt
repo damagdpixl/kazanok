@@ -43,13 +43,17 @@ import space.nazarii.kazanok.data.Seed
 import space.nazarii.kazanok.data.ThemeMode
 import space.nazarii.kazanok.ui.screens.CenteredMessage
 import space.nazarii.kazanok.ui.screens.MoreScreen
-import space.nazarii.kazanok.ui.screens.PlaceholderScreen
+import space.nazarii.kazanok.ui.screens.PlanScreen
+import space.nazarii.kazanok.ui.screens.ReceiptsScreen
 import space.nazarii.kazanok.ui.screens.RecipeDetailScreen
 import space.nazarii.kazanok.ui.screens.RecipesScreen
+import space.nazarii.kazanok.ui.screens.ShoppingScreen
+import space.nazarii.kazanok.ui.screens.StatsScreen
+import space.nazarii.kazanok.ui.screens.TodayScreen
 import space.nazarii.kazanok.ui.theme.LocalReduceMotion
 import space.nazarii.kazanok.ui.theme.Paper
 
-/** The six places the app will grow into; only Recipes has a screen in the skeleton. */
+/** The six tabs; Stats and a recipe open on top of them and come back with Back. */
 enum class Tab(@StringRes val label: Int, val emoji: String) {
     Today(R.string.tab_today, "🌤"),
     Recipes(R.string.tab_recipes, "🍲"),
@@ -67,11 +71,14 @@ fun AppRoot(
     themeMode: ThemeMode,
     onThemeMode: (ThemeMode) -> Unit,
 ) {
-    var tabName by rememberSaveable { mutableStateOf(Tab.Recipes.name) }
+    var tabName by rememberSaveable { mutableStateOf(Tab.Today.name) }
     var openSlug by rememberSaveable { mutableStateOf<String?>(null) }
+    var statsOpen by rememberSaveable { mutableStateOf(false) }
     val tab = Tab.valueOf(tabName)
     val open = openSlug?.let { slug -> seed?.recipes?.firstOrNull { it.slug == slug } }
-    BackHandler(enabled = open != null) { openSlug = null }
+    BackHandler(enabled = open != null || statsOpen) {
+        if (open != null) openSlug = null else statsOpen = false
+    }
 
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -79,14 +86,26 @@ fun AppRoot(
                 failed -> CenteredMessage(stringResource(R.string.seed_error))
                 seed == null -> CenteredMessage(stringResource(R.string.loading))
                 open != null -> RecipeDetailScreen(open) { openSlug = null }
+                statsOpen -> StatsScreen(store) { statsOpen = false }
+                tab == Tab.Today -> TodayScreen(
+                    seed = seed,
+                    store = store,
+                    onOpen = { openSlug = it.slug },
+                    onPlan = { tabName = Tab.Plan.name },
+                    onReceipts = { tabName = Tab.Receipts.name },
+                    onStats = { statsOpen = true },
+                )
                 tab == Tab.Recipes -> RecipesScreen(seed.recipes) { openSlug = it.slug }
-                tab == Tab.More -> MoreScreen(store, themeMode, onThemeMode)
-                else -> PlaceholderScreen(tab.emoji, stringResource(tab.label))
+                tab == Tab.Plan -> PlanScreen(seed, store) { openSlug = it.slug }
+                tab == Tab.Shopping -> ShoppingScreen(store)
+                tab == Tab.Receipts -> ReceiptsScreen(store)
+                else -> MoreScreen(store, themeMode, onThemeMode)
             }
         }
         TabBar(tab) { picked ->
             tabName = picked.name
             openSlug = null
+            statsOpen = false
         }
     }
 }

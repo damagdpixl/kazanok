@@ -28,9 +28,99 @@
     <string name="detail_optional">opcjonalne</string>
     <string name="kind_savory">wytrawne</string>
     <string name="kind_sweet">słodkie</string>
-    <string name="placeholder_body">Ta sekcja nie należy jeszcze do szkieletu. Działa „Przepisy”: 46 dań ze zdjęciami, składnikami i krokami.</string>
+    <string name="placeholder_body">Ta sekcja nie należy jeszcze do szkieletu.</string>
     <string name="loading">Ładowanie…</string>
     <string name="seed_error">Nie udało się odczytać assets/seed.json</string>
+
+    <string name="today_sub">Plan na dziś i szybki dostęp do paragonów.</string>
+    <string name="today_empty_title">Na dziś nic nie zaplanowano</string>
+    <string name="today_empty_line">Dodaj danie w „Planie” — zdjęcie i przepis pojawią się tutaj.</string>
+    <plurals name="today_portions">
+        <item quantity="one">%d porcja</item>
+        <item quantity="few">%d porcje</item>
+        <item quantity="many">%d porcji</item>
+        <item quantity="other">%d porcji</item>
+    </plurals>
+    <string name="today_add">Dodaj danie</string>
+    <string name="today_receipts_title">Paragony i wydatki</string>
+    <string name="today_receipts_line">Zeskanuj paragon po zakupach — wydatki zsumują się w kategoriach.</string>
+    <string name="today_month_total">W tym miesiącu: %1$s</string>
+    <string name="today_scan">Zeskanuj paragon</string>
+    <string name="today_stats">Statystyki</string>
+
+    <string name="plan_eyebrow">Plan</string>
+    <string name="plan_title">Tydzień</string>
+    <string name="plan_sub">Siedem dni, jedno danie dziennie. Przechowywane offline.</string>
+    <string name="plan_add">Dodaj danie</string>
+    <string name="plan_pick">Wybierz danie</string>
+    <string name="plan_remove">Usuń danie</string>
+    <string name="plan_search">Szukaj</string>
+
+    <plurals name="sync_queued">
+        <item quantity="one">Offline: %d zmiana w kolejce</item>
+        <item quantity="few">Offline: %d zmiany w kolejce</item>
+        <item quantity="many">Offline: %d zmian w kolejce</item>
+        <item quantity="other">Offline: %d zmian w kolejce</item>
+    </plurals>
+    <string name="shopping_eyebrow">Zakupy</string>
+    <string name="shopping_title">Lista</string>
+    <string name="shopping_sub">Lista jest lokalna; zmiany trafią na serwer po zalogowaniu.</string>
+    <string name="shopping_add_hint">Co kupić</string>
+    <string name="shopping_qty">Ilość</string>
+    <string name="shopping_add">Dodaj</string>
+    <string name="shopping_generate">Wygeneruj z planu</string>
+    <string name="shopping_generate_hint">Zaloguj się, aby wygenerować listę z planu na serwerze.</string>
+    <string name="shopping_empty_title">Lista jest pusta</string>
+    <string name="shopping_empty_line">Dodaj pozycję powyżej lub wygeneruj listę z planu.</string>
+    <string name="shopping_edit">Edytuj pozycję</string>
+    <string name="shopping_save">Zapisz</string>
+
+    <string name="receipts_eyebrow">Paragony</string>
+    <string name="receipts_title">Miesiąc</string>
+    <string name="receipts_prev_month">Poprzedni miesiąc</string>
+    <string name="receipts_next_month">Następny miesiąc</string>
+    <string name="receipts_camera">Aparat</string>
+    <string name="receipts_gallery">Galeria</string>
+    <string name="receipts_camera_failed">Nie udało się otworzyć aparatu</string>
+    <string name="receipts_need_auth">Zaloguj się, aby widzieć paragony z serwera.</string>
+    <plurals name="receipts_queued_count">
+        <item quantity="one">W kolejce: %d zdjęcie</item>
+        <item quantity="few">W kolejce: %d zdjęcia</item>
+        <item quantity="many">W kolejce: %d zdjęć</item>
+        <item quantity="other">W kolejce: %d zdjęć</item>
+    </plurals>
+    <string name="receipts_queued">W kolejce: %1$d — wyślemy, gdy będzie logowanie i sieć.</string>
+    <string name="receipts_write_failed">Nie udało się zapisać zdjęcia do kolejki</string>
+    <string name="receipts_read_failed">Nie udało się odczytać zdjęcia</string>
+    <string name="receipts_sending">Wysyłanie… %1$d KB</string>
+    <string name="receipts_sent">Paragon dodany</string>
+    <string name="receipts_empty_title">Brak paragonów w tym miesiącu</string>
+    <string name="receipts_empty_line">Sfotografuj paragon — serwer odczyta pozycje.</string>
+    <string name="receipts_no_store">Nieznany sklep</string>
+    <plurals name="receipts_items">
+        <item quantity="one">%d pozycja</item>
+        <item quantity="few">%d pozycje</item>
+        <item quantity="many">%d pozycji</item>
+        <item quantity="other">%d pozycji</item>
+    </plurals>
+
+    <string name="stats_eyebrow">Wydatki</string>
+    <string name="stats_total">W tym miesiącu</string>
+    <string name="stats_by_category">Według kategorii</string>
+    <string name="stats_top_store">Największe wydatki</string>
+    <string name="stats_empty">W tym miesiącu nie ma jeszcze paragonów.</string>
+    <string name="stats_need_auth">Zaloguj się, aby sumować paragony.</string>
+
+    <string name="settings_language">Język</string>
+    <string name="settings_backup">Kopia zapasowa</string>
+    <string name="settings_backup_note">Migawka danych na serwerze, bez zdjęć. Przechowywane są ostatnie trzy.</string>
+    <string name="settings_backup_now">Zrób kopię</string>
+    <string name="settings_backup_ok">Kopia utworzona: %1$s</string>
+    <string name="settings_restore">Przywróć ostatnią</string>
+    <string name="settings_restore_ok">Przywrócono rekordów: %1$d</string>
+    <string name="settings_restore_unknown">Odpowiedź nie przypomina migawki (%1$d bajtów)</string>
+    <string name="settings_need_auth">Zaloguj się, aby zrobić kopię.</string>
+
     <string name="theme_title">Motyw</string>
     <string name="theme_auto">Auto</string>
     <string name="theme_light">Jasny</string>
@@ -43,7 +133,7 @@
     <string name="cd_back">Wstecz</string>
 
     <string name="account_title">Konto</string>
-    <string name="account_note">Konto jest opcjonalne: aplikacja działa offline na wbudowanych przepisach.</string>
+    <string name="account_note">Konto jest opcjonalne: plan, zakupy i paragony działają offline.</string>
     <string name="account_email">E-mail</string>
     <string name="account_password">Hasło</string>
     <string name="account_sign_in">Zaloguj się</string>

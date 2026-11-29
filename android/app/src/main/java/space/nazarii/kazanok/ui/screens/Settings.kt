@@ -1,5 +1,7 @@
 package space.nazarii.kazanok.ui.screens
 
+import android.app.LocaleManager
+import android.os.LocaleList
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,11 +32,17 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.decodeFromString
+import org.json.JSONObject
 import space.nazarii.kazanok.BuildConfig
 import space.nazarii.kazanok.R
 import space.nazarii.kazanok.data.Account
 import space.nazarii.kazanok.data.Api
 import space.nazarii.kazanok.data.LocalStore
+import space.nazarii.kazanok.data.Planned
+import space.nazarii.kazanok.data.Session
+import space.nazarii.kazanok.data.ShopRow
+import space.nazarii.kazanok.data.StoreJson
 import space.nazarii.kazanok.data.ThemeMode
 import space.nazarii.kazanok.ui.components.BtnKind
 import space.nazarii.kazanok.ui.components.BtnSize
@@ -42,11 +50,18 @@ import space.nazarii.kazanok.ui.components.PaperButton
 import space.nazarii.kazanok.ui.components.PaperCard
 import space.nazarii.kazanok.ui.components.PaperInput
 import space.nazarii.kazanok.ui.components.Segmented
+import space.nazarii.kazanok.ui.components.tabBarRoom
 import space.nazarii.kazanok.ui.theme.Paper
+import java.util.Locale
+
+private val LANG_TAGS = listOf("uk", "ru", "en", "pl")
+
+/** Endonyms: a language picker that translates itself is unreadable to the person who needs it. */
+private val LANG_NAMES = listOf("Українська", "Русский", "English", "Polski")
 
 /**
- * "Ще": theme override, the owner's account, version and a server ping.
- * The account is optional — recipes, plan and shopping all work from the bundled seed offline.
+ * "Ще": theme, language, the owner's account, snapshot backup and the version line.
+ * The account is optional — plan, shopping and receipts all work from the local store offline.
  */
 @Composable
 fun MoreScreen(
@@ -56,19 +71,27 @@ fun MoreScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var account by remember { mutableStateOf(store.account()) }
+    val account = Session.account
     var email by remember { mutableStateOf(account?.email ?: BuildConfig.ACCOUNT_EMAIL) }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var health by remember { mutableStateOf<Boolean?>(null) }
     var checking by remember { mutableStateOf(false) }
+    var backupNote by remember { mutableStateOf<String?>(null) }
+    var backupBusy by remember { mutableStateOf(false) }
+
+    val locales = remember { context.getSystemService(LocaleManager::class.java) }
+    var language by remember {
+        val current = locales?.applicationLocales?.get(0)?.language ?: Locale.getDefault().language
+        mutableStateOf(if (current in LANG_TAGS) current else LANG_TAGS[0])
+    }
 
     Column(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(22.dp),
+            .padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = tabBarRoom()),
     ) {
         PageHead(eyebrow = stringResource(R.string.app_name), title = stringResource(R.string.tab_more))
         Spacer(Modifier.height(22.dp))
@@ -89,6 +112,22 @@ fun MoreScreen(
                 selected = themeMode.ordinal,
                 onSelect = { index -> onThemeMode(ThemeMode.entries[index]) },
             )
+            Spacer(Modifier.height(18.dp))
+            Text(
+                text = stringResource(R.string.settings_language),
+                style = MaterialTheme.typography.headlineSmall,
+                color = Paper.Ink,
+            )
+            Spacer(Modifier.height(14.dp))
+            Segmented(
+                options = LANG_NAMES,
+                selected = LANG_TAGS.indexOf(language).coerceAtLeast(0),
+                onSelect = { index ->
+                    language = LANG_TAGS[index]
+                    // Per-app locale, API 33+: the system recreates the activity and stores the choice.
+                    locales?.applicationLocales = LocaleList.forLanguageTags(LANG_TAGS[index])
+                },
+            )
         }
 
         Spacer(Modifier.height(18.dp))
@@ -106,10 +145,9 @@ fun MoreScreen(
                 color = Paper.Muted,
             )
             Spacer(Modifier.height(16.dp))
-            val current = account
-            if (current != null) {
+            if (account != null) {
                 Text(
-                    text = stringResource(R.string.account_signed_in, current.email),
+                    text = stringResource(R.string.account_signed_in, account.email),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Paper.Ink,
                 )
@@ -118,10 +156,12 @@ fun MoreScreen(
                     text = stringResource(R.string.account_sign_out),
                     kind = BtnKind.Ghost,
                     onClick = {
-                        scope.launch { withContext(Dispatchers.IO) { store.setAccount(null) } }
-                        account = null
+                        val token = account.token
+                        Session.signOut(context)
                         password = ""
                         error = null
+                        backupNote = null
+                        scope.launch(Dispatchers.IO) { Api.logout(token) }
                     },
                 )
             } else {
@@ -154,10 +194,10 @@ fun MoreScreen(
                     enabled = !busy,
                     onClick = {
                         val address = email.trim()
-                        if (address.isBlank() || password.isBlank()) {
+                        val secret = password
+                        if (address.isBlank() || secret.isBlank()) {
                             error = context.getString(R.string.account_missing)
                         } else {
-                            val secret = password
                             busy = true
                             error = null
                             scope.launch {
@@ -165,8 +205,7 @@ fun MoreScreen(
                                     runCatching { Api.login(address, secret) }
                                 }
                                 result.onSuccess { token ->
-                                    withContext(Dispatchers.IO) { store.setAccount(Account(address, token)) }
-                                    account = Account(address, token)
+                                    Session.signIn(context, Account(address, token))
                                     password = ""
                                 }.onFailure { failure ->
                                     error = context.getString(
@@ -186,6 +225,78 @@ fun MoreScreen(
 
         PaperCard {
             Text(
+                text = stringResource(R.string.settings_backup),
+                style = MaterialTheme.typography.headlineSmall,
+                color = Paper.Ink,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.settings_backup_note),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Paper.Muted,
+            )
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PaperButton(
+                    text = stringResource(R.string.settings_backup_now),
+                    size = BtnSize.Small,
+                    enabled = account != null && !backupBusy,
+                    onClick = {
+                        val token = account?.token ?: return@PaperButton
+                        backupBusy = true
+                        backupNote = null
+                        scope.launch {
+                            runCatching { withContext(Dispatchers.IO) { Api.snapshot(token) } }
+                                .onSuccess { body ->
+                                    val at = runCatching { JSONObject(body).optString("created_at") }
+                                        .getOrDefault("")
+                                    backupNote = context.getString(
+                                        R.string.settings_backup_ok,
+                                        at.ifBlank { body.take(40) },
+                                    )
+                                }
+                                .onFailure { backupNote = it.message }
+                            backupBusy = false
+                        }
+                    },
+                )
+                PaperButton(
+                    text = stringResource(R.string.settings_restore),
+                    kind = BtnKind.Ghost,
+                    size = BtnSize.Small,
+                    enabled = account != null && !backupBusy,
+                    onClick = {
+                        val token = account?.token ?: return@PaperButton
+                        backupBusy = true
+                        backupNote = null
+                        scope.launch {
+                            runCatching { withContext(Dispatchers.IO) { Api.snapshotLatest(token) } }
+                                .onSuccess { body -> backupNote = restore(store, body, context) }
+                                .onFailure { backupNote = it.message }
+                            backupBusy = false
+                        }
+                    },
+                )
+            }
+            if (account == null) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = stringResource(R.string.settings_need_auth),
+                    fontSize = 13.sp,
+                    color = Paper.Muted,
+                )
+            }
+            val note = backupNote
+            if (note != null) {
+                Spacer(Modifier.height(10.dp))
+                Text(note, fontSize = 13.sp, color = Paper.Ink)
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+
+        PaperCard {
+            Text(
                 text = stringResource(R.string.more_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Paper.Ink,
@@ -197,10 +308,7 @@ fun MoreScreen(
                 color = Paper.Muted,
             )
             Spacer(Modifier.height(14.dp))
-            Row(
-                horizontalArrangement = Arrangement.Start,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 PaperButton(
                     text = stringResource(R.string.more_server_check),
                     kind = BtnKind.Ghost,
@@ -227,9 +335,31 @@ fun MoreScreen(
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
     }
 }
+
+/**
+ * Applies the snapshot payload we know how to read (plan rows, shopping rows) and says what
+ * happened; an unknown shape is reported instead of silently wiping the local store.
+ */
+private fun restore(store: LocalStore, body: String, context: android.content.Context): String = runCatching {
+    val doc = JSONObject(body)
+    var applied = 0
+    doc.optJSONArray("plan")?.let { array ->
+        store.setPlan(StoreJson.decodeFromString<List<Planned>>(array.toString()))
+        applied += array.length()
+    }
+    doc.optJSONArray("shopping")?.let { array ->
+        store.setShopping(StoreJson.decodeFromString<List<ShopRow>>(array.toString()))
+        applied += array.length()
+    }
+    if (applied == 0) {
+        context.getString(R.string.settings_restore_unknown, body.length)
+    } else {
+        context.getString(R.string.settings_restore_ok, applied)
+    }
+}.getOrElse { context.getString(R.string.settings_restore_unknown, body.length) }
 
 /** Shared by every tab that has no screen yet: the placeholder is deliberate, not a stub toast. */
 @Composable
