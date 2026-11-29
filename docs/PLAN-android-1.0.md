@@ -1,6 +1,7 @@
 # Kazanok Android 1.0 — plan (draft, council in flight)
 
-Date: 2026-11-29. Target: native Android client (Kotlin/Compose, Route B) for the Kazanok recipe app,
+Date: 2026-11-29. Auth design, decisions and code-verified traps: [HANDOFF-auth.md](HANDOFF-auth.md).
+Target: native Android client (Kotlin/Compose, Route B) for the Kazanok recipe app,
 plus optional email+password accounts and sync on the existing homelab Rust server.
 
 ## Owner decisions (20 answers, 2026-11-29)
