@@ -126,3 +126,7 @@ curl -s localhost:8790/api/health          # {"ok":true,"recipes":46,...}
 curl -s <tunnel>/api/health                # same through the public URL
 ```
 UI screenshots of every tab with live data: `web/live-*.png`.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
