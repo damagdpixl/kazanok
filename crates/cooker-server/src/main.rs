@@ -115,6 +115,20 @@ async fn main() -> Result<()> {
         });
     }
 
+    // 1.2 P5: re-read the vault nightly, not only on boot
+    {
+        let st = state.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_secs(24 * 3600)).await;
+                match vault::refresh(&st.db, &st.cfg.recipes_dir) {
+                    Ok((n, w)) => println!("vault: nightly refresh {n} recipes, {w} warnings"),
+                    Err(e) => eprintln!("vault: nightly refresh failed: {e:#}"),
+                }
+            }
+        });
+    }
+
     let addr = format!("{}:{}", state.cfg.host, state.cfg.port);
     let listener = tokio::net::TcpListener::bind(&addr)
         .await

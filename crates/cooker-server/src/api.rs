@@ -174,7 +174,24 @@ async fn health(State(st): State<St>) -> Result<Json<Value>, ApiErr> {
     let recipes: i64 = st
         .db
         .with(|c| c.query_row("SELECT COUNT(*) FROM recipes", [], |r| r.get(0)))?;
-    Ok(Json(json!({"ok": true, "recipes": recipes, "version": env!("CARGO_PKG_VERSION")})))
+    // 1.2 P5: how old the parsed vault is, so a missing /vault copy is visible
+    let vault_age: Option<i64> = st
+        .db
+        .with(|c| {
+            c.query_row(
+                "SELECT CAST((julianday('now') - julianday(MAX(parsed_at))) * 86400 AS INTEGER) FROM recipes",
+                [],
+                |r| r.get::<_, Option<i64>>(0),
+            )
+        })
+        .ok()
+        .flatten();
+    Ok(Json(json!({
+        "ok": true,
+        "recipes": recipes,
+        "version": env!("CARGO_PKG_VERSION"),
+        "vault_age": vault_age,
+    })))
 }
 
 async fn auth_init(State(st): State<St>, Json(body): Json<Value>) -> Result<Json<Value>, ApiErr> {

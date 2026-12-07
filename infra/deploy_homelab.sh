@@ -18,6 +18,9 @@ if [ "${1:-}" = "--ocr" ] || ! docker image inspect cooker-ocr:local >/dev/null 
   docker build -q -f infra/Dockerfile.ocr -t cooker-ocr:local .
 fi
 
+echo "== vault"
+rsync -a --delete "$HOME/Documents/Obsidian/Default/00 Cooking/" "$HOST:$DIR/vault/" || echo "vault: rsync failed (folder missing?)"
+
 echo "== ship"
 docker save cooker-server:local cooker-ocr:local \
   | ssh -o BatchMode=yes "$HOST" 'docker load' | tail -2
