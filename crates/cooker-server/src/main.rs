@@ -100,6 +100,11 @@ async fn main() -> Result<()> {
         let st = state.clone();
         tokio::spawn(async move {
             loop {
+                match sync::prune(&st.db, 5_000) {
+                    Ok(n) if n > 0 => println!("prune: removed {n} old sync rows"),
+                    Ok(_) => {}
+                    Err(e) => eprintln!("sync prune failed: {e:#}"),
+                }
                 match receipts::prune(&st.db, &st.cfg.data_dir) {
                     Ok(n) if n > 0 => println!("prune: removed {n} old receipts/photos"),
                     Ok(_) => {}

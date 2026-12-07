@@ -1231,7 +1231,7 @@ mod tests {
         assert!(text.contains("invalid credentials"), "{text}");
         assert!(!text.contains("wrong"), "no echo of the submitted password");
 
-        for _ in 0..4 {
+        for _ in 0..9 {
             let (s, _, _) = send(&app, "POST", "/api/auth/login", None, Some(bad.clone()), None).await;
             assert_eq!(s, StatusCode::UNAUTHORIZED);
         }
@@ -1244,7 +1244,7 @@ mod tests {
             None,
         )
         .await;
-        assert_eq!(s, StatusCode::TOO_MANY_REQUESTS, "five failures lock the email");
+        assert_eq!(s, StatusCode::TOO_MANY_REQUESTS, "ten failures lock the email");
         assert!(!st.login.allow("owner@example.com"));
         drop(app);
         cleanup(&dir);

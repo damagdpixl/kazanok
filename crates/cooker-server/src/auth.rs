@@ -120,7 +120,7 @@ pub fn token_hash(token: &str) -> String {
     hex::encode(Sha256::digest(token.as_bytes()))
 }
 
-const LOGIN_LIMIT: usize = 5;
+const LOGIN_LIMIT: usize = 10;
 const LOGIN_WINDOW: Duration = Duration::from_secs(15 * 60);
 
 /// Failed password logins per email, in memory: a restart forgives every lockout.

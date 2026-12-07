@@ -68,6 +68,17 @@ class LocalStore(context: Context) {
 
     fun dropOp(opId: String) = setOps(ops().filterNot { it.opId == opId })
 
+    /**
+     * Applies the server's row and drops the op in **one** document write: a process kill between
+     * the two would leave the op queued and repeat the same conflict toast on every drain.
+     */
+    fun commitServer(opId: String, plan: List<Planned>, shopping: List<ShopRow>) = update { doc ->
+        doc.put("plan", StoreJson.encodeToString(plan))
+        doc.put("shopping", StoreJson.encodeToString(shopping))
+        val ops = StoreJson.decodeFromString<List<Op>>(doc.optString("ops", "[]"))
+        doc.put("ops", StoreJson.encodeToString(ops.filterNot { it.opId == opId }))
+    }
+
     /** Overwritten local row, kept on disk so a conflict toast is recoverable; 5 newest survive. */
     fun saveConflict(label: String, row: JsonObject) {
         runCatching {

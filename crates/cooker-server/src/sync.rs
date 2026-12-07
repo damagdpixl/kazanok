@@ -480,7 +480,7 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
 
-    fn temp_db() -> (Db, PathBuf) {
+    pub(crate) fn temp_db() -> (Db, PathBuf) {
         let path = std::env::temp_dir().join(format!(
             "cooker-sync-{}-{}.db",
             std::process::id(),
@@ -507,7 +507,7 @@ mod tests {
         (db, path)
     }
 
-    fn cleanup(path: &PathBuf) {
+    pub(crate) fn cleanup(path: &PathBuf) {
         for suffix in ["", "-wal", "-shm"] {
             let _ = std::fs::remove_file(format!("{}{}", path.display(), suffix));
         }
@@ -524,11 +524,11 @@ mod tests {
         }
     }
 
-    fn plan(id: &str, day: &str, base: i64, slug: &str) -> Op {
+    pub(crate) fn plan(id: &str, day: &str, base: i64, slug: &str) -> Op {
         op(id, "plan", day, base, false, json!({"slug": slug, "portions": 2}))
     }
 
-    fn push(db: &Db, ops: Vec<Op>) -> Result<Value, ApiErr> {
+    pub(crate) fn push(db: &Db, ops: Vec<Op>) -> Result<Value, ApiErr> {
         push_ops(db, 1, PushBody { ops })
     }
 
@@ -716,5 +716,58 @@ mod tests {
         }
         keys.sort();
         assert_eq!(keys, days.iter().map(|d| d.to_string()).collect::<Vec<_>>());
+    }
+}
+
+/// Retention for the sync log: keep the newest `keep` changes per user and drop the rest, plus
+/// `sync_ops` older than the same window. Unbounded tables sit on the hot path of every pull.
+pub fn prune(db: &Db, keep: i64) -> anyhow::Result<usize> {
+    let n = db.with(|c| {
+        let mut gone = 0usize;
+        let users: Vec<i64> = {
+            let mut st = c.prepare("SELECT DISTINCT user_id FROM changes")?;
+            let rows = st.query_map([], |r| r.get::<_, i64>(0))?;
+            rows.filter_map(|r| r.ok()).collect()
+        };
+        for u in users {
+            gone += c.execute(
+                "DELETE FROM changes WHERE user_id = ?1 AND id NOT IN (
+                     SELECT id FROM changes WHERE user_id = ?1 ORDER BY id DESC LIMIT ?2)",
+                rusqlite::params![u, keep],
+            )?;
+        }
+        gone += c.execute(
+            "DELETE FROM sync_ops WHERE at_ms < ?1",
+            rusqlite::params![crate::db::now_ms() - 7 * 24 * 3600 * 1000],
+        )?;
+        Ok(gone)
+    })?;
+    Ok(n)
+}
+
+#[cfg(test)]
+mod prune_tests {
+    use super::prune;
+    use super::tests::*;
+    use crate::sync::Op;
+
+    #[test]
+    fn prune_keeps_the_newest_per_user() {
+        let (db, path) = temp_db();
+        for i in 0..7 {
+            let op = Op {
+                op_id: format!("op-{i}"),
+                entity: "shopping".into(),
+                key: format!("cid-{i}"),
+                base_rev: 0,
+                deleted: false,
+                data: serde_json::json!({"name": "Milk"}),
+            };
+            push(&db, vec![op]).unwrap();
+        }
+        assert_eq!(prune(&db, 5).unwrap(), 2);
+        let n: i64 = db.with(|c| c.query_row("SELECT COUNT(*) FROM changes", [], |r| r.get(0))).unwrap();
+        assert_eq!(n, 5);
+        cleanup(&path);
     }
 }

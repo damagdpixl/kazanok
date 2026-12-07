@@ -147,7 +147,6 @@ object Sync {
                     }
                     else -> return "sync: unknown status ${res.optString("status")}"
                 }
-                store.dropOp(op.opId)
             }
         }
     }
@@ -201,20 +200,18 @@ object Sync {
         }
     }
 
-    /** Writes the server's row over the local one and gives it the revision just seen. */
+    /**
+     * Writes the server's row over the local one, drops the op and gives the row the revision just
+     * seen — all in one document write (a kill between the writes repeats the conflict forever).
+     */
     private fun applyServer(store: LocalStore, op: Op, data: JSONObject?, rev: Long) {
+        val plan = store.plan().filterNot { it.date == op.key }.toMutableList()
+        val shopping = store.shopping().filterNot { it.cid == op.key }.toMutableList()
         when (op.entity) {
-            "plan" -> {
-                val rows = store.plan().filterNot { it.date == op.key }.toMutableList()
-                if (data != null) rows.add(Planned(op.key, data.optString("slug"), data.optDouble("portions", 1.0), rev))
-                store.setPlan(rows)
-            }
-            "shopping" -> {
-                val rows = store.shopping().filterNot { it.cid == op.key }.toMutableList()
-                if (data != null) rows.add(shopFrom(data, op.key, rev))
-                store.setShopping(rows)
-            }
+            "plan" -> if (data != null) plan.add(Planned(op.key, data.optString("slug"), data.optDouble("portions", 1.0), rev))
+            "shopping" -> if (data != null) shopping.add(shopFrom(data, op.key, rev))
         }
+        store.commitServer(op.opId, plan, shopping)
     }
 
     private fun shopFrom(data: JSONObject, cid: String, rev: Long) = ShopRow(
