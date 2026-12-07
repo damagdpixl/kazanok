@@ -14,6 +14,7 @@ use axum::{
 use serde_json::{json, Value};
 
 use crate::db::{now, today, Db};
+use rusqlite::params;
 use crate::labels::ua_category;
 use crate::{auth, labels, photos, receipts, snapshot, vault, AppState};
 
@@ -65,6 +66,7 @@ pub fn router(state: St) -> Router {
         .route("/api/auth", post(auth_init))
         .route("/api/auth/dev", post(auth_dev))
         .route("/api/auth/login", post(auth_login))
+        .route("/api/auth/register", post(auth_register))
         .route("/api/auth/logout", post(auth_logout))
         .route("/assets/{*path}", get(asset))
         .route("/photos/{*name}", get(photo_file))
@@ -333,6 +335,86 @@ async fn auth_login(
     Ok(Json(json!({
         "token": token,
         "user": { "id": id, "email": email, "name": name },
+    })))
+}
+
+
+/// Invite-only registration (1.2 P7, J34a): a valid unused code, then the same session shape as login.
+async fn auth_register(
+    State(st): State<St>,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, ApiErr> {
+    let code = body.get("code").and_then(|v| v.as_str()).unwrap_or("").trim().to_uppercase();
+    let email = body
+        .get("email")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_lowercase();
+    let password = body.get("password").and_then(|v| v.as_str()).unwrap_or("");
+    if code.is_empty() || email.is_empty() || password.len() < 8 {
+        return Err(bad("code, email and a password of 8+ characters are required"));
+    }
+    if !st.login.allow(&email) {
+        return Err(ApiErr(
+            StatusCode::TOO_MANY_REQUESTS,
+            "too many attempts, try again later".into(),
+        ));
+    }
+    // one transaction: the code is consumed only if the user insert lands
+    let created: (i64, String) = st.db.tx(|tx| {
+        let row: (Option<i64>, i64) = tx
+            .query_row(
+                "SELECT used_by, expires_at_ms FROM invites WHERE code = ?1",
+                params![code],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .map_err(|e| match e {
+                rusqlite::Error::QueryReturnedNoRows => ApiErr(StatusCode::BAD_REQUEST, "unknown code".into()),
+                other => ApiErr(StatusCode::INTERNAL_SERVER_ERROR, other.to_string()),
+            })?;
+        let (used_by, expires) = row;
+        if used_by.is_some() {
+            return Err(ApiErr(StatusCode::BAD_REQUEST, "code already used".into()));
+        }
+        let now_ms = crate::db::now_ms();
+        if expires > 0 && expires < now_ms {
+            return Err(ApiErr(StatusCode::BAD_REQUEST, "code expired".into()));
+        }
+        let hash = {
+            use argon2::PasswordHasher;
+            let salt = argon2::password_hash::SaltString::encode_b64(&rand::random::<[u8; 16]>()).unwrap();
+            let params = argon2::Params::new(19456, 2, 1, None).unwrap();
+            argon2::Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params)
+                .hash_password(password.as_bytes(), &salt)
+                .unwrap()
+                .to_string()
+        };
+        tx.execute(
+            "INSERT INTO users (email, pass_hash, role, created_at) VALUES (?1,?2,'member',?3)",
+            params![email, hash, now()],
+        )?;
+        let id = tx.last_insert_rowid();
+        tx.execute(
+            "UPDATE invites SET used_by = ?1, used_at = ?2 WHERE code = ?3",
+            params![id, now(), code],
+        )?;
+        Ok((id, email))
+    })?;
+    let (id, email) = created;
+    let token = auth::new_token();
+    let token_hash = auth::token_hash(&token);
+    st.db.with(|c| {
+        c.execute(
+            "INSERT INTO sessions (token_hash, user_id, device, created_at, last_seen)
+             VALUES (?1,?2,?3,?4,?4)",
+            rusqlite::params![token_hash, id, "register", now()],
+        )?;
+        Ok(())
+    })?;
+    Ok(Json(json!({
+        "token": token,
+        "user": { "id": id, "email": email },
     })))
 }
 
@@ -1493,6 +1575,28 @@ mod tests {
         assert_eq!(h.get(header::CONTENT_TYPE).unwrap(), "image/jpeg");
         assert_eq!(h.get(header::CACHE_CONTROL).unwrap(), "private, no-store");
         assert_eq!(b, b"jpeg-bytes");
+        drop(app);
+        cleanup(&dir);
+    }
+
+    #[tokio::test]
+    async fn register_consumes_an_invite_once() {
+        let (st, dir) = harness();
+        let app = router(st.clone());
+        st.db
+            .with(|c| {
+                c.execute(
+                    "INSERT INTO invites (code, created_by, created_at) VALUES ('ABC234DEF678', 1, 'x')",
+                    [],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let body = json!({"code": "abc234def678", "email": "new@example.com", "password": "longenough1"});
+        let (s, _, b) = send(&app, "POST", "/api/auth/register", None, Some(body.clone()), None).await;
+        assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+        let again = send(&app, "POST", "/api/auth/register", None, Some(body), None).await;
+        assert_eq!(again.0, StatusCode::BAD_REQUEST, "a used code must not register twice");
         drop(app);
         cleanup(&dir);
     }
