@@ -19,7 +19,12 @@ if [ "${1:-}" = "--ocr" ] || ! docker image inspect cooker-ocr:local >/dev/null 
 fi
 
 echo "== vault"
-rsync -a --delete "$HOME/Documents/Obsidian/Default/00 Cooking/" "$HOST:$DIR/vault/" || echo "vault: rsync failed (folder missing?)"
+if command -v rsync >/dev/null 2>&1; then
+  rsync -a --delete "$HOME/Documents/Obsidian/Default/00 Cooking/" "$HOST:$DIR/vault/"
+else
+  # git-bash has no rsync: ship the folder as a tar stream instead
+  tar -C "$HOME/Documents/Obsidian/Default/00 Cooking" -cf - . | ssh "$HOST" "mkdir -p $DIR/vault && tar -C $DIR/vault -xf -"
+fi
 
 echo "== ship"
 docker save cooker-server:local cooker-ocr:local \
