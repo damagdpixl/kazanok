@@ -19,6 +19,21 @@ Decisions: `docs/QUESTIONS-CHECKLIST.md` (ticked 2026-12-07, 37 of 41 answered).
 
 Not answered (defaults until you say otherwise): **E19** real receipts → synthetic only; **E22** QR → documented, OCR-or-typed; **G26** «сіль»/«солі» → merge by canonical form (follows D15a); **J35** Telegram → long polling.
 
+## Execution status — 2026-12-07 (code complete, released)
+
+| Slice | State | Evidence |
+|---|---|---|
+| 1.1.1 | done | `f35bb80` — prune 5 000/user, atomic op drop, login 10, contracts |
+| P1 names | done | `99aa562` + canonical display on generated rows |
+| P2 multi-dish | done | `f82f0a4` + `586e681` — migration 0004 `plan.slugs` |
+| P3 OCR confidence | done | `0da56da` — migration 0005, ⚠ in the detail |
+| P4 prices | done | `98a9209` — receipt total + currency, no overspend |
+| P5 homelab | done | `494047f` — nightly refresh, `vault_age`, rsync |
+| P7 leftovers | done | `aaa1f85` (32 MB, conflict list) + `2f373d8` (invites) |
+| 1.2.0 release | done | `2bb154a`, APK `kazanok-1.2.0.apk` sha256 `87a3691f…`, GitHub release v1.2.0 |
+
+Still open (verification, not code): D6–D8 (kill mid-drain, airplane mode, account switch), E1–E2 (two devices — a phone is now attached), and the 1.2 server deploy to the homelab (prod is on the 1.1 image).
+
 ## Principles
 
 - The note stays the source of truth: every derived thing (canonical name, category, price) is computed, never written back into the note.
