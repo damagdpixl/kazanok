@@ -57,6 +57,8 @@ data class ReceiptItem(
     val qty: Double? = null,
     val price: Double? = null,
     val category: String? = null,
+    /** 1.2 P3: OCR confidence of this line; below 0.6 the UI flags it. */
+    val confidence: Double = 1.0,
 )
 
 @Serializable

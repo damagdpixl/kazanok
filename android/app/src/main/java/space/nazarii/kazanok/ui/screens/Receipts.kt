@@ -300,7 +300,13 @@ private fun ReceiptCard(receipt: Receipt, expanded: Boolean, onClick: () -> Unit
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(item.name, fontSize = 15.sp, color = Paper.Ink, maxLines = 2)
+                        // 1.2 P3: a weak OCR line is marked, never silently trusted
+                        Text(
+                            text = if (item.confidence < 0.6f) "⚠ " + item.name else item.name,
+                            fontSize = 15.sp,
+                            color = if (item.confidence < 0.6f) Paper.TerraInk else Paper.Ink,
+                            maxLines = 2,
+                        )
                         val qty = qtyLabel(item.qty)
                         if (qty.isNotBlank()) {
                             Text(qty, fontSize = 12.sp, color = Paper.Muted)

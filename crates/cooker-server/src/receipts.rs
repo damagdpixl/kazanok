@@ -98,8 +98,8 @@ pub async fn ingest(state: &AppState, bytes: Vec<u8>, user: i64) -> Result<Value
             .unwrap_or("Інше");
         state.db.with(|c| {
             c.execute(
-                "INSERT INTO receipt_items (receipt_id,user_id,name,qty,unit,price,category,updated_at)
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
+                "INSERT INTO receipt_items (receipt_id,user_id,name,qty,unit,price,category,confidence,updated_at)
+                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
                 params![
                     id,
                     user,
@@ -108,6 +108,8 @@ pub async fn ingest(state: &AppState, bytes: Vec<u8>, user: i64) -> Result<Value
                     it.get("unit").and_then(|v| v.as_str()).unwrap_or("pcs"),
                     it.get("price").and_then(|v| v.as_f64()),
                     cat,
+                    // 1.2 P3: the OCR line confidence, 1.0 when the source is not OCR
+                    it.get("confidence").and_then(|v| v.as_f64()).unwrap_or(1.0).clamp(0.0, 1.0),
                     now()
                 ],
             )?;
@@ -213,7 +215,7 @@ pub fn get(db: &Db, id: i64, user: i64) -> Result<Option<Value>> {
 fn items_of(db: &Db, id: i64) -> Result<Vec<Value>> {
     db.with(|c| {
         let mut st = c.prepare(
-            "SELECT id,name,qty,price,category FROM receipt_items WHERE receipt_id = ?1 ORDER BY id",
+            "SELECT id,name,qty,price,category,confidence FROM receipt_items WHERE receipt_id = ?1 ORDER BY id",
         )?;
         let rows = st.query_map([id], |r| {
             Ok(json!({
@@ -222,6 +224,7 @@ fn items_of(db: &Db, id: i64) -> Result<Vec<Value>> {
                 "qty": r.get::<_, Option<f64>>(2)?,
                 "price": r.get::<_, Option<f64>>(3)?,
                 "category": r.get::<_, Option<String>>(4)?,
+                "confidence": r.get::<_, Option<f64>>(5)?,
             }))
         })?;
         Ok(rows.filter_map(|r| r.ok()).collect::<Vec<_>>())

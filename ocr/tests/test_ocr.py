@@ -252,3 +252,12 @@ def test_pdf_without_a_text_layer_is_rasterised_and_ocrd(monkeypatch):
     assert got["engine"] == "pdf-render"
     assert got["total"] == 12.34
     assert seen["width"] > 200  # the page was rasterised at a supersampled scale
+
+
+def test_items_carry_per_line_confidence():
+    from pipeline import parse_items
+    lines = [("MLEKO 2% 1L 4,99", 0.42), ("CHLEB 3,49", 0.95)]
+    items = parse_items(lines)
+    assert items, "the fixture must parse"
+    assert all("confidence" in i for i in items)
+    assert min(i["confidence"] for i in items) < 0.6, "the weak line must be visible"

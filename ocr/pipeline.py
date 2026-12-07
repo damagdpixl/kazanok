@@ -186,7 +186,9 @@ def _flush(pending, items):
     qty, unit = _unit_and_qty(pending["qty"], total)
     if sum(c.isalpha() for c in name) >= 3 and 0 < total < 10000:
         items.append({"name": name, "qty": qty, "unit": "pcs",
-                      "price": unit, "category": categorize(name)})
+                      "price": unit, "category": categorize(name),
+                      # 1.2 P3: per-line OCR confidence, so the review screen can flag weak rows
+                      "confidence": round(float(pending.get("score", 1.0)), 2)})
 
 
 def parse_items(lines):
@@ -197,7 +199,8 @@ def parse_items(lines):
     """
     items = []
     pending = None
-    for raw in lines:
+    for entry in lines:
+        raw, score = entry if isinstance(entry, tuple) else (entry, 1.0)
         line = TAX_LETTER.sub(r"\1", raw.strip())
         up = norm(line)
         if not up:
@@ -230,7 +233,7 @@ def parse_items(lines):
             head = head[: x.start()].strip()
         name = re.sub(r"\s+[A-F]$", "", head).strip(" .-*")
         _flush(pending, items)
-        pending = {"name": name, "qty": qty, "price": price}
+        pending = {"name": name, "qty": qty, "price": price, "score": score}
     _flush(pending, items)
     return items
 
