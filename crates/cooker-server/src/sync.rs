@@ -244,11 +244,33 @@ fn apply(tx: &Transaction<'_>, user: i64, op: &Op) -> Result<Value, ApiErr> {
                 )?;
             }
             ("plan", true) => {
-                tx.execute(
-                    "UPDATE plan SET deleted_at_ms = ?1, updated_at_ms = ?1
-                      WHERE user_id = ?2 AND day = ?3",
-                    params![ms, user, op.key],
-                )?;
+                // 1.2: delete one dish; the day is tombstoned only when the list empties
+                let slug = op.data.get("slug").and_then(Value::as_str).unwrap_or("");
+                let slugs: String = tx
+                    .query_row(
+                        "SELECT slugs FROM plan WHERE user_id = ?1 AND day = ?2",
+                        params![user, op.key],
+                        |r| r.get(0),
+                    )
+                    .unwrap_or_default();
+                let mut list: Vec<String> = slugs
+                    .split(',')
+                    .filter(|s| !s.is_empty() && *s != slug)
+                    .map(str::to_string)
+                    .collect();
+                if list.is_empty() {
+                    tx.execute(
+                        "UPDATE plan SET deleted_at_ms = ?1, updated_at_ms = ?1
+                          WHERE user_id = ?2 AND day = ?3",
+                        params![ms, user, op.key],
+                    )?;
+                } else {
+                    tx.execute(
+                        "UPDATE plan SET slugs = ?1, slug = ?2, updated_at_ms = ?3
+                          WHERE user_id = ?4 AND day = ?5",
+                        params![list.join(","), list[0], ms, user, op.key],
+                    )?;
+                }
             }
             ("shopping", false) => {
                 let name = op

@@ -184,9 +184,7 @@ object Sync {
             when (entity) {
                 "plan" -> {
                     plan.removeAll { it.date == key }
-                    if (data != null) plan.add(
-                        Planned(key, data.optString("slug"), data.optDouble("portions", 1.0), rev),
-                    )
+                    if (data != null) plan.add(planFrom(data, key, rev))
                 }
                 "shopping" -> {
                     shopping.removeAll { it.cid == key }
@@ -208,10 +206,23 @@ object Sync {
         val plan = store.plan().filterNot { it.date == op.key }.toMutableList()
         val shopping = store.shopping().filterNot { it.cid == op.key }.toMutableList()
         when (op.entity) {
-            "plan" -> if (data != null) plan.add(Planned(op.key, data.optString("slug"), data.optDouble("portions", 1.0), rev))
+            "plan" -> if (data != null) plan.add(planFrom(data, op.key, rev))
             "shopping" -> if (data != null) shopping.add(shopFrom(data, op.key, rev))
         }
         store.commitServer(op.opId, plan, shopping)
+    }
+
+    /** 1.2: a day holds several dishes; [Planned.slugs] must survive every write. */
+    private fun planFrom(data: JSONObject, key: String, rev: Long): Planned {
+        val slugs = data.optJSONArray("slugs")
+        val list = if (slugs == null) emptyList() else (0 until slugs.length()).map { slugs.getString(it) }
+        return Planned(
+            date = key,
+            slug = data.optString("slug"),
+            portions = data.optDouble("portions", 1.0),
+            rev = rev,
+            slugs = if (list.isNotEmpty()) list else listOf(data.optString("slug")),
+        )
     }
 
     private fun shopFrom(data: JSONObject, cid: String, rev: Long) = ShopRow(

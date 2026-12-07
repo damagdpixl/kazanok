@@ -91,7 +91,13 @@ fun PlanScreen(seed: Seed, store: LocalStore, onOpen: (Recipe) -> Unit) {
     fun add(date: LocalDate, recipe: Recipe) {
         val key = date.toString()
         val base = store.plan().firstOrNull { it.date == key }?.rev ?: 0L
-        store.setPlan(store.plan().filterNot { it.date == key } + Planned(key, recipe.slug))
+        // keep the day's other dishes; the new one is appended, never replaces them
+        val day = store.plan().firstOrNull { it.date == key }
+        val slugs = (day?.slugs ?: emptyList()) + recipe.slug
+        store.setPlan(
+            store.plan().filterNot { it.date == key } +
+                Planned(key, slugs.first(), slugs = slugs, rev = day?.rev ?: 0),
+        )
         store.enqueue(
             Op(
                 opId = uuid7(),
@@ -108,17 +114,26 @@ fun PlanScreen(seed: Seed, store: LocalStore, onOpen: (Recipe) -> Unit) {
         push()
     }
 
-    fun remove(date: LocalDate) {
+    fun remove(date: LocalDate, slug: String) {
         val key = date.toString()
-        val base = store.plan().firstOrNull { it.date == key }?.rev ?: 0L
-        store.setPlan(store.plan().filterNot { it.date == key })
+        val day = store.plan().firstOrNull { it.date == key }
+        val slugs = (day?.slugs ?: emptyList()).filterNot { it == slug }
+        if (slugs.isEmpty()) {
+            store.setPlan(store.plan().filterNot { it.date == key })
+        } else {
+            store.setPlan(
+                store.plan().filterNot { it.date == key } +
+                    Planned(key, slugs.first(), slugs = slugs, rev = day?.rev ?: 0),
+            )
+        }
         store.enqueue(
             Op(
                 opId = uuid7(),
                 entity = "plan",
                 key = key,
-                baseRev = base,
+                baseRev = day?.rev ?: 0L,
                 deleted = true,
+                payload = buildJsonObject { put("slug", JsonPrimitive(slug)) },
                 createdAt = System.currentTimeMillis(),
             ),
         )
@@ -156,7 +171,7 @@ fun PlanScreen(seed: Seed, store: LocalStore, onOpen: (Recipe) -> Unit) {
                     recipes = plan[date.toString()]?.slugs?.mapNotNull { bySlug[it] } ?: emptyList(),
                     onAdd = { pick = date },
                     onOpen = onOpen,
-                    onRemove = { remove(date) },
+                    onRemove = { remove(date, plan[date.toString()]?.slug ?: return@DayCard) },
                 )
             }
         }
