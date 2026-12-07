@@ -106,7 +106,8 @@ pub fn router(state: St) -> Router {
     public
         .merge(protected)
         .fallback(get(index))
-        .layer(DefaultBodyLimit::max(12 * 1024 * 1024))
+        // 1.2 P7 (J36a): 32 MB covers the largest receipt photo; sync stays capped at 256 KiB
+        .layer(DefaultBodyLimit::max(32 * 1024 * 1024))
         .with_state(state)
 }
 

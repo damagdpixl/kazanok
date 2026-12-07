@@ -289,6 +289,35 @@ fun MoreScreen(
 
         PaperCard {
             Text(
+                text = stringResource(R.string.conflicts_title),
+                style = MaterialTheme.typography.headlineSmall,
+                color = Paper.Ink,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.conflicts_note),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Paper.Muted,
+            )
+            Spacer(Modifier.height(14.dp))
+            val conflicts = remember(store.rev) { store.conflicts() }
+            if (conflicts.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.conflicts_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Paper.Muted,
+                )
+            } else {
+                conflicts.forEach { name ->
+                    Text(name, fontSize = 13.sp, color = Paper.Ink)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+
+        PaperCard {
+            Text(
                 text = stringResource(R.string.settings_backup),
                 style = MaterialTheme.typography.headlineSmall,
                 color = Paper.Ink,

@@ -79,6 +79,11 @@ class LocalStore(context: Context) {
         doc.put("ops", StoreJson.encodeToString(ops.filterNot { it.opId == opId }))
     }
 
+    /** Names of the overwritten rows kept on disk, newest first (1.2 P7, J38b). */
+    fun conflicts(): List<String> = runCatching {
+        File(dir, "conflicts").listFiles()?.sortedByDescending { it.name }?.map { it.name } ?: emptyList()
+    }.getOrDefault(emptyList())
+
     /** Overwritten local row, kept on disk so a conflict toast is recoverable; 5 newest survive. */
     fun saveConflict(label: String, row: JsonObject) {
         runCatching {
