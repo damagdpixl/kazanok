@@ -153,7 +153,7 @@ fun PlanScreen(seed: Seed, store: LocalStore, onOpen: (Recipe) -> Unit) {
                 val date = today.plusDays(index.toLong())
                 DayCard(
                     date = date,
-                    recipe = plan[date.toString()]?.let { bySlug[it.slug] },
+                    recipes = plan[date.toString()]?.slugs?.mapNotNull { bySlug[it] } ?: emptyList(),
                     onAdd = { pick = date },
                     onOpen = onOpen,
                     onRemove = { remove(date) },
@@ -179,14 +179,14 @@ fun PlanScreen(seed: Seed, store: LocalStore, onOpen: (Recipe) -> Unit) {
 @Composable
 private fun DayCard(
     date: LocalDate,
-    recipe: Recipe?,
+    recipes: List<Recipe>,
     onAdd: () -> Unit,
     onOpen: (Recipe) -> Unit,
     onRemove: () -> Unit,
 ) {
     val today = LocalDate.now()
     PaperCard(
-        onClick = { if (recipe != null) onOpen(recipe) else onAdd() },
+        onClick = { if (recipes.isNotEmpty()) onOpen(recipes.first()) else onAdd() },
         padding = 12.dp,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -205,7 +205,7 @@ private fun DayCard(
                     color = Paper.Ink,
                 )
             }
-            if (recipe == null) {
+            if (recipes.isEmpty()) {
                 Text(
                     text = "＋ " + stringResource(R.string.plan_add),
                     fontSize = 15.sp,
@@ -215,8 +215,8 @@ private fun DayCard(
                 )
             } else {
                 Cover(
-                    slug = recipe.slug,
-                    emoji = recipe.emoji,
+                    slug = recipes.first().slug,
+                    emoji = recipes.first().emoji,
                     modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(2.dp))
@@ -224,7 +224,8 @@ private fun DayCard(
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = recipe.title,
+                    // 1.2: several dishes per day, shown as a comma list
+                    text = recipes.joinToString(", ") { it.title },
                     fontSize = 15.sp,
                     lineHeight = 19.sp,
                     fontWeight = FontWeight.ExtraBold,

@@ -18,6 +18,8 @@ data class Planned(
     val slug: String,
     val portions: Double = 1.0,
     val rev: Long = 0,
+    /** 1.2: several dishes per day; [slug] is the first one. */
+    val slugs: List<String> = emptyList(),
 )
 
 /**
