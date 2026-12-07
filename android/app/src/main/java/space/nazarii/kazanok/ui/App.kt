@@ -20,6 +20,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +41,8 @@ import androidx.annotation.StringRes
 import space.nazarii.kazanok.R
 import space.nazarii.kazanok.data.LocalStore
 import space.nazarii.kazanok.data.Seed
+import space.nazarii.kazanok.data.Session
+import space.nazarii.kazanok.data.Sync
 import space.nazarii.kazanok.data.ThemeMode
 import space.nazarii.kazanok.ui.screens.CenteredMessage
 import space.nazarii.kazanok.ui.screens.MoreScreen
@@ -76,6 +79,9 @@ fun AppRoot(
     var statsOpen by rememberSaveable { mutableStateOf(false) }
     val tab = Tab.valueOf(tabName)
     val open = openSlug?.let { slug -> seed?.recipes?.firstOrNull { it.slug == slug } }
+    // One drain per cold start: queued edits go up, everything new comes down.
+    val token = Session.token
+    LaunchedEffect(token) { if (token != null) Sync.drain(store, token) }
     BackHandler(enabled = open != null || statsOpen) {
         if (open != null) openSlug = null else statsOpen = false
     }

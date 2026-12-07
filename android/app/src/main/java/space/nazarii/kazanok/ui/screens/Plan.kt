@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -37,14 +38,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import space.nazarii.kazanok.R
 import space.nazarii.kazanok.data.LocalStore
-import space.nazarii.kazanok.data.PlanOp
+import space.nazarii.kazanok.data.Op
 import space.nazarii.kazanok.data.Planned
 import space.nazarii.kazanok.data.Recipe
 import space.nazarii.kazanok.data.Seed
 import space.nazarii.kazanok.data.Session
 import space.nazarii.kazanok.data.Sync
+import space.nazarii.kazanok.data.uuid7
+import android.widget.Toast
 import space.nazarii.kazanok.ui.components.BtnKind
 import space.nazarii.kazanok.ui.components.BtnSize
 import space.nazarii.kazanok.ui.components.PaperButton
@@ -68,29 +73,59 @@ fun PlanScreen(seed: Seed, store: LocalStore, onOpen: (Recipe) -> Unit) {
     val rev = store.rev
     val bySlug = remember(seed) { seed.recipes.associateBy { it.slug } }
     val plan = remember(rev) { store.plan().associateBy { it.date } }
-    val pending = remember(rev) { store.planOps().size }
+    val pending = remember(rev) { store.ops().count { it.entity == "plan" } }
     var pick by remember { mutableStateOf<LocalDate?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
     val today = LocalDate.now()
 
     fun push() {
         val t = token ?: return
-        scope.launch { error = Sync.plan(store, t) }
+        scope.launch {
+            error = Sync.drain(store, t) { label ->
+                Toast.makeText(context, context.getString(R.string.sync_conflict, label), Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     fun add(date: LocalDate, recipe: Recipe) {
-        store.setPlan(store.plan().filterNot { it.date == date.toString() } + Planned(date.toString(), recipe.slug))
-        store.setPlanOps(store.planOps() + PlanOp(date.toString(), recipe.slug))
+        val key = date.toString()
+        val base = store.plan().firstOrNull { it.date == key }?.rev ?: 0L
+        store.setPlan(store.plan().filterNot { it.date == key } + Planned(key, recipe.slug))
+        store.enqueue(
+            Op(
+                opId = uuid7(),
+                entity = "plan",
+                key = key,
+                baseRev = base,
+                payload = buildJsonObject {
+                    put("slug", JsonPrimitive(recipe.slug))
+                    put("portions", JsonPrimitive(1.0))
+                },
+                createdAt = System.currentTimeMillis(),
+            ),
+        )
         push()
     }
 
     fun remove(date: LocalDate) {
-        store.setPlan(store.plan().filterNot { it.date == date.toString() })
-        store.setPlanOps(store.planOps() + PlanOp(date.toString(), null))
+        val key = date.toString()
+        val base = store.plan().firstOrNull { it.date == key }?.rev ?: 0L
+        store.setPlan(store.plan().filterNot { it.date == key })
+        store.enqueue(
+            Op(
+                opId = uuid7(),
+                entity = "plan",
+                key = key,
+                baseRev = base,
+                deleted = true,
+                createdAt = System.currentTimeMillis(),
+            ),
+        )
         push()
     }
 
-    LaunchedEffect(token) { if (token != null) error = Sync.plan(store, token) }
+    LaunchedEffect(token) { if (token != null) push() }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(

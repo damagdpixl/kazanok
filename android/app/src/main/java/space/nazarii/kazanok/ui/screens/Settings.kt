@@ -43,7 +43,9 @@ import space.nazarii.kazanok.data.Planned
 import space.nazarii.kazanok.data.Session
 import space.nazarii.kazanok.data.ShopRow
 import space.nazarii.kazanok.data.StoreJson
+import space.nazarii.kazanok.data.Sync
 import space.nazarii.kazanok.data.ThemeMode
+import android.widget.Toast
 import space.nazarii.kazanok.ui.components.BtnKind
 import space.nazarii.kazanok.ui.components.BtnSize
 import space.nazarii.kazanok.ui.components.PaperButton
@@ -80,6 +82,8 @@ fun MoreScreen(
     var checking by remember { mutableStateOf(false) }
     var backupNote by remember { mutableStateOf<String?>(null) }
     var backupBusy by remember { mutableStateOf(false) }
+    var syncNote by remember { mutableStateOf<String?>(null) }
+    var syncBusy by remember { mutableStateOf(false) }
 
     val locales = remember { context.getSystemService(LocaleManager::class.java) }
     var language by remember {
@@ -202,11 +206,21 @@ fun MoreScreen(
                             error = null
                             scope.launch {
                                 val result = withContext(Dispatchers.IO) {
-                                    runCatching { Api.login(address, secret) }
+                                    runCatching { Api.loginAccount(address, secret) }
                                 }
-                                result.onSuccess { token ->
-                                    Session.signIn(context, Account(address, token))
-                                    password = ""
+                                result.onSuccess { res ->
+                                    val token = res.optString("token")
+                                    if (token.isBlank()) {
+                                        error = context.getString(R.string.account_error, "no token")
+                                    } else {
+                                        val id = res.optJSONObject("user")?.optLong("id") ?: 0L
+                                        // A different account on this phone: its plan and list must
+                                        // not be pushed into the new one. 0 means "never recorded".
+                                        if (store.accountId() != 0L && store.accountId() != id) store.wipeAccount()
+                                        store.setAccountId(id)
+                                        Session.signIn(context, Account(address, token, id))
+                                        password = ""
+                                    }
                                 }.onFailure { failure ->
                                     error = context.getString(
                                         R.string.account_error,
@@ -219,6 +233,56 @@ fun MoreScreen(
                     },
                 )
             }
+        }
+
+        Spacer(Modifier.height(18.dp))
+
+        PaperCard {
+            Text(
+                text = stringResource(R.string.sync_title),
+                style = MaterialTheme.typography.headlineSmall,
+                color = Paper.Ink,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.sync_note),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Paper.Muted,
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = syncNote ?: stringResource(
+                    if (store.lastRev() == 0L) R.string.sync_never else R.string.sync_last,
+                    store.lastRev(),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Paper.Ink,
+            )
+            Spacer(Modifier.height(14.dp))
+            PaperButton(
+                text = stringResource(R.string.sync_now),
+                size = BtnSize.Small,
+                enabled = account != null && !syncBusy,
+                onClick = {
+                    val token = account?.token ?: return@PaperButton
+                    syncBusy = true
+                    syncNote = null
+                    scope.launch {
+                        val error = Sync.drain(store, token) { label ->
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.sync_conflict, label),
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                        syncNote = context.getString(
+                            if (error == null) R.string.sync_ok else R.string.sync_failed,
+                            error ?: "",
+                        )
+                        syncBusy = false
+                    }
+                },
+            )
         }
 
         Spacer(Modifier.height(18.dp))

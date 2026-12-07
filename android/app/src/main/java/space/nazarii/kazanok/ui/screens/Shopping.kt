@@ -32,14 +32,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import space.nazarii.kazanok.R
 import space.nazarii.kazanok.data.Api
 import space.nazarii.kazanok.data.LocalStore
-import space.nazarii.kazanok.data.ShopOp
+import space.nazarii.kazanok.data.Op
 import space.nazarii.kazanok.data.ShopRow
 import space.nazarii.kazanok.data.Session
 import space.nazarii.kazanok.data.StoreJson
 import space.nazarii.kazanok.data.Sync
+import space.nazarii.kazanok.data.uuid7
 import space.nazarii.kazanok.ui.components.BtnKind
 import space.nazarii.kazanok.ui.components.BtnSize
 import space.nazarii.kazanok.ui.components.EmptyState
@@ -63,44 +68,70 @@ fun ShoppingScreen(store: LocalStore) {
     val scope = rememberCoroutineScope()
     val rev = store.rev
     val rows = remember(rev) { store.shopping() }
-    val pending = remember(rev) { store.shopOps().size }
+    val pending = remember(rev) { store.ops().count { it.entity == "shopping" } }
     var name by remember { mutableStateOf("") }
     var qty by remember { mutableStateOf("") }
     var edit by remember { mutableStateOf<ShopRow?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
     fun push() {
         val t = token ?: return
-        scope.launch { error = Sync.shopping(store, t) }
+        scope.launch {
+            error = Sync.drain(store, t) { label ->
+                Toast.makeText(context, context.getString(R.string.sync_conflict, label), Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
-    /** Replaces any queued op for the same row, so the queue holds one op per row. */
-    fun enqueue(old: ShopRow, next: ShopRow) {
-        val ops = store.shopOps().filterNot {
-            if (old.id == 0L) it.id == 0L && it.name.equals(old.name, ignoreCase = true) else it.id == old.id
-        }
-        store.setShopOps(ops + ShopOp(next.id, next.name, next.qty, next.unit, next.done))
+    /** One queued op per row: the newest edit wins, the older baseRev is kept. */
+    fun enqueue(row: ShopRow, baseRev: Long) {
+        store.enqueue(
+            Op(
+                opId = uuid7(),
+                entity = "shopping",
+                key = row.cid,
+                baseRev = baseRev,
+                payload = buildJsonObject {
+                    put("name", JsonPrimitive(row.name))
+                    row.qty?.let { put("qty", JsonPrimitive(it)) }
+                    if (row.unit.isNotBlank()) put("unit", JsonPrimitive(row.unit))
+                    put("category", JsonPrimitive(row.category))
+                    put("source", JsonPrimitive(row.source))
+                    put("done", JsonPrimitive(row.done))
+                },
+                createdAt = System.currentTimeMillis(),
+            ),
+        )
     }
 
     fun add() {
         val title = name.trim()
         if (title.isBlank()) return
-        val row = ShopRow(name = title, qty = qty.replace(',', '.').toDoubleOrNull())
+        val row = ShopRow(
+            name = title,
+            qty = qty.replace(',', '.').toDoubleOrNull(),
+            cid = uuid7(),
+        )
         store.setShopping(store.shopping() + row)
-        enqueue(row, row)
+        enqueue(row, 0)
         name = ""
         qty = ""
         push()
     }
 
     fun update(old: ShopRow, next: ShopRow) {
-        store.setShopping(store.shopping().map { if (it == old) next else it })
-        enqueue(old, next)
+        val merged = next.copy(
+            cid = next.cid.ifBlank { old.cid.ifBlank { uuid7() } },
+            rev = old.rev,
+        )
+        store.setShopping(store.shopping().map { if (it == old) merged else it })
+        enqueue(merged, old.rev)
         push()
     }
 
-    LaunchedEffect(token) { if (token != null) error = Sync.shopping(store, token) }
+    LaunchedEffect(token) { if (token != null) push() }
 
     LazyColumn(
         contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 22.dp, bottom = tabBarRoom()),
@@ -154,8 +185,9 @@ fun ShoppingScreen(store: LocalStore) {
                             }
                             runCatching { Api.shoppingGenerate(t, dates) }
                                 .onSuccess { body ->
+                                    // The server diffs by cid, so queued ops stay valid: never
+                                    // clear the queue here, it would drop the user's own edits.
                                     store.setShopping(StoreJson.decodeFromString<List<ShopRow>>(body))
-                                    store.setShopOps(emptyList())
                                 }
                                 .onFailure { error = it.message }
                             busy = false

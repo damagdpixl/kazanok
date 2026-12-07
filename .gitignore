@@ -1,6 +1,6 @@
 # secrets and runtime state
 .env
-data/
+/data/
 *.db
 *.db-wal
 *.db-shm
@@ -18,3 +18,4 @@ web/screenshot*.png
 чеки/
 reports/council/
 .venv/
+HANDOFF-*.md

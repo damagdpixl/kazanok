@@ -141,4 +141,12 @@
     <string name="account_signed_in">Вхід виконано: %1$s</string>
     <string name="account_missing">Введіть email і пароль</string>
     <string name="account_error">Не вдалося увійти: %1$s</string>
+    <string name="sync_title">Синхронізація</string>
+    <string name="sync_note">Плани, список покупок і чеки зберігаються на сервері. Правки спочатку потрапляють на телефон, а потім надсилаються.</string>
+    <string name="sync_last">Остання синхронізація: %1$s</string>
+    <string name="sync_never">Ще не синхронізовано</string>
+    <string name="sync_now">Синхронізувати</string>
+    <string name="sync_ok">Синхронізовано</string>
+    <string name="sync_failed">Помилка синхронізації: %1$s</string>
+    <string name="sync_conflict">Запис оновлено з іншого пристрою: %1$s</string>
 </resources>
