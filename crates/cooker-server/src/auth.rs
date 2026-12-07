@@ -60,7 +60,7 @@ pub fn verify_init_data(init_data: &str, bot_token: &str) -> Option<i64> {
     let hash = hash?.to_lowercase();
     if let Some(ts) = auth_date {
         let age = chrono::Utc::now().timestamp() - ts;
-        if age > 86_400 || age < -300 {
+        if !(-300..=86_400).contains(&age) {
             return None; // replay window: one day
         }
     }

@@ -292,7 +292,7 @@ pub fn patch(db: &Db, id: i64, body: &Value, user: i64) -> Result<Value> {
             let cat = it
                 .get("category")
                 .and_then(|v| v.as_str())
-                .map(|c| crate::labels::canonical_ua(c))
+                .map(crate::labels::canonical_ua)
                 .unwrap_or_else(|| "Інше".to_string());
             db.with(|c| {
                 c.execute(

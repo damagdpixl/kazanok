@@ -14,7 +14,7 @@ use axum::{
 use serde_json::{json, Value};
 
 use crate::db::{now, today, Db};
-use crate::labels::{canonical_ua, ua_category};
+use crate::labels::ua_category;
 use crate::{auth, labels, photos, receipts, snapshot, vault, AppState};
 
 pub type St = Arc<AppState>;
@@ -24,6 +24,7 @@ const INDEX_HTML: &str = include_str!("../../../web/index.html");
 #[derive(Clone, Copy)]
 pub struct UserId(pub i64);
 
+#[derive(Debug)]
 pub struct ApiErr(pub StatusCode, pub String);
 
 impl IntoResponse for ApiErr {
@@ -48,8 +49,12 @@ impl From<rusqlite::Error> for ApiErr {
     }
 }
 
-fn bad(msg: impl Into<String>) -> ApiErr {
+pub(crate) fn bad(msg: impl Into<String>) -> ApiErr {
     ApiErr(StatusCode::BAD_REQUEST, msg.into())
+}
+
+pub(crate) fn valid_day(s: &str) -> bool {
+    chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").is_ok()
 }
 
 pub fn router(state: St) -> Router {
@@ -90,6 +95,12 @@ pub fn router(state: St) -> Router {
             patch(receipts_patch).delete(receipts_delete),
         )
         .route("/api/stats", get(stats))
+        .route("/api/sync/state", get(crate::sync::state))
+        .route("/api/sync/pull", get(crate::sync::pull))
+        .route(
+            "/api/sync/push",
+            post(crate::sync::push).layer(DefaultBodyLimit::max(256 * 1024)),
+        )
         .layer(middleware::from_fn_with_state(state.clone(), require_auth));
 
     public
@@ -447,7 +458,10 @@ async fn recipe(State(st): State<St>, Path(slug): Path<String>) -> Result<Json<V
 
 fn plan_rows(db: &Db, user: i64) -> Result<Vec<Value>, ApiErr> {
     Ok(db.with(|c| {
-        let mut st = c.prepare("SELECT day, slug, portions FROM plan WHERE user_id = ?1 ORDER BY day")?;
+        let mut st = c.prepare(
+            "SELECT day, slug, portions FROM plan
+              WHERE user_id = ?1 AND deleted_at_ms IS NULL ORDER BY day",
+        )?;
         let rows = st.query_map([user], |r| {
             Ok(json!({
                 "date": r.get::<_, String>(0)?,
@@ -492,9 +506,14 @@ async fn plan_set(
     let portions = body.get("portions").and_then(|v| v.as_f64()).unwrap_or(1.0);
     st.db.with(|c| {
         c.execute(
-            "INSERT INTO plan (user_id, day, slug, portions) VALUES (?1,?2,?3,?4)
-             ON CONFLICT(user_id, day) DO UPDATE SET slug=excluded.slug, portions=excluded.portions",
-            rusqlite::params![uid.0, date, slug, portions],
+            "INSERT INTO plan (user_id, day, slug, portions, updated_at_ms)
+             VALUES (?1,?2,?3,?4,?5)
+             ON CONFLICT(user_id, day) DO UPDATE SET
+               slug=excluded.slug,
+               portions=excluded.portions,
+               updated_at_ms=excluded.updated_at_ms,
+               deleted_at_ms=NULL",
+            rusqlite::params![uid.0, date, slug, portions, crate::db::now_ms()],
         )?;
         Ok(())
     })?;
@@ -512,16 +531,13 @@ async fn plan_del(
     }
     st.db.with(|c| {
         c.execute(
-            "DELETE FROM plan WHERE user_id = ?1 AND day = ?2",
-            rusqlite::params![uid.0, date],
+            "UPDATE plan SET deleted_at_ms = ?1, updated_at_ms = ?1
+              WHERE user_id = ?2 AND day = ?3",
+            rusqlite::params![crate::db::now_ms(), uid.0, date],
         )?;
         Ok(())
     })?;
     Ok(Json(Value::Array(plan_rows(&st.db, uid.0)?)))
-}
-
-fn valid_day(s: &str) -> bool {
-    chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").is_ok()
 }
 
 // ---------------------------------------------------------------- shopping
@@ -529,8 +545,8 @@ fn valid_day(s: &str) -> bool {
 fn shopping_rows(db: &Db, user: i64) -> Result<Vec<Value>, ApiErr> {
     Ok(db.with(|c| {
         let mut st = c.prepare(
-            "SELECT id,name,qty,unit,category,source,done,note FROM shopping
-             WHERE user_id = ?1 ORDER BY category, done, name",
+            "SELECT id,name,qty,unit,category,source,done,note,cid FROM shopping
+              WHERE user_id = ?1 AND deleted_at_ms IS NULL ORDER BY category, done, name",
         )?;
         let rows = st.query_map([user], |r| {
             Ok(json!({
@@ -542,6 +558,7 @@ fn shopping_rows(db: &Db, user: i64) -> Result<Vec<Value>, ApiErr> {
                 "source": r.get::<_, Option<String>>(5)?.unwrap_or_else(|| "вручну".into()),
                 "done": r.get::<_, i64>(6)? != 0,
                 "note": r.get::<_, Option<String>>(7)?,
+                "cid": r.get::<_, Option<String>>(8)?,
             }))
         })?;
         Ok(rows.filter_map(|r| r.ok()).collect::<Vec<_>>())
@@ -576,7 +593,7 @@ async fn shopping_add(
         let category = it
             .get("category")
             .and_then(|v| v.as_str())
-            .map(|c| canonical_ua(c))
+            .map(crate::labels::canonical_ua)
             .unwrap_or_else(|| "Інше".into());
         let source = it.get("source").and_then(|v| v.as_str()).unwrap_or("вручну").to_string();
         st.db.with(|c| {
@@ -591,14 +608,16 @@ async fn shopping_add(
                 Some(id) => {
                     c.execute(
                         "UPDATE shopping SET qty = COALESCE(?1, qty), unit = ?2, category = ?3,
-                           updated_at = ?4 WHERE user_id = ?5 AND id = ?6",
+                           updated_at = ?4, deleted_at_ms = NULL WHERE user_id = ?5 AND id = ?6",
                         rusqlite::params![qty, unit, category, now(), uid.0, id],
                     )?;
                 }
                 None => {
                     c.execute(
-                        "INSERT INTO shopping (user_id, name, norm, qty, unit, category, source, done, updated_at)
-                         VALUES (?1,?2,?3,?4,?5,?6,?7,0,?8)",
+                        "INSERT INTO shopping
+                           (user_id, name, norm, qty, unit, category, source, done, updated_at, cid)
+                         VALUES (?1,?2,?3,?4,?5,?6,?7,0,?8,
+                                 'srv-' || lower(hex(randomblob(16))))",
                         rusqlite::params![uid.0, name, norm, qty, unit, category, source, now()],
                     )?;
                 }
@@ -645,7 +664,7 @@ async fn shopping_patch(
     }
     let row = st.db.with(|c| {
         c.query_row(
-            "SELECT id,name,qty,unit,category,source,done,note FROM shopping
+            "SELECT id,name,qty,unit,category,source,done,note,cid FROM shopping
              WHERE user_id = ?1 AND id = ?2",
             rusqlite::params![uid.0, id],
             |r| {
@@ -658,6 +677,7 @@ async fn shopping_patch(
                     "source": r.get::<_, Option<String>>(5)?,
                     "done": r.get::<_, i64>(6)? != 0,
                     "note": r.get::<_, Option<String>>(7)?,
+                    "cid": r.get::<_, Option<String>>(8)?,
                 }))
             },
         )
@@ -707,29 +727,63 @@ async fn shopping_generate(
     let pantry = vault::pantry_items(&st.db, uid.0)?;
     let agg = cooker_domain::aggregate(&needs, &pantry);
 
-    st.db.with(|c| {
-        c.execute(
-            "DELETE FROM shopping WHERE user_id = ?1 AND source = 'план'",
-            [uid.0],
-        )?;
+    // Diff-and-patch, never delete-and-reinsert: `done` and a user's qty on an untouched row must
+    // survive a regeneration, and a hard DELETE would blast every other device with ghosts.
+    st.db.tx(|tx| -> Result<(), ApiErr> {
+        type Desired = (String, Option<f64>, String, String, Option<String>);
+        let mut desired: HashMap<String, Desired> = HashMap::new();
+        for i in agg {
+            if skip_item(&i.name) {
+                continue;
+            }
+            let norm = cooker_domain::normalize_name(&i.name);
+            let cat = best_category(&i.name);
+            let qty: Option<f64> = if i.qty > 0.0 { Some(i.qty) } else { None };
+            desired.insert(
+                format!("gen-{norm}"),
+                (i.name, qty, i.unit, cat, i.note),
+            );
+        }
+
+        let existing: Vec<(i64, String, Option<i64>)> = {
+            let mut st = tx.prepare(
+                "SELECT id, cid, deleted_at_ms FROM shopping
+                  WHERE user_id = ?1 AND source = 'план'",
+            )?;
+            let rows = st.query_map([uid.0], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })?;
+            rows.filter_map(|r| r.ok()).collect()
+        };
+
+        for (id, cid, deleted) in existing {
+            if let Some((_name, qty, unit, cat, note)) = desired.remove(&cid) {
+                tx.execute(
+                    "UPDATE shopping SET qty = ?1, unit = ?2, category = ?3, note = ?4,
+                       deleted_at_ms = NULL, updated_at = ?5
+                     WHERE user_id = ?6 AND id = ?7",
+                    rusqlite::params![qty, unit, cat, note, now(), uid.0, id],
+                )?;
+            } else if deleted.is_none() {
+                tx.execute(
+                    "UPDATE shopping SET deleted_at_ms = ?1, updated_at = ?2
+                      WHERE user_id = ?3 AND id = ?4",
+                    rusqlite::params![crate::db::now_ms(), now(), uid.0, id],
+                )?;
+            }
+        }
+
+        for (cid, (name, qty, unit, cat, note)) in desired {
+            let norm = cid.strip_prefix("gen-").unwrap_or(&cid);
+            tx.execute(
+                "INSERT INTO shopping
+                   (user_id, name, norm, qty, unit, category, source, done, note, updated_at, cid)
+                 VALUES (?1,?2,?3,?4,?5,?6,'план',0,?7,?8,?9)",
+                rusqlite::params![uid.0, name, norm, qty, unit, cat, note, now(), cid],
+            )?;
+        }
         Ok(())
     })?;
-    for i in agg {
-        if skip_item(&i.name) {
-            continue;
-        }
-        let norm = cooker_domain::normalize_name(&i.name);
-        let cat = best_category(&i.name);
-        let qty: Option<f64> = if i.qty > 0.0 { Some(i.qty) } else { None };
-        st.db.with(|c| {
-            c.execute(
-                "INSERT INTO shopping (user_id, name, norm, qty, unit, category, source, done, note, updated_at)
-                 VALUES (?1,?2,?3,?4,?5,?6,'план',0,?7,?8)",
-                rusqlite::params![uid.0, i.name, norm, qty, i.unit, cat, i.note, now()],
-            )?;
-            Ok(())
-        })?;
-    }
     Ok(Json(Value::Array(shopping_rows(&st.db, uid.0)?)))
 }
 

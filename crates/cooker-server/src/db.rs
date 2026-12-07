@@ -37,6 +37,19 @@ impl Db {
         Ok(f(&conn)?)
     }
 
+    /// One mutex, one transaction: the whole closure commits or rolls back. `with` re-locks per
+    /// call, so several `with`s can never be atomic no matter what the caller believes.
+    pub fn tx<T, E: From<rusqlite::Error>>(
+        &self,
+        f: impl FnOnce(&rusqlite::Transaction<'_>) -> Result<T, E>,
+    ) -> Result<T, E> {
+        let mut conn = self.conn.lock().unwrap();
+        let tx = conn.transaction().map_err(E::from)?;
+        let out = f(&tx)?;
+        tx.commit().map_err(E::from)?;
+        Ok(out)
+    }
+
     pub fn ensure_owner(&self, tg_id: i64) -> Result<()> {
         self.with(|c| {
             // id = tg_id: account ids are the auth principal, so data rows can reference them.
@@ -138,11 +151,17 @@ pub fn now() -> String {
     chrono::Local::now().to_rfc3339()
 }
 
+/// Server-assigned epoch milliseconds for sync metadata. Never a phone clock.
+pub fn now_ms() -> i64 {
+    chrono::Utc::now().timestamp_millis()
+}
+
 /// Forward-only migrations, one file per `user_version`. Each step and its version bump commit
 /// together, so a failed step leaves both the schema and the version untouched.
 const MIGRATIONS: &[&str] = &[
     include_str!("../../../infra/migrations/0001_multi_user.sql"),
     include_str!("../../../infra/migrations/0002_sessions_snapshots.sql"),
+    include_str!("../../../infra/migrations/0003_sync.sql"),
 ];
 
 fn migrate(conn: &Connection) -> Result<()> {
@@ -209,7 +228,7 @@ mod tests {
                     [],
                 )?;
                 let v: i64 = c.pragma_query_value(None, "user_version", |r| r.get(0))?;
-                assert_eq!(v, 2);
+                assert_eq!(v, 3);
                 assert!(c
                     .query_row("SELECT 1 FROM sessions LIMIT 1", [], |r| r.get::<_, i64>(0))
                     .is_err(), "sessions table exists but is empty");
@@ -224,7 +243,7 @@ mod tests {
         let db = Db::open(&path).unwrap();
         db.with(|c| {
             let v: i64 = c.pragma_query_value(None, "user_version", |r| r.get(0))?;
-            assert_eq!(v, 2);
+            assert_eq!(v, 3);
             assert_eq!(
                 c.query_row("SELECT COUNT(*) FROM plan", [], |r| r.get::<_, i64>(0))?,
                 2

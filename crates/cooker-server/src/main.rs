@@ -10,6 +10,7 @@ mod labels;
 mod photos;
 mod receipts;
 mod snapshot;
+mod sync;
 mod vault;
 
 use std::sync::Arc;

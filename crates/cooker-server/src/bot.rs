@@ -349,7 +349,7 @@ fn spawn_weekly_report(state: St) {
 /// Used by /api/health style checks in tests: the table must be readable after boot.
 #[allow(dead_code)]
 fn _assert_recipes(db: &Db) -> Result<i64> {
-    Ok(db.with(|c| c.query_row("SELECT COUNT(*) FROM recipes", [], |r| r.get(0)))?)
+    db.with(|c| c.query_row("SELECT COUNT(*) FROM recipes", [], |r| r.get(0)))
 }
 
 /// Keep `vault` in the module graph for the bot's shopping replies.
