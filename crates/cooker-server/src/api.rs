@@ -459,14 +459,15 @@ async fn recipe(State(st): State<St>, Path(slug): Path<String>) -> Result<Json<V
 fn plan_rows(db: &Db, user: i64) -> Result<Vec<Value>, ApiErr> {
     Ok(db.with(|c| {
         let mut st = c.prepare(
-            "SELECT day, slug, portions FROM plan
+            "SELECT day, slug, slugs, portions FROM plan
               WHERE user_id = ?1 AND deleted_at_ms IS NULL ORDER BY day",
         )?;
         let rows = st.query_map([user], |r| {
             Ok(json!({
                 "date": r.get::<_, String>(0)?,
                 "slug": r.get::<_, String>(1)?,
-                "portions": r.get::<_, Option<f64>>(2)?.unwrap_or(1.0),
+                "slugs": r.get::<_, String>(2)?.split(',').filter(|s| !s.is_empty()).collect::<Vec<_>>(),
+                "portions": r.get::<_, Option<f64>>(3)?.unwrap_or(1.0),
             }))
         })?;
         Ok(rows.filter_map(|r| r.ok()).collect::<Vec<_>>())
@@ -505,15 +506,29 @@ async fn plan_set(
     }
     let portions = body.get("portions").and_then(|v| v.as_f64()).unwrap_or(1.0);
     st.db.with(|c| {
+        // 0004: several dishes per day — the day's list grows, the row stays one per day
+        let slugs: String = c
+            .query_row(
+                "SELECT slugs FROM plan WHERE user_id = ?1 AND day = ?2",
+                rusqlite::params![uid.0, date],
+                |r| r.get(0),
+            )
+            .unwrap_or_default();
+        let mut list: Vec<String> = slugs.split(',').filter(|s| !s.is_empty()).map(str::to_string).collect();
+        if !list.iter().any(|s| s == slug) {
+            list.push(slug.to_string());
+        }
+        let joined = list.join(",");
         c.execute(
-            "INSERT INTO plan (user_id, day, slug, portions, updated_at_ms)
-             VALUES (?1,?2,?3,?4,?5)
+            "INSERT INTO plan (user_id, day, slug, slugs, portions, updated_at_ms)
+             VALUES (?1,?2,?3,?4,?5,?6)
              ON CONFLICT(user_id, day) DO UPDATE SET
                slug=excluded.slug,
+               slugs=excluded.slugs,
                portions=excluded.portions,
                updated_at_ms=excluded.updated_at_ms,
                deleted_at_ms=NULL",
-            rusqlite::params![uid.0, date, slug, portions, crate::db::now_ms()],
+            rusqlite::params![uid.0, date, slug, joined, portions, crate::db::now_ms()],
         )?;
         Ok(())
     })?;
@@ -529,12 +544,30 @@ async fn plan_del(
     if !valid_day(date) {
         return Err(bad("date must be YYYY-MM-DD"));
     }
+    let slug = body.get("slug").and_then(|v| v.as_str()).unwrap_or("");
     st.db.with(|c| {
-        c.execute(
-            "UPDATE plan SET deleted_at_ms = ?1, updated_at_ms = ?1
-              WHERE user_id = ?2 AND day = ?3",
-            rusqlite::params![crate::db::now_ms(), uid.0, date],
-        )?;
+        let (slugs, deleted): (String, Option<i64>) = c
+            .query_row(
+                "SELECT slugs, deleted_at_ms FROM plan WHERE user_id = ?1 AND day = ?2",
+                rusqlite::params![uid.0, date],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap_or_default();
+        let mut list: Vec<String> = slugs.split(',').filter(|s| !s.is_empty()).map(str::to_string).collect();
+        list.retain(|s| s != slug);
+        if list.is_empty() || deleted.is_some() {
+            c.execute(
+                "UPDATE plan SET deleted_at_ms = ?1, updated_at_ms = ?1
+                  WHERE user_id = ?2 AND day = ?3",
+                rusqlite::params![crate::db::now_ms(), uid.0, date],
+            )?;
+        } else {
+            c.execute(
+                "UPDATE plan SET slugs = ?1, slug = ?2, updated_at_ms = ?3
+                  WHERE user_id = ?4 AND day = ?5",
+                rusqlite::params![list.join(","), list[0], crate::db::now_ms(), uid.0, date],
+            )?;
+        }
         Ok(())
     })?;
     Ok(Json(Value::Array(plan_rows(&st.db, uid.0)?)))

@@ -162,6 +162,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../../infra/migrations/0001_multi_user.sql"),
     include_str!("../../../infra/migrations/0002_sessions_snapshots.sql"),
     include_str!("../../../infra/migrations/0003_sync.sql"),
+    include_str!("../../../infra/migrations/0004_plan_multi.sql"),
 ];
 
 fn migrate(conn: &Connection) -> Result<()> {
@@ -228,7 +229,7 @@ mod tests {
                     [],
                 )?;
                 let v: i64 = c.pragma_query_value(None, "user_version", |r| r.get(0))?;
-                assert_eq!(v, 3);
+                assert_eq!(v, 4);
                 assert!(c
                     .query_row("SELECT 1 FROM sessions LIMIT 1", [], |r| r.get::<_, i64>(0))
                     .is_err(), "sessions table exists but is empty");
@@ -243,7 +244,7 @@ mod tests {
         let db = Db::open(&path).unwrap();
         db.with(|c| {
             let v: i64 = c.pragma_query_value(None, "user_version", |r| r.get(0))?;
-            assert_eq!(v, 3);
+            assert_eq!(v, 4);
             assert_eq!(
                 c.query_row("SELECT COUNT(*) FROM plan", [], |r| r.get::<_, i64>(0))?,
                 2
