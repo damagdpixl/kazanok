@@ -171,3 +171,63 @@ pub(crate) fn dice(a: &[&str], b: &[&str]) -> f32 {
     }
     2.0 * common as f32 / (a.len() + b.len()) as f32
 }
+
+/// Case endings that are almost never a nominative singular in food names, longest first.
+/// Only stripped when at least four characters remain, so "вода" is never cut to "вод".
+const OBLIQUE: &[&str] = &[
+    "ями", "ами", "ях", "ах", "ach", "ami", "ów", "om", "em", "ов", "ев", "ів", "ям", "ам", "у",
+    "ю", "е", "и", "і",
+];
+
+/// A display form that reads like a nominative: the raw name with one oblique ending removed.
+/// The note keeps the raw text; this is only for the shopping list and for merging.
+///
+/// shortcut: a fixed ending list, no dictionary — ambiguous nominatives ("вода", "капуста") are
+/// left untouched because the stem would drop below four characters.
+pub fn canonical_name(raw: &str) -> String {
+    let trimmed = raw.trim();
+    let mut out: Vec<String> = Vec::with_capacity(4);
+    for token in trimmed.split_whitespace() {
+        out.push(strip_one(token));
+    }
+    out.join(" ")
+}
+
+/// A stem ending in a doubled consonant is a plural with a doubled stem ("панчетти"), not an
+/// oblique case — cutting it would produce "панчетт".
+fn doubled(stem: &str) -> bool {
+    let c: Vec<char> = stem.chars().collect();
+    c.len() >= 2 && c[c.len() - 1] == c[c.len() - 2] && "мнлсрпквджзбгфхцчшщт".contains(c[c.len() - 1])
+}
+
+fn strip_one(token: &str) -> String {
+    let lower = token.to_lowercase();
+    for end in OBLIQUE {
+        if let Some(stem) = lower.strip_suffix(end) {
+            if stem.chars().count() >= 4 && token.len() >= stem.len() && !doubled(stem) {
+                return token[..stem.len()].to_string();
+            }
+        }
+    }
+    token.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn canonical_name_strips_oblique_endings_but_keeps_nominatives() {
+        assert_eq!(canonical_name("часнику"), "часник");
+        assert_eq!(canonical_name("помідори"), "помідор");
+        assert_eq!(canonical_name("вода"), "вода");
+        assert_eq!(canonical_name("капуста"), "капуста");
+        assert_eq!(canonical_name("šunka"), "šunka");
+    }
+
+    #[test]
+    fn canonical_name_keeps_the_raw_token_when_nothing_is_stripped() {
+        assert_eq!(canonical_name("панчетти"), "панчетти");
+        assert_eq!(canonical_name("  сі instanceName  "), "сі instanceName");
+    }
+}

@@ -8,7 +8,7 @@ mod data;
 mod name;
 mod nutrition;
 
-pub use name::normalize_name;
+pub use name::{canonical_name, normalize_name};
 pub use nutrition::nutrition;
 
 use name::{dice, tokens};
@@ -139,6 +139,7 @@ pub fn aggregate(needs: &[Need], pantry: &[PantryItem]) -> Vec<ShoppingItem> {
                 unit: line.unit,
                 category: categorize(&line.key).to_string(),
                 packages,
+                // the raw line stays recoverable when the display form was rewritten
                 note: line.unknown.then(|| "qty unknown".to_string()),
             }
         })
