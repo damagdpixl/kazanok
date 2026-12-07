@@ -279,7 +279,8 @@ private fun ReceiptCard(receipt: Receipt, expanded: Boolean, onClick: () -> Unit
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = money(receipt.total),
+                    // 1.2 P4: the receipt total is the only price source, PLN only
+                    text = money(receipt.total) + " " + (receipt.currency ?: "PLN"),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Black,
                     color = Paper.Ink,

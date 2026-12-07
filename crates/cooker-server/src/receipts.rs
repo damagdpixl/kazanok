@@ -183,7 +183,7 @@ fn by_photo(db: &Db, hash: &str, user: i64) -> Result<Option<Value>> {
 pub fn get(db: &Db, id: i64, user: i64) -> Result<Option<Value>> {
     let base: Option<Value> = db.with(|c| {
         c.query_row(
-            "SELECT id,store,day,total,engine,confidence,created_at FROM receipts
+            "SELECT id,store,day,total,currency,engine,confidence,created_at FROM receipts
              WHERE user_id = ?1 AND id = ?2",
             params![user, id],
             |r| {
@@ -192,9 +192,10 @@ pub fn get(db: &Db, id: i64, user: i64) -> Result<Option<Value>> {
                     "store": r.get::<_, Option<String>>(1)?,
                     "day": r.get::<_, Option<String>>(2)?,
                     "total": r.get::<_, Option<f64>>(3)?,
-                    "engine": r.get::<_, Option<String>>(4)?,
-                    "confidence": r.get::<_, Option<f64>>(5)?,
-                    "created_at": r.get::<_, Option<String>>(6)?,
+                    "currency": r.get::<_, Option<String>>(4)?,
+                    "engine": r.get::<_, Option<String>>(5)?,
+                    "confidence": r.get::<_, Option<f64>>(6)?,
+                    "created_at": r.get::<_, Option<String>>(7)?,
                 }))
             },
         )

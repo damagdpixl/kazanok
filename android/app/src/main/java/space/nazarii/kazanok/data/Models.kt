@@ -67,6 +67,8 @@ data class Receipt(
     val store: String? = null,
     val day: String? = null,
     val total: Double? = null,
+    /** 1.2 P4: PLN only — the receipt total is the single price source. */
+    val currency: String = "PLN",
     val engine: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
     val items: List<ReceiptItem> = emptyList(),
