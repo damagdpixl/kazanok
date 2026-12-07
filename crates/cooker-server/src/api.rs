@@ -741,7 +741,8 @@ async fn shopping_generate(
             let qty: Option<f64> = if i.qty > 0.0 { Some(i.qty) } else { None };
             desired.insert(
                 format!("gen-{norm}"),
-                (i.name, qty, i.unit, cat, i.note),
+                // display form reads like a nominative; the key stays the normal form
+                (cooker_domain::canonical_name(&i.name), qty, i.unit, cat, i.note),
             );
         }
 
