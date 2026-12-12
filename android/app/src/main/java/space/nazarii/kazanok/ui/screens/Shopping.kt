@@ -180,7 +180,10 @@ fun ShoppingScreen(store: LocalStore) {
                         busy = true
                         error = null
                         scope.launch {
-                            val dates = store.plan().map { it.date }
+                            // only upcoming days: the plan also holds past dates, and the user
+                            // expects the list for what is actually ahead, not the history
+                            val today = LocalDate.now().toString()
+                            val dates = store.plan().map { it.date }.filter { it >= today }
                             if (dates.isEmpty()) {
                                 // 1.2.2: say so instead of silently generating for arbitrary days
                                 error = context.getString(R.string.shopping_no_plan)
