@@ -119,6 +119,8 @@ object Sync {
                 ),
             )
         }
+        // a fresh install must also take the server's rows, not only its revisions
+        merge(store, rows)
         store.setLastRev(obj.optLong("rev", 0L))
     }
 

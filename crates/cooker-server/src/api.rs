@@ -837,21 +837,30 @@ async fn shopping_generate(
     }
     let mut needs = Vec::new();
     for day in &dates {
-        let slug: Option<String> = st
+        // 1.2: every dish of the day contributes; rows written before 0004 have empty slugs
+        let slugs: Vec<String> = st
             .db
             .with(|c| {
-                c.query_row(
-                    "SELECT slug FROM plan WHERE user_id = ?1 AND day = ?2",
-                    rusqlite::params![uid.0, day],
-                    |r| r.get(0),
-                )
-                .map(Some)
-                .or_else(|e| match e {
-                    rusqlite::Error::QueryReturnedNoRows => Ok(None),
-                    other => Err(other),
+                let row: Option<(String, String)> = c
+                    .query_row(
+                        "SELECT slug, slugs FROM plan WHERE user_id = ?1 AND day = ?2",
+                        rusqlite::params![uid.0, day],
+                        |r| Ok((r.get(0)?, r.get(1)?)),
+                    )
+                    .map(Some)
+                    .or_else(|e| match e {
+                        rusqlite::Error::QueryReturnedNoRows => Ok(None),
+                        other => Err(other),
+                    })?;
+                Ok(match row {
+                    Some((slug, list)) => {
+                        let v: Vec<String> = list.split(',').filter(|x| !x.is_empty()).map(str::to_string).collect();
+                        if v.is_empty() { vec![slug] } else { v }
+                    }
+                    None => Vec::new(),
                 })
             })?;
-        if let Some(slug) = slug {
+        for slug in slugs {
             if let Some(rec) = vault::recipe_json(&st.db, &slug)? {
                 needs.extend(vault::needs_of(&rec));
             }

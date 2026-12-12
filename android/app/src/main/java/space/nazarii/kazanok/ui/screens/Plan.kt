@@ -114,6 +114,30 @@ fun PlanScreen(seed: Seed, store: LocalStore, onOpen: (Recipe) -> Unit) {
         push()
     }
 
+    /** 1.2: the portions stepper — kept in the local row and pushed as an op. */
+    fun setPortions(date: LocalDate, portions: Double) {
+        val key = date.toString()
+        val day = store.plan().firstOrNull { it.date == key } ?: return
+        store.setPlan(
+            store.plan().map { if (it.date == key) it.copy(portions = portions) else it },
+        )
+        val slug = day.slug
+        store.enqueue(
+            Op(
+                opId = uuid7(),
+                entity = "plan",
+                key = key,
+                baseRev = day.rev,
+                payload = buildJsonObject {
+                    put("slug", JsonPrimitive(slug))
+                    put("portions", JsonPrimitive(portions))
+                },
+                createdAt = System.currentTimeMillis(),
+            ),
+        )
+        push()
+    }
+
     fun remove(date: LocalDate, slug: String) {
         val key = date.toString()
         val day = store.plan().firstOrNull { it.date == key }
@@ -169,9 +193,11 @@ fun PlanScreen(seed: Seed, store: LocalStore, onOpen: (Recipe) -> Unit) {
                 DayCard(
                     date = date,
                     recipes = plan[date.toString()]?.slugs?.mapNotNull { bySlug[it] } ?: emptyList(),
+                    portions = plan[date.toString()]?.portions ?: 1.0,
                     onAdd = { pick = date },
                     onOpen = onOpen,
                     onRemove = { remove(date, plan[date.toString()]?.slug ?: return@DayCard) },
+                    onPortions = { setPortions(date, it) },
                 )
             }
         }
@@ -195,9 +221,11 @@ fun PlanScreen(seed: Seed, store: LocalStore, onOpen: (Recipe) -> Unit) {
 private fun DayCard(
     date: LocalDate,
     recipes: List<Recipe>,
+    portions: Double,
     onAdd: () -> Unit,
     onOpen: (Recipe) -> Unit,
     onRemove: () -> Unit,
+    onPortions: (Double) -> Unit,
 ) {
     val today = LocalDate.now()
     PaperCard(
@@ -248,6 +276,26 @@ private fun DayCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
+                )
+                // 1.2: portions stepper (was in 1.1, lost in the 1.2 rewrite)
+                PaperButton(
+                    text = "−",
+                    onClick = { onPortions((portions - 0.5).coerceAtLeast(0.5)) },
+                    kind = BtnKind.Ghost,
+                    size = BtnSize.Icon,
+                    contentDescription = stringResource(R.string.portions_decrease),
+                )
+                Text(
+                    text = "×" + portions.toInt().toString(),
+                    fontSize = 13.sp,
+                    color = Paper.Muted,
+                )
+                PaperButton(
+                    text = "+",
+                    onClick = { onPortions((portions + 0.5).coerceAtMost(10.0)) },
+                    kind = BtnKind.Ghost,
+                    size = BtnSize.Icon,
+                    contentDescription = stringResource(R.string.portions_increase),
                 )
                 PaperButton(
                     text = "✕",

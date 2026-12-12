@@ -232,15 +232,31 @@ fn apply(tx: &Transaction<'_>, user: i64, op: &Op) -> Result<Value, ApiErr> {
                     .and_then(Value::as_f64)
                     .unwrap_or(1.0)
                     .clamp(0.0, 100.0);
+                // 1.2: several dishes per day — append to the list, never replace it
+                let mut list: Vec<String> = tx
+                    .query_row(
+                        "SELECT slugs FROM plan WHERE user_id = ?1 AND day = ?2",
+                        params![user, op.key],
+                        |r| r.get::<_, String>(0),
+                    )
+                    .unwrap_or_default()
+                    .split(',')
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .collect();
+                if !list.iter().any(|s| s == slug) {
+                    list.push(slug.to_string());
+                }
                 tx.execute(
-                    "INSERT INTO plan (user_id, day, slug, portions, updated_at_ms, deleted_at_ms)
-                     VALUES (?1,?2,?3,?4,?5,NULL)
+                    "INSERT INTO plan (user_id, day, slug, slugs, portions, updated_at_ms, deleted_at_ms)
+                     VALUES (?1,?2,?3,?4,?5,?6,NULL)
                      ON CONFLICT(user_id, day) DO UPDATE SET
                        slug = excluded.slug,
+                       slugs = excluded.slugs,
                        portions = excluded.portions,
                        updated_at_ms = excluded.updated_at_ms,
                        deleted_at_ms = NULL",
-                    params![user, op.key, slug, portions, ms],
+                    params![user, op.key, slug, list.join(","), portions, ms],
                 )?;
             }
             ("plan", true) => {

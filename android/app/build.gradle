@@ -12,8 +12,8 @@ android {
         applicationId "space.nazarii.kazanok"
         minSdk 33
         targetSdk 34
-        versionCode 5
-        versionName "1.2.1"
+        versionCode 6
+        versionName "1.2.2"
         // Owner-only account: prefilled, override with -PaccountEmail=...
         buildConfigField "String", "ACCOUNT_EMAIL", "\"${project.findProperty('accountEmail') ?: 'damagdpixl@proton.me'}\""
     }
