@@ -149,6 +149,7 @@
     <string name="sync_ok">Синхронізовано</string>
     <string name="sync_failed">Помилка синхронізації: %1$s</string>
     <string name="sync_conflict">Запис оновлено з іншого пристрою: %1$s</string>
+    <string name="shopping_no_plan">Немає плану — додай страву на день</string>
     <string name="portions_decrease">Менше порцій</string>
     <string name="portions_increase">Більше порцій</string>
     <string name="conflicts_title">Конфлікти синхронізації</string>

@@ -20,10 +20,10 @@ fi
 
 echo "== vault"
 if command -v rsync >/dev/null 2>&1; then
-  rsync -a --delete "$HOME/Documents/Obsidian/Default/00 Cooking/" "$HOST:$DIR/vault/"
+  rsync -a --delete "${VAULT_DIR:-$HOME/Documents/Obsidian/Default/40 Cooking}/" "$HOST:$DIR/vault/"
 else
   # git-bash has no rsync: ship the folder as a tar stream instead
-  tar -C "$HOME/Documents/Obsidian/Default/00 Cooking" -cf - . | ssh "$HOST" "mkdir -p $DIR/vault && tar -C $DIR/vault -xf -"
+  tar -C "${VAULT_DIR:-$HOME/Documents/Obsidian/Default/40 Cooking}" -cf - . | ssh "$HOST" "mkdir -p $DIR/vault && tar -C $DIR/vault -xf -"
 fi
 
 echo "== ship"

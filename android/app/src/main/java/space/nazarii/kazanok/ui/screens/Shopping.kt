@@ -180,8 +180,12 @@ fun ShoppingScreen(store: LocalStore) {
                         busy = true
                         error = null
                         scope.launch {
-                            val dates = store.plan().map { it.date }.ifEmpty {
-                                (0L until 7L).map { LocalDate.now().plusDays(it).toString() }
+                            val dates = store.plan().map { it.date }
+                            if (dates.isEmpty()) {
+                                // 1.2.2: say so instead of silently generating for arbitrary days
+                                error = context.getString(R.string.shopping_no_plan)
+                                busy = false
+                                return@launch
                             }
                             runCatching { Api.shoppingGenerate(t, dates) }
                                 .onSuccess { body ->

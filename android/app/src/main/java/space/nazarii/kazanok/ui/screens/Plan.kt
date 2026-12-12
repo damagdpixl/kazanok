@@ -267,8 +267,8 @@ private fun DayCard(
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    // 1.2: several dishes per day, shown as a comma list
-                    text = recipes.joinToString(", ") { it.title },
+                    // 1.2.2: first dish + "+N" (owner decision)
+                    text = recipes.first().title + if (recipes.size > 1) " +${recipes.size - 1}" else "",
                     fontSize = 15.sp,
                     lineHeight = 19.sp,
                     fontWeight = FontWeight.ExtraBold,
