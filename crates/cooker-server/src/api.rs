@@ -654,7 +654,13 @@ async fn plan_del(
             )
             .unwrap_or_default();
         let mut list: Vec<String> = slugs.split(',').filter(|s| !s.is_empty()).map(str::to_string).collect();
-        list.retain(|s| s != slug);
+        // Slug-less delete (web × button, legacy clients) means the whole day — same
+        // rule as the sync path (KI-1). Retaining by "" alone would silently no-op.
+        if slug.is_empty() {
+            list.clear();
+        } else {
+            list.retain(|s| s != slug);
+        }
         if list.is_empty() || deleted.is_some() {
             c.execute(
                 "UPDATE plan SET deleted_at_ms = ?1, updated_at_ms = ?1
@@ -1606,6 +1612,59 @@ mod tests {
         assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
         let again = send(&app, "POST", "/api/auth/register", None, Some(body), None).await;
         assert_eq!(again.0, StatusCode::BAD_REQUEST, "a used code must not register twice");
+        drop(app);
+        cleanup(&dir);
+    }
+
+    #[tokio::test]
+    async fn plan_delete_slugless_clears_day_but_slug_removes_one() {
+        let (st, dir) = harness();
+        let app = router(st.clone());
+        let tok = Some("test-dev-key");
+        // Seed directly: plan_set validates slugs against the vault, which is empty here.
+        let seed_day = |day: &str| {
+            st.db
+                .with(|c| {
+                    c.execute(
+                        "INSERT OR REPLACE INTO plan (user_id, day, slug, slugs, portions, updated_at_ms, deleted_at_ms)
+                         VALUES (7, ?1, 'borsch', 'borsch,soup', 1, 1, NULL)",
+                        [day],
+                    )?;
+                    Ok(())
+                })
+                .unwrap();
+        };
+        seed_day("2026-12-21");
+        // Slug-less delete (web × button sends only {date}): whole day goes.
+        let (s, _, b) = send(
+            &app,
+            "DELETE",
+            "/api/plan",
+            tok,
+            Some(json!({"date": "2026-12-21"})),
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+        let plan: Value = serde_json::from_slice(&b).unwrap();
+        assert!(plan.as_array().unwrap().is_empty(), "slug-less delete must clear the day: {plan}");
+
+        // With a slug, only that dish is removed.
+        seed_day("2026-12-21");
+        let (s, _, b) = send(
+            &app,
+            "DELETE",
+            "/api/plan",
+            tok,
+            Some(json!({"date": "2026-12-21", "slug": "borsch"})),
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+        let plan: Value = serde_json::from_slice(&b).unwrap();
+        let slugs = plan[0]["slugs"].as_array().unwrap();
+        assert_eq!(slugs.len(), 1);
+        assert_eq!(slugs[0], "soup");
         drop(app);
         cleanup(&dir);
     }

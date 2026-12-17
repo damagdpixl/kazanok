@@ -260,7 +260,9 @@ fn apply(tx: &Transaction<'_>, user: i64, op: &Op) -> Result<Value, ApiErr> {
                 )?;
             }
             ("plan", true) => {
-                // 1.2: delete one dish; the day is tombstoned only when the list empties
+                // 1.2: delete one dish; the day is tombstoned only when the list empties.
+                // Legacy (pre-1.2) deletes carry no slug (data Null/absent): those mean
+                // "delete the whole day" — tombstone, never silently keep the row alive.
                 let slug = op.data.get("slug").and_then(Value::as_str).unwrap_or("");
                 let slugs: String = tx
                     .query_row(
@@ -274,7 +276,7 @@ fn apply(tx: &Transaction<'_>, user: i64, op: &Op) -> Result<Value, ApiErr> {
                     .filter(|s| !s.is_empty() && *s != slug)
                     .map(str::to_string)
                     .collect();
-                if list.is_empty() {
+                if slug.is_empty() || list.is_empty() {
                     tx.execute(
                         "UPDATE plan SET deleted_at_ms = ?1, updated_at_ms = ?1
                           WHERE user_id = ?2 AND day = ?3",
@@ -643,6 +645,37 @@ mod tests {
         let pulled = pull_rows(&db, 1, 0, 200).unwrap();
         assert_eq!(pulled["rows"][0]["deleted"], false);
         assert_eq!(pulled["rows"][0]["data"]["slug"], "soup");
+        cleanup(&path);
+    }
+
+    #[test]
+    fn plan_delete_by_slug_keeps_other_dishes() {
+        let (db, path) = temp_db();
+        push(&db, vec![plan("op-1", "2026-12-01", 0, "borsch")]).unwrap();
+        let second = push(&db, vec![plan("op-2", "2026-12-01", 1, "soup")]).unwrap();
+        let rev = second["results"][0]["rev"].as_i64().unwrap();
+        let del = op(
+            "op-3",
+            "plan",
+            "2026-12-01",
+            rev,
+            true,
+            json!({"slug": "borsch"}),
+        );
+        let third = push(&db, vec![del]).unwrap();
+        assert_eq!(third["results"][0]["status"], "applied");
+        let pulled = pull_rows(&db, 1, 0, 200).unwrap();
+        assert_eq!(pulled["rows"][0]["deleted"], false);
+        assert_eq!(pulled["rows"][0]["data"]["slug"], "soup");
+        db.with(|c| {
+            assert_eq!(
+                c.query_row("SELECT slugs FROM plan WHERE day='2026-12-01'", [], |r| r
+                    .get::<_, String>(0))?,
+                "soup"
+            );
+            Ok(())
+        })
+        .unwrap();
         cleanup(&path);
     }
 

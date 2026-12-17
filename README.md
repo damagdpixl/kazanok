@@ -6,6 +6,9 @@ spending. One Rust binary (axum + rusqlite, the page is embedded), one Python OC
 
 Owner decisions and the full contract: `SPEC.md` (40 locked answers + the council verdict).
 Council reports: `reports/council/`.
+Living project docs (read in this order): `PROGRESS.md` (current task + `next:` + log) →
+`KNOWNISSUES.md` (open verified/suspected issues) → `GOTCHAS.md` (solved traps) →
+`DECISIONS.md` (decision index linking SPEC/council). `HANDOFF-*.md` are frozen history.
 
 ## Layout
 
@@ -116,6 +119,34 @@ Contract: `web/motion2/{RULES.md,CONTRACT.md}` (measured: 80 elements animating 
 5. No prices in the vault: «overspend vs plan» has no price source and is not shown.
 6. The homelab has no `/vault` copy: on the homelab the app serves the last parsed `recipes` table
    and `/api/refresh` fails loudly. Move the folder (rsync) before switching hosts.
+
+## Architecture / health
+<!-- verified: 2026-12-16 curl -s https://kazanok.nazarii.space/api/health -> {"ok":true,"recipes":46,"vault_age":45444,"version":"1.2.1"} exit 0; fresh cargo test --workspace -> exit 101 link.exe failed before tests (host linker env); OCR pytest NOT RUN today (.venv absent). Commands below are from README Verification + infra/README.md + HANDOFF-kazanok-1.1.md "Commands to Resume" — docs/BUILD.md referenced by the HANDOFF does not exist. -->
+
+```mermaid
+flowchart LR
+  ANDROID["Android app"]
+  WEB["Web Mini App (embedded web/index.html)"]
+  TUNNEL(("Cloudflare Tunnel<br/>kazanok.nazarii.space"))
+  SRV["Rust cooker-server :8790<br/>snapshot / auth / photos APIs"]
+  DB[("SQLite /data/db/cooker.db")]
+  OCR["OCR Python pipeline :8801<br/>receipts (zxing + RapidOCR)"]
+  ANDROID -->|"HTTPS + Bearer token"| TUNNEL
+  WEB -->|"same-origin API via tunnel"| TUNNEL
+  TUNNEL -->|"public HTTPS ingress to 127.0.0.1:8790"| SRV
+  SRV -->|"reads/writes users, recipes, plan, receipts"| DB
+  SRV -->|"POST /ocr receipt photo"| OCR
+```
+
+| Node | Type | Run | Health command | Expected |
+|---|---|---|---|---|
+| Android app (`android/`) | client | `cd android && ./gradlew assembleRelease` | APK exists at `android/app/build/outputs/apk/release/app-release.apk` after build | build exit 0 (not run in pilot — not a cheap local check) |
+| Rust cooker-server (`crates/cooker-server`, :8790) | service (prod: homelab container) | `cargo run -p cooker-server` (dev) / `docker compose up -d --build` | `cargo test --workspace` | green — **currently RED**: 1 failed `sync::tests::plan_delete_is_a_tombstone_and_revives` (audit 2026-12-16, cached artifacts); pilot re-run 2026-12-16 exit 101 `link.exe failed` before tests — see `KNOWNISSUES.md` KI-1 |
+| Rust cooker-server (prod health) | service (prod) | homelab via `bash infra/deploy_homelab.sh` (PC builds, `docker save` → `docker load`, `--no-build`) | `curl -s https://kazanok.nazarii.space/api/health` | `200 {"ok":true,"recipes":46,...}` — verified 2026-12-16 pilot: `1.2.1`, `vault_age: 45444` |
+| SQLite `/data/db/cooker.db` | store (homelab) / named volume `cooker-db → /db` in dev compose | started with cooker-server | `curl -s https://kazanok.nazarii.space/api/health` (proxy: recipes served from DB) + `docker compose logs -f cooker` | `ok:true`, no `SQLITE_BUSY`/`SQLITE_IOERR` in logs (not run against a local stack in pilot) |
+| OCR Python pipeline (`ocr/`, :8801) | sidecar | `ocr/.venv/Scripts/python.exe ocr/server.py` (dev: `cd ocr && ./.venv/Scripts/python.exe server.py`) | `ocr/.venv/Scripts/python.exe -m pytest ocr/tests -q` | all pass (audit 2026-12-16: 13 passed; pilot today NOT RUN — `.venv` absent); sidecar `GET /health` → `{"ok":true,"ocr":"rapidocr","qr":"zxing"}` per `SPEC.md` §4.2 |
+| Cloudflare Tunnel `kazanok.nazarii.space` | external | `python infra/tunnel_up.py` | `curl -s https://kazanok.nazarii.space/api/health` | same `200 ok:true` through the public URL — verified 2026-12-16 pilot |
+| Local Docker stack (cooker + ocr) | services (dev) | `docker compose up -d --build` | `docker compose ps` then `curl -s http://127.0.0.1:8790/api/health` | `ocr` healthy before `cooker` starts; health `{"ok":true,"recipes":46,...}` (not run in pilot) |
 
 ## Verification (what "working" means here)
 
