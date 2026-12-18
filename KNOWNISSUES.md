@@ -12,7 +12,7 @@ guess (S1 blocks release/data loss, S2 before next release, S3 backlog/doc).
 
 | ID | Status | Issue | Evidence / repro |
 |---|---|---|---|
-| KI-1 | FIXED 2026-12-16 (closed, see Closed) | Red test `sync::tests::plan_delete_is_a_tombstone_and_revives`: delete push reports `"applied"` but pull returns `deleted == false`. **Classified S1 compat bug** (not just stale test): slug-less legacy deletes silently kept the row live. Fixed: slug-less/empty delete now tombstones the whole day (`sync.rs` plan-delete arm) + new regression test `plan_delete_by_slug_keeps_other_dishes`. Docker `cargo test -p cooker-server --bin cooker-server`: **23 passed, 0 failed**. Fix is UNCOMMITTED in worktree — needs version bump + deploy.
+| KI-1 | FIXED 2026-12-16 (closed, see Closed) | Red test `sync::tests::plan_delete_is_a_tombstone_and_revives`: delete push reports `"applied"` but pull returns `deleted == false`. **Classified S1 compat bug** (not just stale test): slug-less legacy deletes silently kept the row live. Fixed: slug-less/empty delete now tombstones the whole day (`sync.rs` plan-delete arm) + new regression test `plan_delete_by_slug_keeps_other_dishes`. Docker `cargo test -p cooker-server --bin cooker-server`: **23 passed, 0 failed**. Committed `393242c`; **shipped in 1.2.5** (`6e6291c`, deployed to homelab 2026-12-17 — prod health reports `1.2.5`).
 | KI-2 | open — VERIFIED, feature gap | Telegram bot verification endpoint missing: `/api/auth/telegram/verify` (nonce via `@GodzinyWyplaty_auth_bot`) never implemented; `crates/cooker-server/src/bot.rs` is the different wired Mini-App long-poll bot | grep `telegram/verify` in `crates/` → no hits (audit §2.1); blueprint `docs/HANDOFF-auth.md` §Telegram; open transport decision in DECISIONS O-tg-transport. Not a 1.2.4 regression. |
 | KI-3 | open — VERIFIED, S2, owner action | Auth-bot token pasted in chat transcripts; needs BotFather `/revoke` + new token in `.env` (one line, no code change). Documented, deliberately not re-verified live | `docs/ISSUES-1.1.md` K2; audit §2.2 K-V3. |
 | KI-4 | open — VERIFIED, S3 docs | Stale status docs: HANDOFF-1.1 items marked unimplemented are done (LWW sync, invites, photo upload); `README.md` test counts (57/7) lag actuals; `docs/BUILD.md` is referenced by `HANDOFF-kazanok-1.1.md` artifact tree but does not exist (found in pilot, 2026-12-16) | Audit §2.1 table + K-V2; pilot health run recorded in `PROGRESS.md` 2026-12-16 DONE line. |
@@ -29,7 +29,7 @@ guess (S1 blocks release/data loss, S2 before next release, S3 backlog/doc).
 
 ## Closed (do not re-open without new evidence)
 
-- KI-1 / K-V1 slug-less plan delete silently live — **fixed 2026-12-16** (see KI-1 row; Docker suite 23/23). Deploy pending (uncommitted).
+- KI-1 / K-V1 slug-less plan delete silently live — **fixed 2026-12-16, deployed 2026-12-17 as 1.2.5** (see KI-1 row).
 
 - ISSUES-1.1 K1 (prod on 1.0, sync answered SPA HTML) — **resolved**: prod health
   2026-12-16 `{"ok":true,"recipes":46,"version":"1.2.1"}` (pilot re-verified,

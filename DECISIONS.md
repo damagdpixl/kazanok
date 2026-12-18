@@ -26,4 +26,4 @@ rows stay, marked `superseded by …`. New decisions append at the bottom.
 | O-tg-transport | Telegram verification transport: webhook (needs public HTTPS, tunnel exists) vs polling (~2 s latency) | `HANDOFF-kazanok-1.1.md` "Open Decisions" 2; KNOWNISSUES KI-2 |
 | O-photo-size | Receipt photo max size: OCR pipeline said 8 MB, uploads are 32 MB now — confirm the cap | `HANDOFF-kazanok-1.1.md` "Open Decisions" 3 |
 | O-conflict-ui | Sync conflict UI: silent server-wins vs toast "Synced from server" | `HANDOFF-kazanok-1.1.md` "Open Decisions" 4 |
-| O-KV1-class | K-V1 severity: S1 server bug (bare delete silently "applied", row stays live) vs S3 stale test — needs the resurrection symptom | `D:/Ai/reports/bugs-godziny-kazanok-2026-12-16.md` §2.2 K-V1; KNOWNISSUES KI-1 |
+| O-KV1-class | RESOLVED 2026-12-18 (owner): K-V1 = **S1 server bug** (not a stale test) — the slug-less delete tombstone fix in 1.2.5 stands | `D:/Ai/reports/bugs-godziny-kazanok-2026-12-16.md` §2.2 K-V1; KNOWNISSUES KI-1 |
