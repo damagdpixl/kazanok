@@ -3,8 +3,8 @@ project: cooker
 task: Kazanok 1.2.x maintenance — red sync tombstone test and Telegram verify gap
 harness: hermes
 status: handed-off
-next: "next: "1.2.5 deployed and healthy on the homelab (prod health version=1.2.5). Owner decisions 2026-12-18: KI-1 stays classified S1 (server bug, fix shipped in 1.2.5); Run2 observed semantics (generate week scope + portions, receipt total/month bucket, garbage-upload error surface, web plan shows first dish only) are LEFT AS IS by owner. Still open: KI-2 Telegram verify feature, KI-3 auth-bot token revoke, KI-5 two-device sync convergence.""
-updated: 2026-12-17
+next: "1.2.5 deployed and healthy on the homelab (prod health version=1.2.5). Owner decisions 2026-12-18: KI-1 stays classified S1 (server bug, fix shipped in 1.2.5); Run2 observed semantics (generate week scope + portions, receipt total/month bucket, garbage-upload error surface, web plan shows first dish only) are LEFT AS IS by owner. Still open: KI-2 Telegram verify feature, KI-3 auth-bot token revoke, KI-5 two-device sync convergence."
+updated: 2026-12-18
 commit: "393242c fixes + 6e6291c bump 1.2.5 (deployed, prod health verified) + docs evidence refresh (this commit)"
 ---
 
