@@ -1,7 +1,8 @@
 # Changelog
 
-## 1.2.5 — 2026-12-17
+## 1.2.5 — 2026-12-30
 
+- Android 1.2.5 (versionCode 9): audit fixes — real snapshot backup payload, IO dispatchers for receipts/stats/generate, multi-dish sync bootstrap/enqueue + legacy LocalStore migration, fractional portions, translations, duplicate-dish warning, restore/sync-state reconciliation.
 - Sync: slug-less/empty plan delete now tombstones the whole day (KI-1); `plan_del` clears the day (K-V12).
 
 ## 1.2.4 — 2026-12-16
