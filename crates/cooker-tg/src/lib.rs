@@ -57,18 +57,19 @@ impl TgClient {
 
     async fn call(&self, method: &str, body: Value) -> Result<Value> {
         let url = format!("{}/bot{}/{}", self.api, self.token, method);
+        // `without_url()` keeps the bot token out of any logged/returned error.
         let resp = self
             .http
             .post(&url)
             .json(&body)
             .send()
             .await
-            .with_context(|| format!("{method}: request failed"))?;
+            .map_err(|e| anyhow!("{method}: request failed: {}", e.without_url()))?;
         let status = resp.status();
         let text = resp
             .text()
             .await
-            .with_context(|| format!("{method}: body read failed"))?;
+            .map_err(|e| anyhow!("{method}: body read failed: {}", e.without_url()))?;
         let v: Value = serde_json::from_str(&text).with_context(|| {
             let head: String = text.chars().take(200).collect();
             format!("{method}: HTTP {status}, non-JSON body: {head}")
@@ -159,13 +160,13 @@ impl TgClient {
             .get(&url)
             .send()
             .await
-            .with_context(|| format!("download {path}: request failed"))?
+            .map_err(|e| anyhow!("download {path}: request failed: {}", e.without_url()))?
             .error_for_status()
-            .with_context(|| format!("download {path}: HTTP error"))?;
+            .map_err(|e| anyhow!("download {path}: HTTP error: {}", e.without_url()))?;
         let bytes = resp
             .bytes()
             .await
-            .with_context(|| format!("download {path}: read failed"))?;
+            .map_err(|e| anyhow!("download {path}: read failed: {}", e.without_url()))?;
         if let Some(dir) = dest.parent() {
             std::fs::create_dir_all(dir).with_context(|| format!("mkdir {}", dir.display()))?;
         }
@@ -280,5 +281,23 @@ mod tests {
     fn backoff_ladder() {
         let got: Vec<u64> = (1..=8).map(backoff_delay).collect();
         assert_eq!(got, vec![3, 6, 12, 24, 30, 30, 30, 30]);
+    }
+
+    // T-009: a transport error must not leak the bot token embedded in the request URL.
+    #[tokio::test]
+    async fn request_errors_do_not_leak_the_bot_token() {
+        let token = "123456:SECRET-TOKEN-VALUE";
+        let client = TgClient::new(token.into(), Some("http://127.0.0.1:1".into()));
+        let err = client.get_me().await.unwrap_err();
+        let full = format!("{err:#}");
+        assert!(!full.contains(token), "bot token leaked in error: {full}");
+        assert!(!full.contains("SECRET-TOKEN-VALUE"), "bot token leaked in error: {full}");
+        assert!(full.contains("getMe"), "error still names the method: {full}");
+
+        let dest = std::env::temp_dir().join("cooker-tg-never-downloaded.jpg");
+        let err = client.download_file("photos/file.jpg", &dest).await.unwrap_err();
+        let full = format!("{err:#}");
+        assert!(!full.contains(token), "bot token leaked in download error: {full}");
+        assert!(full.contains("download photos/file.jpg"), "error still names the file: {full}");
     }
 }

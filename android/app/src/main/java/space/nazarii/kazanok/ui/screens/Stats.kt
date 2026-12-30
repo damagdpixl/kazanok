@@ -29,6 +29,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
 import space.nazarii.kazanok.R
 import space.nazarii.kazanok.data.Api
@@ -66,7 +68,7 @@ fun StatsScreen(store: LocalStore, onBack: () -> Unit) {
             return
         }
         loading = true
-        runCatching { Api.stats(t, key) }
+        runCatching { withContext(Dispatchers.IO) { Api.stats(t, key) } }
             .onSuccess { body ->
                 val fresh = StoreJson.decodeFromString<MonthStats>(body)
                 store.setStats(key, fresh)

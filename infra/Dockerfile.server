@@ -13,14 +13,17 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src
-COPY Cargo.toml ./
+COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 # index.html is include_str!'d into the binary, so it must exist at compile time.
 COPY web ./web
 # infra/schema.sql is include_str!'d by db.rs as well.
 COPY infra ./infra
 
-RUN cargo build --release -p cooker-server
+RUN cargo build --release --locked -p cooker-server
+
+# Never ship unreviewed raw photo candidates even if the build context contains them.
+RUN rm -rf /src/web/assets/dishes/raw
 
 FROM debian:bookworm-slim
 
@@ -33,8 +36,8 @@ RUN apt-get update \
     && install -d -o cooker -g cooker /data /db
 
 COPY --from=build /src/target/release/cooker-server /app/cooker-server
-COPY web/index.html /app/web/index.html
-COPY web/assets /app/web/assets
+COPY --from=build /src/web/index.html /app/web/index.html
+COPY --from=build /src/web/assets /app/web/assets
 
 WORKDIR /app
 

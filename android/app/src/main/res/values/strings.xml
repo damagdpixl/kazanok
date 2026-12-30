@@ -36,10 +36,10 @@
     <string name="today_empty_title">На сьогодні нічого не заплановано</string>
     <string name="today_empty_line">Додайте страву в розділі «План» — тут з’явиться фото й рецепт.</string>
     <plurals name="today_portions">
-        <item quantity="one">%d порція</item>
-        <item quantity="few">%d порції</item>
-        <item quantity="many">%d порцій</item>
-        <item quantity="other">%d порції</item>
+        <item quantity="one">%1$s порція</item>
+        <item quantity="few">%1$s порції</item>
+        <item quantity="many">%1$s порцій</item>
+        <item quantity="other">%1$s порції</item>
     </plurals>
     <string name="today_add">Додати страву</string>
     <string name="today_receipts_title">Чеки й витрати</string>
@@ -50,7 +50,7 @@
 
     <string name="plan_eyebrow">План</string>
     <string name="plan_title">Тиждень</string>
-    <string name="plan_sub">Сім днів, одна страва на день. Зберігається офлайн.</string>
+    <string name="plan_sub">Сім днів, кілька страв на день. Зберігається офлайн.</string>
     <string name="plan_add">Додати страву</string>
     <string name="plan_pick">Виберіть страву</string>
     <string name="plan_remove">Прибрати страву</string>
@@ -155,4 +155,5 @@
     <string name="conflicts_title">Конфлікти синхронізації</string>
     <string name="conflicts_note">Локальні версії, перезаписані сервером. Останні 5.</string>
     <string name="conflicts_empty">Конфліктів немає</string>
+    <string name="plan_duplicate">Ця страва вже є на цей день</string>
 </resources>

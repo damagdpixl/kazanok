@@ -1,0 +1,124 @@
+INFO         | Android emulator version 37.2.12.0 (build_id 16428233) (CL:N/A)
+INFO         | Graphics backend: gfxstream
+INFO         | Found systemPath C:/Users/Admin/AppData/Local/Android/Sdk\system-images\android-34\google_apis\x86_64\
+INFO         | Feature 'Vulkan' (21) is overridden to 'disabled'
+INFO         | Increasing RAM size to 2560MB
+INFO         | IPv4 server found: 192.168.0.1
+INFO         | Ignore IPv6 address: b7:bb7c:d901:0:20af:bb7c:d901:0
+INFO         | Ignore IPv6 address: b7:bb7c:d901:0:20af:bb7c:d901:0
+INFO         | Ignore IPv6 address: b7:bb7c:d901:0:20af:bb7c:d901:0
+INFO         | Ignore IPv6 address: 30bd:bb7c:d901:0:20af:bb7c:d901:0
+INFO         | Ignore IPv6 address: 30bd:bb7c:d901:0:20af:bb7c:d901:0
+INFO         | Ignore IPv6 address: 30bd:bb7c:d901:0:20af:bb7c:d901:0
+INFO         | Ignore IPv6 address: b8c3:bb7c:d901:0:20af:bb7c:d901:0
+INFO         | Ignore IPv6 address: b8c3:bb7c:d901:0:20af:bb7c:d901:0
+INFO         | Ignore IPv6 address: b8c3:bb7c:d901:0:20af:bb7c:d901:0
+INFO         | Ignore IPv6 address: 80cb:bb7c:d901:0:20af:bb7c:d901:0
+INFO         | Ignore IPv6 address: 80cb:bb7c:d901:0:20af:bb7c:d901:0
+INFO         | Ignore IPv6 address: 80cb:bb7c:d901:0:20af:bb7c:d901:0
+INFO         | Guest GLES Driver: Auto (ext controls)
+INFO         | emuglConfig_init: vulkan_mode_selected:lavapipe gles_mode_selected:swiftshader
+INFO         | Checking system compatibility:
+INFO         |   Checking: hasCompatibleHypervisor
+INFO         |      Ok: Hypervisor compatibility to run avd: `niagara` are met
+INFO         |   Checking: hasSufficientSystem
+INFO         |      Ok: System requirements to run avd: `niagara` are met
+INFO         |   Checking: hasSufficientHwGpu
+INFO         |      Ok: Hardware GPU compatibility checks are not required
+INFO         |   Checking: hasSufficientDiskSpace
+INFO         |      Ok: Disk space requirements to run avd: `niagara` are met
+INFO         | Storing crashdata in: C:\Users\Admin\AppData\Local\Temp\\AndroidEmulator\emu-crash-37.2.12.db, detection is enabled for process: 4856
+INFO         | Initializing gfxstream backend
+INFO         | startOpenglesRendererImpl: gpu info
+INFO         | GPU #1
+  Make: 1002
+  Model: AMD Radeon 780M Graphics
+  Device ID: 1900
+
+INFO         | Graphics Adapter Vendor Google (Google Inc.)
+INFO         | Graphics Adapter Android Emulator OpenGL ES Translator (Google SwiftShader)
+INFO         | Graphics API Version OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)
+INFO         | Graphics API Extensions GL_OES_EGL_sync GL_OES_EGL_image GL_OES_EGL_image_external GL_OES_depth24 GL_OES_depth32 GL_OES_element_index_uint GL_OES_texture_float GL_OES_texture_float_linear GL_OES_compressed_paletted_texture GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth_texture GL_OES_texture_half_float GL_OES_texture_half_float_linear GL_OES_packed_depth_stencil GL_OES_vertex_half_float GL_OES_standard_derivatives GL_OES_texture_npot GL_OES_rgb8_rgba8 GL_EXT_color_buffer_float GL_EXT_color_buffer_half_float GL_EXT_texture_format_BGRA8888 GL_APPLE_texture_format_BGRA8888 
+INFO         | Graphics Device Extensions N/A
+INFO         | Sending adb public key [QAAAAPV9PkajedkYWhPy/dLABjICobQxH0JUC+s5uS/a13O/usaqjBUoCyxkJenSWMK7qlwVt/lWAJ55fel4MqgBH7INPBblB84R3kY6ps+hCTKj+2rAkImAZEhtGJoI5glFqZdDHPIbU4SZoev+U+or4LbEG3UTl/fvAOuvIJ2c/+3LoZptnUBmyw2r5o+SkwAb7OvId7UIeeXHsjns6Cw+veNK6OUrk5cD+g4SYOuLB6ANY2akRCdG7XhTThlxXU/jLlKu8cthvRY/1NLVTqTEJdifmdE9WKM5uYHHiJUd594KY/qCnNKJSUvK0pbASy9QeaN6YQyduu/A1tmKi56I+ZXbPNrMorn9ejhQNSwX4Htu+6Fblx06Zhy5Y1KTjdR/nbanhUEyZjuYVy6MYMkuR6LBG8b+Q1qfEPJQMKGtDAfRbE80NXctbFaRCVVUchVgPgnzTHeWV9y9OX1/SukzXOA208WGWRx8SlD8HgLJ6t9bqtXorUoIa1soD1VD9bRwlYHaIwH9LBz+ZLImTIUZrj/2PrqQWIGEtGDXq+JKrWGUh3wBs5j/2YNeA0SB4Vj0MD/WEucoZ+QvtXdVmF3jShmu56AnvC77L7yRNAz6w2ru/Yoj5ANbfQ004982gZNTEGC4u5WCda9ftmYIIz0LQ09T5DOtxjS2tdB9d0AD5GAC4mdQTAEAAQA= @unknown]
+INFO         | Userspace boot properties:
+INFO         |   androidboot.boot_devices=pci0000:00/0000:00:03.0 pci0000:00/0000:00:06.0
+INFO         |   androidboot.dalvik.vm.heapsize=576m
+INFO         |   androidboot.debug.hwui.renderer=skiagl
+INFO         |   androidboot.debug.sf.nobootanimation=1
+INFO         |   androidboot.hardware=ranchu
+INFO         |   androidboot.hardware.gltransport=pipe
+INFO         |   androidboot.logcat=*:V
+INFO         |   androidboot.opengles.version=196608
+INFO         |   androidboot.qemu=1
+INFO         |   androidboot.qemu.adb.pubkey=QAAAAPV9PkajedkYWhPy/dLABjICobQxH0JUC+s5uS/a13O/usaqjBUoCyxkJenSWMK7qlwVt/lWAJ55fel4MqgBH7INPBblB84R3kY6ps+hCTKj+2rAkImAZEhtGJoI5glFqZdDHPIbU4SZoev+U+or4LbEG3UTl/fvAOuvIJ2c/+3LoZptnUBmyw2r5o+SkwAb7OvId7UIeeXHsjns6Cw+veNK6OUrk5cD+g4SYOuLB6ANY2akRCdG7XhTThlxXU/jLlKu8cthvRY/1NLVTqTEJdifmdE9WKM5uYHHiJUd594KY/qCnNKJSUvK0pbASy9QeaN6YQyduu/A1tmKi56I+ZXbPNrMorn9ejhQNSwX4Htu+6Fblx06Zhy5Y1KTjdR/nbanhUEyZjuYVy6MYMkuR6LBG8b+Q1qfEPJQMKGtDAfRbE80NXctbFaRCVVUchVgPgnzTHeWV9y9OX1/SukzXOA208WGWRx8SlD8HgLJ6t9bqtXorUoIa1soD1VD9bRwlYHaIwH9LBz+ZLImTIUZrj/2PrqQWIGEtGDXq+JKrWGUh3wBs5j/2YNeA0SB4Vj0MD/WEucoZ+QvtXdVmF3jShmu56AnvC77L7yRNAz6w2ru/Yoj5ANbfQ004982gZNTEGC4u5WCda9ftmYIIz0LQ09T5DOtxjS2tdB9d0AD5GAC4mdQTAEAAQA= @unknown
+INFO         |   androidboot.qemu.avd_name=niagara
+INFO         |   androidboot.qemu.camera_hq_edge_processing=0
+INFO         |   androidboot.qemu.camera_protocol_ver=1
+INFO         |   androidboot.qemu.cpuvulkan.version=4206592
+INFO         |   androidboot.qemu.gltransport.drawFlushInterval=800
+INFO         |   androidboot.qemu.gltransport.name=pipe
+INFO         |   androidboot.qemu.hwcodec.avcdec=2
+INFO         |   androidboot.qemu.hwcodec.hevcdec=2
+INFO         |   androidboot.qemu.hwcodec.vpxdec=2
+INFO         |   androidboot.qemu.settings.system.screen_off_timeout=2147483647
+INFO         |   androidboot.qemu.skin=1080x2400
+INFO         |   androidboot.qemu.virtiowifi=1
+INFO         |   androidboot.qemu.vsync=60
+INFO         |   androidboot.serialno=EMULATOR37X2X12X0
+INFO         |   androidboot.vbmeta.digest=451e57ed688ff746d2c636d52169ade253e2bc5bb30a5c3ff23679ca15d3bcd3
+INFO         |   androidboot.vbmeta.hash_alg=sha256
+INFO         |   androidboot.vbmeta.size=6656
+INFO         |   androidboot.veritymode=enforcing
+WHPX on Windows 10.0.26200 detected.
+Windows Hypervisor Platform accelerator is operational
+netsim I 12-30 02:42:05.121 netsimd.rs:375 - netsim startup
+netsim I 12-30 02:42:05.121 netsimd.rs:384 - Artifacts: "C:\\Users\\Admin\\AppData\\Local\\Temp\\netsimd"
+netsim I 12-30 02:42:05.121 netsimd.rs:386 - Args {
+    fd_startup_str: None,
+    connector_instance: None,
+    instance: None,
+    logtostderr: false,
+    dev: false,
+    no_cli_ui: true,
+    no_web_ui: false,
+    http_proxy: None,
+    no_shutdown: false,
+    idle_shutdown_timeout: None,
+    startup_timeout: None,
+    pcap: false,
+    disable_address_reuse: false,
+    verbose: false,
+    version: false,
+    grpc_port: None,
+    hci_port: None,
+    tcp_port: None,
+    ws_port: None,
+    host_dns: Some(
+        "192.168.0.1",
+    ),
+    forward_host_mdns: false,
+    test_beacons: false,
+    no_test_beacons: false,
+    wifi: WifiConfig {
+        wifi_ssid: None,
+        wifi_password: None,
+        wifi_channel: None,
+        wifi_beacon_interval: None,
+        wifi_mode: None,
+    },
+}
+INFO         | Monitoring duration of emulator setup.
+WARNING      | The emulator now requires a signed jwt token for gRPC access! Use the -grpc flag if you really want an open unprotected grpc port
+INFO         | Using security allow list from: C:\Users\Admin\AppData\Local\Android\Sdk\emulator\lib\emulator_access.json
+INFO         | The active JSON Web Key Sets can be found here: C:\Users\Admin\AppData\Local\Temp\avd\running\4856\jwks\c6a120a2-fcb8-4252-b83f-a2f28ae8b118\active.jwk
+INFO         | Scanning C:\Users\Admin\AppData\Local\Temp\avd\running\4856\jwks\c6a120a2-fcb8-4252-b83f-a2f28ae8b118 for jwk keys.
+INFO         | Started GRPC server at 127.0.0.1:8554, security: Local, auth: +token
+INFO         | Advertising in: C:\Users\Admin\AppData\Local\Temp\avd\running\pid_4856.ini
+INFO         | Activated packet streamer for bluetooth emulation
+INFO         | Successfully initialized netsim WiFi
+INFO         | Setting display: 0 configuration to: 1080x2400, dpi: 420x420 
+INFO         | setDisplayActiveConfig: id:0, 1080x2400
+INFO         | emulatorSetupEnvironment: Environment scene is not required
+USER_INFO    | Emulator is performing a full startup. This may take upto two minutes, or more.
+INFO         | Boot completed in 49171 ms

@@ -40,6 +40,7 @@ import space.nazarii.kazanok.ui.components.Pill
 import space.nazarii.kazanok.ui.components.tabBarRoom
 import space.nazarii.kazanok.ui.dayLabel
 import space.nazarii.kazanok.ui.money
+import space.nazarii.kazanok.ui.portionsLabel
 import space.nazarii.kazanok.ui.theme.Paper
 import java.time.LocalDate
 
@@ -121,8 +122,8 @@ private fun TodayRow(recipe: Recipe, planned: Planned, onClick: () -> Unit) {
                     text = recipeMeta(recipe) + " · " +
                         pluralStringResource(
                             R.plurals.today_portions,
-                            planned.portions.toInt().coerceAtLeast(1),
-                            planned.portions.toInt().coerceAtLeast(1),
+                            if (planned.portions % 1.0 == 0.0) planned.portions.toInt().coerceAtLeast(1) else 2,
+                            portionsLabel(planned.portions),
                         ),
                     fontSize = 13.sp,
                     color = Paper.Muted,

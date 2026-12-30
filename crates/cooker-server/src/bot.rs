@@ -27,29 +27,29 @@ impl Store for BotStore {
     }
 
     fn redeem_invite(&self, code: &str, tg_id: i64) -> bool {
-        let ok = self
-            .db
-            .with(|c| {
-                let n = c.execute(
+        // One transaction: the invite is consumed only if the user row lands, and expired or
+        // non-user invites are refused (same expiry rule as /api/auth/register).
+        self.db
+            .tx(|tx| -> Result<bool, rusqlite::Error> {
+                let now_s = now();
+                let n = tx.execute(
                     "UPDATE invites SET used_by = ?1, used_at = ?2
-                     WHERE code = ?3 AND used_by IS NULL",
-                    params![tg_id, now(), code],
+                     WHERE code = ?3 AND used_by IS NULL AND kind = 'user'
+                       AND (expires_at_ms = 0 OR expires_at_ms >= ?4)",
+                    params![tg_id, now_s, code, crate::db::now_ms()],
                 )?;
-                Ok(n == 1)
-            })
-            .unwrap_or(false);
-        if ok {
-            let _ = self.db.with(|c| {
-                c.execute(
+                if n != 1 {
+                    return Ok(false);
+                }
+                tx.execute(
                     "INSERT INTO users (id, tg_id, name, role, created_at)
                      VALUES (?1, ?1, ?2, 'member', ?3)
                      ON CONFLICT(tg_id) DO NOTHING",
-                    params![tg_id, format!("tg:{tg_id}"), now()],
+                    params![tg_id, format!("tg:{tg_id}"), now_s],
                 )?;
-                Ok(())
-            });
-        }
-        ok
+                Ok(true)
+            })
+            .unwrap_or(false)
     }
 
     fn create_invite(&self, by: i64) -> String {
@@ -146,12 +146,11 @@ async fn handle(state: St, client: TgClient, update: Update) -> Result<()> {
             let path = client.get_file_path(&file_id).await?;
             let dir = state.cfg.receipts_dir();
             std::fs::create_dir_all(&dir)?;
-            let dest = dir.join(format!(
-                "tg-{}.jpg",
-                chrono::Local::now().format("%Y%m%d%H%M%S")
-            ));
+            let dest = dir.join(tg_temp_name());
             let size = client.download_file(&path, &dest).await?;
             let bytes = std::fs::read(&dest).with_context(|| "reading downloaded photo")?;
+            // The temp download is only a handoff to ingest (which stores by content hash).
+            let _ = std::fs::remove_file(&dest);
             let receipt = receipts::ingest(&state, bytes, chat).await?;
             let total = receipt.get("total").and_then(|v| v.as_f64()).unwrap_or(0.0);
             let items = receipt
@@ -177,8 +176,8 @@ async fn handle(state: St, client: TgClient, update: Update) -> Result<()> {
 
 async fn dispatch(state: &AppState, client: &TgClient, chat: i64, action: &str) -> Result<()> {
     let (text, kb) = match action {
-        "plan" => (plan_text(state, chat)?, Some(keyboard(state))),
-        "shop" => (shop_text(state, chat)?, Some(keyboard(state))),
+        "plan" => (plan_text(&state.db, chat)?, Some(keyboard(state))),
+        "shop" => (shop_text(&state.db, chat)?, Some(keyboard(state))),
         "receipt" => (
             "🧾 Надішли фото чека сюди або відкрий Cooker → Чеки.".to_string(),
             Some(keyboard(state)),
@@ -206,44 +205,82 @@ fn create_invite(state: &AppState, by: i64) -> String {
     store.create_invite(by)
 }
 
-fn plan_text(state: &AppState, user: i64) -> Result<String> {
-    let rows: Vec<(String, String, String)> = state.db.with(|c| {
-        let mut st = c.prepare(
-            "SELECT p.day, p.slug, COALESCE(r.title, p.slug) FROM plan p
-             LEFT JOIN recipes r ON r.slug = p.slug
-             WHERE p.user_id = ?1 ORDER BY p.day LIMIT 8",
-        )?;
-        let rows = st.query_map([user], |r| {
-            Ok((
-                r.get::<_, String>(0)?,
-                r.get::<_, String>(1)?,
-                r.get::<_, String>(2)?,
-            ))
-        })?;
-        Ok(rows.filter_map(|r| r.ok()).collect::<Vec<_>>())
+/// Collision-free temp name for a downloaded receipt photo: two photos in the same second (or
+/// millisecond) must never overwrite each other before ingest reads them.
+fn tg_temp_name() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    format!(
+        "tg-{}-{}.jpg",
+        chrono::Local::now().format("%Y%m%d%H%M%S%.6f"),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    )
+}
+
+fn plan_text(db: &Db, user: i64) -> Result<String> {
+    // One lock: rows and their dish titles (all dishes of a multi-dish day).
+    let rows: Vec<(String, Vec<String>)> = db.with(|c| {
+        let plan_rows: Vec<(String, String, String)> = {
+            let mut st = c.prepare(
+                "SELECT p.day, p.slug, p.slugs FROM plan p
+                  WHERE p.user_id = ?1 AND p.deleted_at_ms IS NULL ORDER BY p.day LIMIT 8",
+            )?;
+            let rows = st.query_map([user], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                ))
+            })?;
+            rows.filter_map(|r| r.ok()).collect()
+        };
+        let mut title_stmt =
+            c.prepare("SELECT COALESCE((SELECT title FROM recipes WHERE slug = ?1), ?1)")?;
+        let mut out: Vec<(String, Vec<String>)> = Vec::new();
+        for (day, slug, slugs) in plan_rows {
+            let mut list: Vec<String> = slugs
+                .split(',')
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .collect();
+            if list.is_empty() {
+                list.push(slug);
+            }
+            let titles: Vec<String> = list
+                .iter()
+                .map(|s| {
+                    title_stmt
+                        .query_row([s], |r| r.get::<_, String>(0))
+                        .unwrap_or_else(|_| s.clone())
+                })
+                .collect();
+            out.push((day, titles));
+        }
+        Ok(out)
     })?;
     if rows.is_empty() {
         return Ok("📅 План порожній. Відкрий Cooker → План і обери страви.".into());
     }
     let mut out = String::from("📅 План:\n");
-    for (day, _, title) in rows {
-        out.push_str(&format!("{day} — {title}\n"));
+    for (day, titles) in rows {
+        out.push_str(&format!("{day} — {}\n", titles.join(", ")));
     }
     Ok(out)
 }
 
-fn shop_text(state: &AppState, user: i64) -> Result<String> {
-    let rows: Vec<String> = state.db.with(|c| {
+fn shop_text(db: &Db, user: i64) -> Result<String> {
+    let rows: Vec<String> = db.with(|c| {
         let mut st = c.prepare(
-            "SELECT name FROM shopping WHERE user_id = ?1 AND done = 0
-             ORDER BY category, name LIMIT 40",
+            "SELECT name FROM shopping
+              WHERE user_id = ?1 AND done = 0 AND deleted_at_ms IS NULL
+              ORDER BY category, name LIMIT 40",
         )?;
         let rows = st.query_map([user], |r| r.get::<_, String>(0))?;
         Ok(rows.filter_map(|r| r.ok()).collect::<Vec<_>>())
     })?;
-    let pending: i64 = state.db.with(|c| {
+    let pending: i64 = db.with(|c| {
         c.query_row(
-            "SELECT COUNT(*) FROM shopping WHERE user_id = ?1 AND done = 0",
+            "SELECT COUNT(*) FROM shopping WHERE user_id = ?1 AND done = 0 AND deleted_at_ms IS NULL",
             [user],
             |r| r.get(0),
         )
@@ -358,4 +395,135 @@ fn _touch_vault(state: &AppState) -> Result<()> {
     let _ = vault::LIST_FILE;
     let _ = state;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_db() -> (Db, std::path::PathBuf) {
+        let path = std::env::temp_dir().join(format!(
+            "cooker-bot-test-{}-{}.db",
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap()
+        ));
+        let db = Db::open(&path).unwrap();
+        db.ensure_owner(1).unwrap();
+        (db, path)
+    }
+
+    fn cleanup(path: &std::path::Path) {
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{}", path.display(), suffix));
+        }
+    }
+
+    // T-008: expired and non-user invites are refused; a valid code consumes invite+user atomically.
+    #[test]
+    fn redeem_invite_checks_expiry_and_is_atomic() {
+        let (db, path) = temp_db();
+        let store = BotStore { db: db.clone() };
+        db.with(|c| {
+            c.execute(
+                "INSERT INTO invites (code, created_by, created_at, kind, expires_at_ms) VALUES
+                   ('EXPIRED1', 1, 'x', 'user', 1000),
+                   ('OWNER234', 1, 'x', 'owner', 0),
+                   ('VALID234', 1, 'x', 'user', 0)",
+                [],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+
+        assert!(!store.redeem_invite("EXPIRED1", 555), "expired invite is refused");
+        assert!(!store.redeem_invite("OWNER234", 556), "non-user invite is refused");
+        db.with(|c| {
+            let users: i64 = c.query_row(
+                "SELECT COUNT(*) FROM users WHERE id IN (555, 556)",
+                [],
+                |r| r.get(0),
+            )?;
+            assert_eq!(users, 0, "refused invites create no user row");
+            let used: Option<i64> = c.query_row(
+                "SELECT used_by FROM invites WHERE code = 'EXPIRED1'",
+                [],
+                |r| r.get(0),
+            )?;
+            assert!(used.is_none(), "refused invite stays unused");
+            Ok(())
+        })
+        .unwrap();
+
+        assert!(store.redeem_invite("VALID234", 777), "valid invite is redeemed");
+        assert!(!store.redeem_invite("VALID234", 778), "a second redeem is refused");
+        db.with(|c| {
+            let users: i64 =
+                c.query_row("SELECT COUNT(*) FROM users WHERE id = 777", [], |r| r.get(0))?;
+            assert_eq!(users, 1);
+            let used: Option<i64> = c.query_row(
+                "SELECT used_by FROM invites WHERE code = 'VALID234'",
+                [],
+                |r| r.get(0),
+            )?;
+            assert_eq!(used, Some(777));
+            Ok(())
+        })
+        .unwrap();
+        cleanup(&path);
+    }
+
+    // T-006: /plan and /shop ignore tombstones and /plan lists every dish of a multi-dish day.
+    #[test]
+    fn plan_and_shop_text_ignore_tombstones_and_show_all_dishes() {
+        let (db, path) = temp_db();
+        db.with(|c| {
+            c.execute(
+                "INSERT INTO recipes (slug,title,kind,json,parsed_at) VALUES
+                   ('borsch','Борщ','soup','{}','x'),
+                   ('soup','Суп','soup','{}','x'),
+                   ('salad','Салат','dish','{}','x')",
+                [],
+            )?;
+            c.execute(
+                "INSERT INTO plan (user_id,day,slug,slugs,portions,updated_at_ms) VALUES
+                   (1,'2026-12-01','borsch','borsch,soup',1,1)",
+                [],
+            )?;
+            c.execute(
+                "INSERT INTO plan (user_id,day,slug,slugs,portions,updated_at_ms,deleted_at_ms) VALUES
+                   (1,'2026-12-02','salad','salad',1,1,5)",
+                [],
+            )?;
+            c.execute(
+                "INSERT INTO shopping (user_id,name,norm,qty,unit,category,source,done,updated_at,cid) VALUES
+                   (1,'Молоко','молоко',1,'л','Інше','вручну',0,'x','c1'),
+                   (1,'Хліб','хліб',1,'шт','Інше','вручну',0,'x','c2')",
+                [],
+            )?;
+            c.execute("UPDATE shopping SET deleted_at_ms = 5 WHERE cid = 'c2'", [])?;
+            Ok(())
+        })
+        .unwrap();
+
+        let plan = plan_text(&db, 1).unwrap();
+        assert!(plan.contains("2026-12-01 — Борщ, Суп"), "{plan}");
+        assert!(!plan.contains("2026-12-02"), "tombstoned day must not show: {plan}");
+        assert!(!plan.contains("Салат"), "{plan}");
+
+        let shop = shop_text(&db, 1).unwrap();
+        assert!(shop.contains("Молоко"), "{shop}");
+        assert!(!shop.contains("Хліб"), "deleted shopping item must not show: {shop}");
+        assert!(shop.contains("(1)"), "pending count ignores tombstones: {shop}");
+        cleanup(&path);
+    }
+
+    // T-036: two temp download names in the same second are distinct.
+    #[test]
+    fn tg_temp_names_do_not_collide() {
+        let a = tg_temp_name();
+        let b = tg_temp_name();
+        assert_ne!(a, b);
+        assert!(a.starts_with("tg-") && a.ends_with(".jpg"), "{a}");
+        assert!(b.starts_with("tg-") && b.ends_with(".jpg"), "{b}");
+    }
 }

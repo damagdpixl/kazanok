@@ -40,7 +40,7 @@ corrupts the shared `cv2` directory, so pick one). Only verified on Windows here
 ## Response contract (SPEC §4.2)
 
 ```json
-{"ok":true,"store":"BIEDRONKA","nip":"526-104-48-67","date":"2026-11-28","time":"14:32",
+{"ok":true,"store":"BIEDRONKA","nip":"5261044867","date":"2026-11-28","time":"14:32",
  "total":87.43,"qr_raw":null,"engine":"ocr","confidence":0.81,
  "items":[{"name":"MLEKO 2% 1L","qty":1.0,"unit":"pcs","price":3.29,"category":"dairy"}],
  "raw_text":"..."}
@@ -52,7 +52,7 @@ corrupts the shared `cv2` directory, so pick one). Only verified on Windows here
 | missing `image_path` / bad JSON / no image part / empty body | 400 | `{"ok":false,"error":"..."}` |
 | body over 8 MB | 413 | `{"ok":false,"error":"..."}` |
 | unreadable image, missing file, OCR failure | 422 | `{"ok":false,"error":"Type: message"}` |
-| OCR took longer than 10 s | 504 | `{"ok":false,"error":"ocr timeout"}` |
+| OCR took longer than 120 s | 504 | `{"ok":false,"error":"ocr timeout"}` |
 | unknown path | 404 | `{"ok":false,"error":"not found"}` |
 
 `engine`: `qr` (QR decoded, no text), `ocr` (text only), `both`, `none`.
@@ -69,9 +69,9 @@ Status codes are informative; the JSON body is authoritative (`ok:false` + `erro
   0.7 × line height) and joined left→right — `SUMA` + `PLN` + `87,43` becomes one line.
 - **Store**: header keywords, diacritics-insensitive: BIEDRONKA, LIDL, KAUFLAUF→KAUFLAND, AUCHAN,
   CARREFOUR, ŻABKA, ROSS-→ROSSMANN, NETTO, DINO, STOKROTKA, GROSZEK, DELIKATESY.
-- **NIP**: `NIP[: ]*([0-9-]{10,13})`, dashes kept (`526-104-48-67`).
+- **NIP**: digits only (`5261044867`); dashes/spaces are stripped.
 - **Date**: `yyyy-mm-dd` or `dd-mm-yyyy` / `dd.mm.yyyy` / `dd/mm/yyyy`, validated with `datetime.date`.
-  **Time**: first `HH:MM`.
+  **Time**: first valid `HH:MM:SS` (rendered `HH:MM`, minutes/seconds must be < 60), else `HH:MM`.
 - **Total**: largest amount on any line containing `SUMA`, `DO ZAPŁATY` or `RAZEM` (spaces/comma handled).
 - **Items**: money = the last `d,dd` token on the line; unit-price column and `N x` quantity are stripped
   from the name; lines with SUMA/PTU/NIP/KASA/ROZLICZENIE/ZAPŁATA/GOTÓWKA/KARTA/VAT/RABAT/… are skipped;
@@ -86,7 +86,7 @@ Status codes are informative; the JSON body is authoritative (`ok:false` + `erro
   (`ŻÓŁĆ` → `ZOLC`), which is why every keyword match is diacritics-insensitive. Item names may lose
   diacritics.
 - One OCR model instance, serialised behind a lock (ONNX is CPU-bound): concurrent calls queue and can
-  hit the 10 s timeout under load. Move OCR into a process pool only if that ever matters.
+  hit the 120 s timeout under load. Move OCR into a process pool only if that ever matters.
 - Receipt lines whose price sits in a *different* column and vertically offset by more than half a line
   (rare damaged print) end up as separate rows; they are dropped rather than mis-priced.
 - No image pre-processing (deskew, contrast, crop). Photos of crumpled receipts may score below 0.5 —
@@ -100,21 +100,16 @@ Status codes are informative; the JSON body is authoritative (`ok:false` + `erro
 ./.venv/Scripts/python.exe -m pytest tests -v
 ```
 
-They build `tests/fixtures/receipt_synthetic.png` (BIEDRONKA header, NIP, `28-11-2026`, four item lines,
-`SUMA PLN 87,43`) and `receipt_qr.png` (same receipt + zxing-generated QR), run the real zxing/ONNX
-pipelines on them, and exercise the HTTP server on an ephemeral port: `/health`, raw-bytes POST,
-`image_path` POST, garbage image → 422 + server still alive.
+`tests/test_ocr.py` builds `tests/fixtures/receipt_synthetic.png` (BIEDRONKA header, NIP, `28-11-2026`,
+four item lines, `SUMA PLN 87,43`) and `receipt_qr.png` (same receipt + zxing-generated QR), runs the
+real zxing/ONNX pipelines on them, and exercises the HTTP server on an ephemeral port: `/health`,
+raw-bytes POST, `image_path` POST, garbage image → 422 + server still alive.
+`tests/test_regressions.py` and `tests/test_web_static.py` cover parser/server regressions and
+structural checks on `web/index.html`.
 
-Last run on this host (Python 3.14.10, from the repo root):
+Last run on this host (Python 3.14, from `ocr/`):
 
 ```
-platform win32 -- Python 3.14.10, pytest-9.2.0, pluggy-1.7.0
-ocr/tests/test_ocr.py::test_health PASSED                                [ 14%]
-ocr/tests/test_ocr.py::test_synthetic_receipt PASSED                     [ 28%]
-ocr/tests/test_ocr.py::test_qr_bearing_image PASSED                      [ 42%]
-ocr/tests/test_ocr.py::test_qr_only_image_does_not_invent_items PASSED   [ 57%]
-ocr/tests/test_ocr.py::test_http_raw_bytes PASSED                        [ 71%]
-ocr/tests/test_ocr.py::test_http_image_path PASSED                       [ 85%]
-ocr/tests/test_ocr.py::test_unreadable_image_does_not_crash PASSED       [100%]
-7 passed in 6.68s
+./.venv/Scripts/python.exe -m pytest tests -q
+40 passed
 ```

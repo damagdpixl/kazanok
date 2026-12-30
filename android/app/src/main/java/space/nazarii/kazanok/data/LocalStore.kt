@@ -4,10 +4,20 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import org.json.JSONObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.Files
@@ -22,11 +32,18 @@ data class Account(val email: String, val token: String, val id: Long = 0)
  * leaves either the previous document or the new one — never a truncated one.
  * The token is not here: it lives encrypted in [TokenStore].
  */
-class LocalStore(context: Context) {
+class LocalStore private constructor(file: File) {
 
-    private val file = File(context.filesDir, "user.json")
+    constructor(context: Context) : this(File(context.filesDir, "user.json"))
+
+    private val file = file
     private val lock = Any()
-    private var cache: JSONObject? = null
+    private var cache: Map<String, JsonElement>? = null
+
+    companion object {
+        /** A store in an arbitrary directory, for JVM tests away from Android's Context. */
+        fun forDir(dir: File): LocalStore = LocalStore(File(dir, "user.json"))
+    }
 
     /** Bumped on every write; screens re-read the plain getters off this. */
     var rev by mutableIntStateOf(0)
@@ -35,7 +52,7 @@ class LocalStore(context: Context) {
     val dir: File get() = file.parentFile!!
 
     /** "auto", "light" or "dark"; unknown values fall back to auto. */
-    fun theme(): String = read().optString("theme", "auto")
+    fun theme(): String = read()["theme"]?.jsonPrimitive?.contentOrNull ?: "auto"
 
     fun setTheme(mode: String) = put("theme", mode)
 
@@ -50,20 +67,36 @@ class LocalStore(context: Context) {
     fun setOps(ops: List<Op>) = put("ops", ops)
 
     /** Server revision the client has already consumed; 0 means "never synced". */
-    fun lastRev(): Long = read().optLong("lastRev", 0L)
+    fun lastRev(): Long = read()["lastRev"]?.jsonPrimitive?.longOrNull ?: 0L
     fun setLastRev(rev: Long) = put("lastRev", rev)
 
+    /** Wall-clock time of the last successful drain; 0 means "never synced". */
+    fun lastSyncAt(): Long = read()["lastSyncAt"]?.jsonPrimitive?.longOrNull ?: 0L
+    fun setLastSyncAt(ms: Long) = put("lastSyncAt", ms)
+
     /** Account the local document belongs to; a different id means the document must be wiped. */
-    fun accountId(): Long = read().optLong("accountId", 0L)
+    fun accountId(): Long = read()["accountId"]?.jsonPrimitive?.longOrNull ?: 0L
     fun setAccountId(id: Long) = put("accountId", id)
 
     /**
-     * Appends an op, dropping any queued op for the same entity+key and keeping the older
-     * [Op.baseRev]: a second tap on one row must not queue a batch the server rejects piecemeal.
+     * Appends an op. A shopping row is one value, so a queued op for the same entity+key is
+     * replaced. Plan ops are per dish (the server appends one slug per op), so two different
+     * dishes added to one day offline must both stay queued; only the same dish action is
+     * collapsed, and the older [Op.baseRev] survives so the batch is never rejected piecemeal.
      */
     fun enqueue(op: Op) {
-        val kept = ops().filterNot { it.entity == op.entity && it.key == op.key }
-        setOps(kept + op)
+        val current = ops()
+        if (op.entity != "plan") {
+            setOps(current.filterNot { it.entity == op.entity && it.key == op.key } + op)
+            return
+        }
+        val slug = op.payload.slug()
+        val sameAction = current.filter {
+            it.entity == "plan" && it.key == op.key &&
+                it.deleted == op.deleted && it.payload.slug() == slug
+        }
+        val baseRev = sameAction.minOfOrNull { it.baseRev } ?: op.baseRev
+        setOps(current.filterNot { it in sameAction } + op.copy(baseRev = baseRev))
     }
 
     fun dropOp(opId: String) = setOps(ops().filterNot { it.opId == opId })
@@ -72,11 +105,24 @@ class LocalStore(context: Context) {
      * Applies the server's row and drops the op in **one** document write: a process kill between
      * the two would leave the op queued and repeat the same conflict toast on every drain.
      */
-    fun commitServer(opId: String, plan: List<Planned>, shopping: List<ShopRow>) = update { doc ->
-        doc.put("plan", StoreJson.encodeToString(plan))
-        doc.put("shopping", StoreJson.encodeToString(shopping))
-        val ops = StoreJson.decodeFromString<List<Op>>(doc.optString("ops", "[]"))
-        doc.put("ops", StoreJson.encodeToString(ops.filterNot { it.opId == opId }))
+    fun commitServer(
+        opId: String,
+        plan: List<Planned>,
+        shopping: List<ShopRow>,
+        rebaseEntity: String? = null,
+        rebaseKey: String? = null,
+        rebaseRev: Long = 0L,
+    ) = update { doc ->
+        doc["plan"] = StoreJson.encodeToJsonElement(plan)
+        doc["shopping"] = StoreJson.encodeToJsonElement(shopping)
+        val ops = decodeOps(doc["ops"]).filterNot { it.opId == opId }.map { op ->
+            // Another op for the same row is still queued: it was written against the pre-result
+            // revision, so give it the revision the server just returned.
+            if (rebaseEntity != null && op.entity == rebaseEntity && op.key == rebaseKey) {
+                op.copy(baseRev = maxOf(op.baseRev, rebaseRev))
+            } else op
+        }
+        doc["ops"] = StoreJson.encodeToJsonElement(ops)
     }
 
     /** Names of the overwritten rows kept on disk, newest first (1.2 P7, J38b). */
@@ -98,19 +144,16 @@ class LocalStore(context: Context) {
      * user and must not be pushed into the new one. Theme and language are device settings and stay.
      */
     fun wipeAccount() = update { doc ->
-        val keys = mutableListOf<String>()
-        val it = doc.keys()
-        while (it.hasNext()) keys.add(it.next())
-        keys.forEach { key ->
-            if (key != "theme" && key != "lang") doc.remove(key)
-        }
+        doc.keys.filter { it != "theme" && it != "lang" }.forEach { doc.remove(it) }
     }
 
     fun receipts(month: String): List<Receipt> = get("receipts:$month", emptyList())
     fun setReceipts(month: String, rows: List<Receipt>) = put("receipts:$month", rows)
 
-    fun stats(month: String): MonthStats? =
-        runCatching { StoreJson.decodeFromString<MonthStats>(read().optString("stats:$month")) }.getOrNull()
+    fun stats(month: String): MonthStats? {
+        val text = elementText(read()["stats:$month"]) ?: return null
+        return runCatching { StoreJson.decodeFromString<MonthStats>(text) }.getOrNull()
+    }
 
     fun setStats(month: String, stats: MonthStats) = put("stats:$month", stats)
 
@@ -119,37 +162,62 @@ class LocalStore(context: Context) {
 
     /** 1.0.0 kept the token in this document; move it to the Keystore once. */
     fun takeLegacyAccount(): Account? {
-        val raw = synchronized(lock) { read().optJSONObject("account") } ?: return null
-        val account = Account(raw.optString("email"), raw.optString("token")).takeIf { it.token.isNotBlank() }
+        val raw = synchronized(lock) { read()["account"] as? JsonObject } ?: return null
+        val email = raw["email"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val token = raw["token"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val account = Account(email, token).takeIf { it.token.isNotBlank() }
         update { it.remove("account") }
         return account
     }
 
-    private inline fun <reified T> get(key: String, fallback: T): T =
-        runCatching { StoreJson.decodeFromString<T>(read().optString(key)) }.getOrDefault(fallback)
-
-    private inline fun <reified T> put(key: String, value: T) =
-        put(key, StoreJson.encodeToString(value))
-
-    /** Numbers must stay JSON numbers: the reified overload would store them as strings. */
-    private fun put(key: String, value: Number) = update { it.put(key, value) }
-
-    private fun put(key: String, value: String?) = update {
-        if (value == null) it.remove(key) else it.put(key, value)
+    private inline fun <reified T> get(key: String, fallback: T): T {
+        val text = elementText(read()[key]) ?: return fallback
+        return runCatching { StoreJson.decodeFromString<T>(text) }.getOrDefault(fallback)
     }
 
-    private fun read(): JSONObject = synchronized(lock) {
-        cache ?: runCatching { JSONObject(file.readText()) }
-            .getOrElse { JSONObject() }
+    private inline fun <reified T> put(key: String, value: T) =
+        update { doc -> doc[key] = StoreJson.encodeToJsonElement(value) }
+
+    /** Lists/objects are JSON elements; a 1.2.5 document stored the same value as a JSON string. */
+    private fun elementText(element: JsonElement?): String? = when {
+        element == null -> null
+        element is JsonPrimitive && element.isString -> element.content
+        else -> element.toString()
+    }
+
+    private fun decodeOps(element: JsonElement?): List<Op> {
+        if (element == null) return emptyList()
+        return runCatching {
+            if (element is JsonPrimitive && element.isString) {
+                StoreJson.decodeFromString<List<Op>>(element.content)
+            } else {
+                StoreJson.decodeFromJsonElement(ListSerializer(Op.serializer()), element)
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun JsonObject.slug(): String = this["slug"]?.jsonPrimitive?.contentOrNull.orEmpty()
+
+    /** Numbers must stay JSON numbers: the reified overload would store them as strings. */
+    private fun put(key: String, value: Number) = update { it[key] = JsonPrimitive(value) }
+
+    private fun put(key: String, value: String?) = update { doc ->
+        if (value == null) doc.remove(key) else doc[key] = JsonPrimitive(value)
+    }
+
+    private fun read(): Map<String, JsonElement> = synchronized(lock) {
+        cache ?: runCatching { StoreJson.parseToJsonElement(file.readText()).jsonObject }
+            .getOrElse { JsonObject(emptyMap()) }
             .also { cache = it }
     }
 
-    private fun update(block: (JSONObject) -> Unit) = synchronized(lock) {
-        val next = JSONObject(read().toString())
+    private fun update(block: (MutableMap<String, JsonElement>) -> Unit) = synchronized(lock) {
+        val next = read().toMutableMap()
         block(next)
+        val frozen = JsonObject(next.toMap())
         val tmp = File(file.parentFile, "${file.name}.tmp")
         FileOutputStream(tmp).use { out ->
-            out.write(next.toString().toByteArray())
+            out.write(frozen.toString().toByteArray())
             out.fd.sync()
         }
         // shortcut: the directory itself is not fsynced (java.io cannot), so a power cut may drop the
@@ -160,7 +228,7 @@ class LocalStore(context: Context) {
             StandardCopyOption.REPLACE_EXISTING,
             StandardCopyOption.ATOMIC_MOVE,
         )
-        cache = next
+        cache = frozen
         rev++
     }
 }

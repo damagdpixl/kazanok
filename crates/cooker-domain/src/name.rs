@@ -80,6 +80,8 @@ const MEASURES: &[&str] = &[
     "пачка",
     "ложка",
     "ложки",
+    "ст",
+    "ч",
     "склянка",
     "дрібка",
     "щіпка",
@@ -102,14 +104,53 @@ pub fn normalize_name(s: &str) -> String {
             }
         }
     }
-    let mut out = String::with_capacity(flat.len());
-    for token in flat.split_whitespace().filter(|t| !is_noise(t)) {
-        if !out.is_empty() {
-            out.push(' ');
+    let tokens: Vec<&str> = flat
+        .split_whitespace()
+        .filter(|t| !is_noise(t))
+        .collect();
+    let mut words: Vec<&str> = Vec::with_capacity(tokens.len());
+    let mut i = 0;
+    while i < tokens.len() {
+        if let Some((pl, len)) = multiword_alias(&tokens[i..]) {
+            words.push(pl);
+            i += len;
+        } else {
+            words.push(canonical(tokens[i]));
+            i += 1;
         }
-        out.push_str(canonical(token));
     }
-    out
+    // Cream cheese ("крем-сир") is a dairy product, not cosmetic cream + cheese. Collapse
+    // whole token pairs only, so "krem serowy" / "ser kremowy" are not corrupted.
+    let mut out: Vec<&str> = Vec::with_capacity(words.len());
+    let mut i = 0;
+    while i < words.len() {
+        if i + 1 < words.len()
+            && ((words[i] == "krem" && words[i + 1] == "ser")
+                || (words[i] == "ser" && words[i + 1] == "krem"))
+        {
+            out.push("ser");
+            i += 2;
+        } else {
+            out.push(words[i]);
+            i += 1;
+        }
+    }
+    out.join(" ")
+}
+
+/// Longest multiword Ukrainian alias at the start of `tokens`; returns (Polish key, word count).
+fn multiword_alias(tokens: &[&str]) -> Option<(&'static str, usize)> {
+    UA_TO_PL
+        .iter()
+        .filter_map(|&(ua, pl)| {
+            let words: Vec<&str> = ua.split_whitespace().collect();
+            if words.len() > 1 && tokens.starts_with(&words) {
+                Some((pl, words.len()))
+            } else {
+                None
+            }
+        })
+        .max_by_key(|&(_, len)| len)
 }
 
 /// "500", "1l", "2szt", "0 5kg" and bare units say how much, not what.
@@ -176,8 +217,11 @@ pub(crate) fn dice(a: &[&str], b: &[&str]) -> f32 {
 /// Only stripped when at least four characters remain, so "вода" is never cut to "вод".
 const OBLIQUE: &[&str] = &[
     "ями", "ами", "ях", "ах", "ach", "ami", "ów", "om", "em", "ов", "ев", "ів", "ям", "ам", "у",
-    "ю", "е", "и", "і",
+    "ю", "и", "і",
 ];
+
+/// Nominative/plural/adjective forms that end in `у`/`и` but must stay as written.
+const KEEP: &[&str] = &["сметана", "сметани", "сметану", "сметані", "сметаною"];
 
 /// A display form that reads like a nominative: the raw name with one oblique ending removed.
 /// The note keeps the raw text; this is only for the shopping list and for merging.
@@ -202,9 +246,21 @@ fn doubled(stem: &str) -> bool {
 
 fn strip_one(token: &str) -> String {
     let lower = token.to_lowercase();
+    if KEEP.contains(&lower.as_str()) {
+        return token.to_string();
+    }
     for end in OBLIQUE {
         if let Some(stem) = lower.strip_suffix(end) {
             if stem.chars().count() >= 4 && token.len() >= stem.len() && !doubled(stem) {
+                // Nominative plurals in -ки/-ці/-ги/-хи/-жі/-чі/-ші/-щі are not oblique cases.
+                if matches!(*end, "и" | "і")
+                    && stem
+                        .chars()
+                        .last()
+                        .is_some_and(|c| "кцгхжчшщ".contains(c))
+                {
+                    continue;
+                }
                 return token[..stem.len()].to_string();
             }
         }
@@ -229,5 +285,28 @@ mod tests {
     fn canonical_name_keeps_the_raw_token_when_nothing_is_stripped() {
         assert_eq!(canonical_name("панчетти"), "панчетти");
         assert_eq!(canonical_name("  сі instanceName  "), "сі instanceName");
+    }
+
+    #[test]
+    fn canonical_name_keeps_nominative_plurals_and_adjectives() {
+        assert_eq!(canonical_name("куряче філе"), "куряче філе");
+        assert_eq!(canonical_name("сосиски"), "сосиски");
+        assert_eq!(canonical_name("огірки"), "огірки");
+        assert_eq!(canonical_name("вершкове масло"), "вершкове масло");
+        assert_eq!(canonical_name("сметани 18%"), "сметани 18%");
+        // real oblique genitive still normalises
+        assert_eq!(canonical_name("часнику"), "часник");
+    }
+
+    #[test]
+    fn normalize_name_drops_ukrainian_spoon_abbreviations() {
+        assert_eq!(normalize_name("2 ст. л. олії"), "олії");
+        assert_eq!(normalize_name("1 ч. л. солі"), "солі");
+        assert_eq!(normalize_name("2–3 ст. л. на смаження"), "на смаження");
+        // Polish forms still normalise
+        assert_eq!(normalize_name("2 łyżki mąki"), "maki");
+        // token-boundary safe cream-cheese collapse
+        assert_eq!(normalize_name("krem serowy"), "krem serowy");
+        assert_eq!(normalize_name("ser kremowy"), "ser kremowy");
     }
 }

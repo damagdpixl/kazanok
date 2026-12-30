@@ -4,6 +4,7 @@ Everything runs locally: zxing-cpp decodes the QR, rapidocr-onnxruntime ships it
 ONNX models inside the wheel, so no network call happens at runtime.
 """
 
+import html as _html
 import io
 import json
 import os
@@ -28,7 +29,8 @@ MAX_BYTES = 8 * 1024 * 1024
 # A phone photo of a receipt is 1080×5000+; the OCR only needs enough pixels to read print.
 # Measured on the homelab (2-core-class CPU): 2400 px = 54 s, 1600 px = 31 s for the same receipt.
 MAX_SIDE = int(os.environ.get("OCR_MAX_SIDE", "1600"))
-MONEY = re.compile(r"\d{1,5}[.,]\d{2}(?!\d)")
+# Polish amounts >= 1000 zł print with a space (or NBSP) thousands separator: `1 234,56`.
+MONEY = re.compile(r"\d{1,3}(?:[ \u00a0]\d{3})+[.,]\d{2}(?!\d)|\d{1,5}[.,]\d{2}(?!\d)")
 _engine = None
 _engine_lock = threading.Lock()
 
@@ -142,14 +144,18 @@ def norm(s):
 
 
 def _money(tok):
-    return float(tok.replace(",", "."))
+    return float(tok.replace(",", ".").replace(" ", "").replace("\u00a0", ""))
 
 
-SKIP = ("SUMA", "PTU", "NIP", "KASA", "ROZLICZENIE", "ZAPLAT", "RESZTA", "GOTOWKA", "KARTA",
-        "PODATEK", "PARAGON", "FISKAL", "SPRZEDAZ", "DZIEKUJE", "VAT", "RABAT", "PODSUMOWANIE", "BILANS",
-        "OPUSTY", "UDZIELONO", "W TYM", "PROMOC", "NUMER", "DATA ", "CENA", "WARTOSC", "NAZWA",
+# Whole tokens/phrases: matched on non-alphanumeric boundaries so `KARTACZE` is not `KARTA`.
+SKIP = ("SUMA", "PTU", "NIP", "KASA", "ROZLICZENIE", "RESZTA", "GOTOWKA", "KARTA",
+        "PODATEK", "PARAGON", "SPRZEDAZ", "DZIEKUJE", "VAT", "RABAT", "PODSUMOWANIE", "BILANS",
+        "OPUSTY", "UDZIELONO", "W TYM", "NUMER", "CENA", "WARTOSC", "NAZWA",
         "NON-FISCAL", "TAXED SALE", "TOTAL", "SAVED", "YOUR SAVINGS", "CHANGE", "TRANSACTION",
-        "CASH REGISTER", "THANK YOU", "STORE ", "UL.", "JERONIMO")
+        "CASH REGISTER", "THANK YOU", "UL.", "JERONIMO")
+# Tokens designed as prefix/stem matches (`DATA 28/11...`, `STORE 123`, `ZAPŁATA`, `FISKALNY`).
+SKIP_PREFIX = ("DATA ", "STORE ", "ZAPLAT", "FISKAL", "PROMOC")
+_SKIP_RE = re.compile(r"(?<![A-Z0-9])(?:" + "|".join(re.escape(k) for k in SKIP) + r")(?![A-Z0-9])")
 
 # A discount line belongs to the product above it; the bare number below it is the net price.
 DISC_LINE = re.compile(r"^(?:DISCOUNT|OPUST|RABAT)\s*-?\s*(\d{1,3}[.,]\s?\d{1,2})")
@@ -159,7 +165,7 @@ QTY_X = re.compile(r"(\d{1,4}(?:[.,]\d{1,3})?)\s*[x×*]")
 
 
 def _money_loose(tok):
-    return float(tok.replace(",", ".").replace(" ", ""))
+    return float(tok.replace(",", ".").replace(" ", "").replace("\u00a0", ""))
 
 
 def _unit_and_qty(qty, line_total):
@@ -216,7 +222,7 @@ def parse_items(lines):
             _flush(pending, items)
             pending = None
             continue
-        if any(k in up for k in SKIP):
+        if any(k in up for k in SKIP_PREFIX) or _SKIP_RE.search(up):
             continue
         hits = list(MONEY.finditer(line))
         if not hits:
@@ -239,7 +245,7 @@ def parse_items(lines):
 
 
 TOTAL_KEYS = ("SUMA", "DO ZAPLATY", "RAZEM")
-TOTAL_EXACT = re.compile(r"^TOTAL\s+(\d{1,5}[.,]\d{2})$")
+TOTAL_EXACT = re.compile(r"^TOTAL\s+(\d{1,3}(?:[ \u00a0]\d{3})*[.,]\d{2})$")
 
 
 def parse_total(lines):
@@ -308,10 +314,11 @@ def parse_date(text):
 
 def parse_time(text):
     # 'Data 28/11/202618:23:53' — the date digits glue to the clock, so a plain \b regex lands on
-    # the '23:53' tail. Prefer a full HH:MM:SS stamp.
-    m = re.search(r"(\d{1,2}):(\d{2}):(\d{2})", text)
-    if m and int(m.group(1)) < 24:
-        return f"{int(m.group(1)):02d}:{m.group(2)}"
+    # the '23:53' tail. Prefer a full HH:MM:SS stamp, validating every field (OCR can misread).
+    for m in re.finditer(r"(\d{1,2}):(\d{2}):(\d{2})", text):
+        h, mi, s = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        if h < 24 and mi < 60 and s < 60:
+            return f"{h:02d}:{mi:02d}"
     m = re.search(r"\b([01]?\d|2[0-3]):([0-5]\d)\b", text)
     return f"{int(m.group(1)):02d}:{m.group(2)}" if m else None
 
@@ -390,16 +397,19 @@ def analyze_image(raw):
 # --- e-paragon JSON / fiscal PDF ---------------------------------------------
 
 def _grosze(v):
-    """The e-paragon keeps money in grosze (integers)."""
+    """The e-paragon keeps money in grosze (integers); missing/None stays None (never invented)."""
     try:
         return round(float(v) / 100.0, 2)
     except (TypeError, ValueError):
-        return 0.0
+        return None
 
 
-def _html_text(html):
-    s = re.sub(r"<[^>]+>", " ", html or "")
-    return re.sub(r"\s+", " ", s.replace("&nbsp;", " ").replace("&quot;", '"')).strip()
+def _html_text(value):
+    if isinstance(value, (list, tuple)):
+        value = " ".join("" if v is None else str(v) for v in value)
+    s = re.sub(r"<[^>]+>", " ", value or "")
+    s = _html.unescape(s).replace("\u00a0", " ")
+    return re.sub(r"\s+", " ", s).strip()
 
 
 def analyze_eparagon(raw):
@@ -415,18 +425,20 @@ def analyze_eparagon(raw):
             qty = _money_loose(str(s.get("quantity") or "1"))
             if s.get("isStorno"):
                 qty = -qty
-            items.append({"name": name, "qty": qty, "unit": "pcs", "_line": _grosze(s.get("total")),
+            items.append({"name": name, "qty": qty, "unit": "pcs", "_line": _grosze(s.get("total")) or 0.0,
                           "_disc": 0.0, "price": 0.0, "category": categorize(name)})
             last = len(items) - 1
         elif "discountLine" in node and last is not None:
             d = node["discountLine"] or {}
             if d.get("isDiscount", True):
-                items[last]["_disc"] += _grosze(d.get("value"))
+                disc_val = _grosze(d.get("value"))
+                if disc_val:
+                    items[last]["_disc"] += disc_val
         elif "pack" in node:
             p = node["pack"] or {}
             name = (p.get("name") or "Opakowanie").strip()
             qty = _money_loose(str(p.get("quantity") or "1"))
-            items.append({"name": name, "qty": qty, "unit": "pcs", "_line": _grosze(p.get("total")),
+            items.append({"name": name, "qty": qty, "unit": "pcs", "_line": _grosze(p.get("total")) or 0.0,
                           "_disc": 0.0, "price": 0.0, "category": categorize(name)})
             last = None
 
@@ -438,7 +450,13 @@ def analyze_eparagon(raw):
     for node in body:
         s = node.get("sumInCurrency")
         if s:
-            total = _grosze(s.get("totalWithPacks") or s.get("fiscalTotal"))
+            raw_total = s.get("totalWithPacks")
+            if raw_total is None:
+                raw_total = s.get("fiscalTotal")
+            if raw_total is not None:
+                got = _grosze(raw_total)
+                if got is not None:
+                    total = got
 
     header_text = ""
     nip = None
@@ -473,8 +491,11 @@ def analyze_eparagon(raw):
             pass
 
     name_line = next((li for li in header_text.split("  ") if li.strip()), header_text.strip())
-    text = "\n".join([name_line] + [f"{i['name']} {i['qty']:g} x {i['price']:.2f}" for i in items] +
-                     [f"TOTAL {total:.2f}"] if total is not None else [name_line])
+    text = "\n".join([name_line] +
+                     [f"{i['name']} {i['qty']:g} x {i['price']:.2f}" for i in items] +
+                     ([f"TOTAL {total:.2f}"] if total is not None else []))
+    # Same honest-evidence rule as analyze_image: nothing parsed → 0, no total → weak confidence.
+    confidence = 0.0 if not items else 0.45 if total is None else 1.0
     return {
         "ok": True,
         "store": parse_store(header_text),
@@ -484,7 +505,7 @@ def analyze_eparagon(raw):
         "total": total,
         "qr_raw": None,
         "engine": "eparagon",
-        "confidence": 1.0,
+        "confidence": confidence,
         "items": items,
         "raw_text": text,
     }

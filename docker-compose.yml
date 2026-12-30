@@ -29,7 +29,7 @@ services:
       - ./data:/data
       - cooker-db:/db
       - type: bind
-        source: C:/Users/Admin/Documents/Obsidian/Default/00 Cooking
+        source: C:/Users/Admin/Documents/Obsidian/Default/40 Cooking
         target: /vault
         read_only: false
     depends_on:

@@ -44,6 +44,8 @@ import space.nazarii.kazanok.data.Session
 import space.nazarii.kazanok.data.ShopRow
 import space.nazarii.kazanok.data.StoreJson
 import space.nazarii.kazanok.data.Sync
+import space.nazarii.kazanok.data.applySnapshot
+import space.nazarii.kazanok.data.snapshotPayload
 import space.nazarii.kazanok.data.ThemeMode
 import android.widget.Toast
 import space.nazarii.kazanok.ui.components.BtnKind
@@ -53,6 +55,7 @@ import space.nazarii.kazanok.ui.components.PaperCard
 import space.nazarii.kazanok.ui.components.PaperInput
 import space.nazarii.kazanok.ui.components.Segmented
 import space.nazarii.kazanok.ui.components.tabBarRoom
+import space.nazarii.kazanok.ui.syncStamp
 import space.nazarii.kazanok.ui.theme.Paper
 import java.util.Locale
 
@@ -251,10 +254,11 @@ fun MoreScreen(
             )
             Spacer(Modifier.height(14.dp))
             Text(
-                text = syncNote ?: stringResource(
-                    if (store.lastRev() == 0L) R.string.sync_never else R.string.sync_last,
-                    store.lastRev(),
-                ),
+                text = syncNote ?: run {
+                    val at = store.lastSyncAt()
+                    if (at == 0L) stringResource(R.string.sync_never)
+                    else stringResource(R.string.sync_last, syncStamp(at))
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = Paper.Ink,
             )
@@ -339,7 +343,8 @@ fun MoreScreen(
                         backupBusy = true
                         backupNote = null
                         scope.launch {
-                            runCatching { withContext(Dispatchers.IO) { Api.snapshot(token) } }
+                            val payload = snapshotPayload(store.plan(), store.shopping())
+                            runCatching { withContext(Dispatchers.IO) { Api.snapshot(token, payload) } }
                                 .onSuccess { body ->
                                     val at = runCatching { JSONObject(body).optString("created_at") }
                                         .getOrDefault("")
@@ -437,16 +442,7 @@ fun MoreScreen(
  * happened; an unknown shape is reported instead of silently wiping the local store.
  */
 private fun restore(store: LocalStore, body: String, context: android.content.Context): String = runCatching {
-    val doc = JSONObject(body)
-    var applied = 0
-    doc.optJSONArray("plan")?.let { array ->
-        store.setPlan(StoreJson.decodeFromString<List<Planned>>(array.toString()))
-        applied += array.length()
-    }
-    doc.optJSONArray("shopping")?.let { array ->
-        store.setShopping(StoreJson.decodeFromString<List<ShopRow>>(array.toString()))
-        applied += array.length()
-    }
+    val applied = applySnapshot(store, body)
     if (applied == 0) {
         context.getString(R.string.settings_restore_unknown, body.length)
     } else {

@@ -36,10 +36,10 @@
     <string name="today_empty_title">На сегодня ничего не запланировано</string>
     <string name="today_empty_line">Добавьте блюдо в разделе «План» — здесь появятся фото и рецепт.</string>
     <plurals name="today_portions">
-        <item quantity="one">%d порция</item>
-        <item quantity="few">%d порции</item>
-        <item quantity="many">%d порций</item>
-        <item quantity="other">%d порции</item>
+        <item quantity="one">%1$s порция</item>
+        <item quantity="few">%1$s порции</item>
+        <item quantity="many">%1$s порций</item>
+        <item quantity="other">%1$s порции</item>
     </plurals>
     <string name="today_add">Добавить блюдо</string>
     <string name="today_receipts_title">Чеки и траты</string>
@@ -50,7 +50,7 @@
 
     <string name="plan_eyebrow">План</string>
     <string name="plan_title">Неделя</string>
-    <string name="plan_sub">Семь дней, одно блюдо в день. Хранится офлайн.</string>
+    <string name="plan_sub">Семь дней, несколько блюд в день. Хранится офлайн.</string>
     <string name="plan_add">Добавить блюдо</string>
     <string name="plan_pick">Выберите блюдо</string>
     <string name="plan_remove">Убрать блюдо</string>
@@ -141,4 +141,19 @@
     <string name="account_signed_in">Вы вошли как %1$s</string>
     <string name="account_missing">Введите email и пароль</string>
     <string name="account_error">Не удалось войти: %1$s</string>
+    <string name="sync_title">Синхронизация</string>
+    <string name="sync_note">Планы, список покупок и чеки хранятся на сервере. Правки сначала попадают на телефон, а затем отправляются.</string>
+    <string name="sync_last">Последняя синхронизация: %1$s</string>
+    <string name="sync_never">Ещё не синхронизировано</string>
+    <string name="sync_now">Синхронизировать</string>
+    <string name="sync_ok">Синхронизировано</string>
+    <string name="sync_failed">Ошибка синхронизации: %1$s</string>
+    <string name="sync_conflict">Запись обновлена с другого устройства: %1$s</string>
+    <string name="shopping_no_plan">Нет плана — добавь блюдо на день</string>
+    <string name="portions_decrease">Меньше порций</string>
+    <string name="portions_increase">Больше порций</string>
+    <string name="conflicts_title">Конфликты синхронизации</string>
+    <string name="conflicts_note">Локальные версии, перезаписанные сервером. Последние 5.</string>
+    <string name="conflicts_empty">Конфликтов нет</string>
+    <string name="plan_duplicate">Это блюдо уже есть на этот день</string>
 </resources>

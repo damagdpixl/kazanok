@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.2.5 — 2026-12-17
+
+- Sync: slug-less/empty plan delete now tombstones the whole day (KI-1); `plan_del` clears the day (K-V12).
+
+## 1.2.4 — 2026-12-16
+
+- Generate shopping only for upcoming plan days, not the whole history.
+
+## 1.2.3 — 2026-12-15
+
+- No-plan message on generate; day card shows first dish +N.
+
+## 1.2.2 — 2026-12-11
+
+- Fresh install pulls plan; plan pushes keep all slugs; portions stepper.
+
+## 1.2.1 — 2026-12-09
+
+- Plan/Today sync fixes; vault shipped via tar-over-ssh in the deploy script.
+
 ## 1.2.0 — 2026-12-07
 
 - Several dishes per day: `plan.slugs`, one row per day, no deduplication, warning only (F23b/F24c/F25a).

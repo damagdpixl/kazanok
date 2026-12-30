@@ -31,6 +31,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -44,6 +46,7 @@ import space.nazarii.kazanok.data.ShopRow
 import space.nazarii.kazanok.data.Session
 import space.nazarii.kazanok.data.StoreJson
 import space.nazarii.kazanok.data.Sync
+import space.nazarii.kazanok.data.shopRowKey
 import space.nazarii.kazanok.data.uuid7
 import space.nazarii.kazanok.ui.components.BtnKind
 import space.nazarii.kazanok.ui.components.BtnSize
@@ -190,7 +193,7 @@ fun ShoppingScreen(store: LocalStore) {
                                 busy = false
                                 return@launch
                             }
-                            runCatching { Api.shoppingGenerate(t, dates) }
+                            runCatching { withContext(Dispatchers.IO) { Api.shoppingGenerate(t, dates) } }
                                 .onSuccess { body ->
                                     // The server diffs by cid, so queued ops stay valid: never
                                     // clear the queue here, it would drop the user's own edits.
@@ -220,7 +223,7 @@ fun ShoppingScreen(store: LocalStore) {
                 )
             }
         }
-        items(rows, key = { it.name.lowercase() + it.id }) { row ->
+        items(rows, key = { shopRowKey(it) }) { row ->
             PaperCard(onClick = { edit = row }, padding = 10.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     PaperCheck(checked = row.done) { done -> update(row, row.copy(done = done)) }

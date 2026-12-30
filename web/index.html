@@ -2109,6 +2109,12 @@ async function ensureAuth(tries) {
   const tg = window.Telegram && window.Telegram.WebApp;
   const initData = (tg && tg.initData) || '';
   const devKey = new URLSearchParams(location.search).get('key') || '';
+  // Strip the dev secret from the address bar/history up front — even if the exchange fails.
+  if (devKey) {
+    const u = new URL(location.href);
+    u.searchParams.delete('key');
+    history.replaceState(null, '', u.pathname + u.search + u.hash);
+  }
   if (!initData && !devKey) {
     if (tg && tries < 12) {                      // up to ~3 s
       await new Promise(r => setTimeout(r, 250));
@@ -2125,11 +2131,6 @@ async function ensureAuth(tries) {
     if (!res.ok) return false;
     const j = await res.json();
     if (j.token) localStorage.setItem('cooker_token', j.token);
-    if (devKey) {
-      const u = new URL(location.href);
-      u.searchParams.delete('key');
-      history.replaceState(null, '', u.pathname + u.search + u.hash);
-    }
     return true;
   } catch (e) {
     return false;
@@ -2586,18 +2587,23 @@ async function renderRecipe(slug) {
   cta.onclick = async () => {
     cta.disabled = true;
     cta.textContent = 'Додаю…';
-    const items = r.ingredients.map(ing => ({
-      name: ing.name,
-      qty: ing.qty == null ? null : round2(ing.qty * factor),
-      unit: ing.unit,
-      category: ing.category || 'Інше',
-      source: 'рецепт'
-    }));
-    state.shopping = await api('/api/shopping', { method: 'POST', body: { items } });
-    tap('medium');
-    toast('Додано ' + items.length + ' ' + pl(items.length, ['інгредієнт', 'інгредієнти', 'інгредієнтів']) + ' у покупки');
-    cta.disabled = false;
-    cta.textContent = 'Додати в список покупок';
+    try {
+      const items = r.ingredients.map(ing => ({
+        name: ing.name,
+        qty: ing.qty == null ? null : round2(ing.qty * factor),
+        unit: ing.unit,
+        category: ing.category || 'Інше',
+        source: 'рецепт'
+      }));
+      state.shopping = await api('/api/shopping', { method: 'POST', body: { items } });
+      tap('medium');
+      toast('Додано ' + items.length + ' ' + pl(items.length, ['інгредієнт', 'інгредієнти', 'інгредієнтів']) + ' у покупки');
+    } catch (e) {
+      toast('Не вдалося додати в покупки');
+    } finally {
+      cta.disabled = false;
+      cta.textContent = 'Додати в список покупок';
+    }
   };
   wrap.append(h('div', { class: 'cta' }, cta));
   return wrap;
@@ -2621,10 +2627,16 @@ function openPicker(date, closeRef) {
         h('div', {}, h('b', {}, r.title), h('span', {}, r.time_text + ' · ' + r.servings + ' ' + pl(r.servings, ['порція', 'порції', 'порцій']))));
       b.onclick = async () => {
         b.disabled = true;
-        state.plan = await api('/api/plan', { method: 'POST', body: { date: iso(date), slug: r.slug } });
-        tap('light');
-        close();
-        render();
+        try {
+          state.plan = await api('/api/plan', { method: 'POST', body: { date: iso(date), slug: r.slug } });
+          tap('light');
+          close();
+          render();
+        } catch (e) {
+          toast('Не вдалося додати страву');
+        } finally {
+          b.disabled = false;
+        }
       };
       return b;
     }));
@@ -2685,10 +2697,17 @@ function shoppingRow(it) {
   check.onclick = async () => {
     check.disabled = true;
     MOTION.tap = { id: it.id, kind: done ? 'uncheck' : 'check' };
-    const upd = await api('/api/shopping/' + it.id, { method: 'PATCH', body: { done: !done } });
-    Object.assign(it, upd && upd.id ? upd : { done: !done });
-    tap('light');
-    render();
+    try {
+      const upd = await api('/api/shopping/' + it.id, { method: 'PATCH', body: { done: !done } });
+      Object.assign(it, upd && upd.id ? upd : { done: !done });
+      tap('light');
+      render();
+    } catch (e) {
+      MOTION.tap = null;
+      toast('Не вдалося оновити список');
+    } finally {
+      check.disabled = false;
+    }
   };
 
   const pantryOn = state.pantry.some(p => p.name.toLowerCase() === it.name.toLowerCase());
@@ -2697,16 +2716,23 @@ function shoppingRow(it) {
   pantryBtn.onclick = async () => {
     pantryBtn.disabled = true;
     MOTION.tap = { id: it.id, kind: 'pantry' };
-    if (pantryOn) {
-      const p = state.pantry.find(x => x.name.toLowerCase() === it.name.toLowerCase());
-      state.pantry = await api('/api/pantry/' + p.id, { method: 'DELETE' });
-      toast('Прибрано з комори: ' + it.name);
-    } else {
-      state.pantry = await api('/api/pantry', { method: 'POST', body: { name: it.name, qty: it.qty, unit: it.unit } });
-      toast('Додано в комору: ' + it.name);
+    try {
+      if (pantryOn) {
+        const p = state.pantry.find(x => x.name.toLowerCase() === it.name.toLowerCase());
+        state.pantry = await api('/api/pantry/' + p.id, { method: 'DELETE' });
+        toast('Прибрано з комори: ' + it.name);
+      } else {
+        state.pantry = await api('/api/pantry', { method: 'POST', body: { name: it.name, qty: it.qty, unit: it.unit } });
+        toast('Додано в комору: ' + it.name);
+      }
+      tap('light');
+      render();
+    } catch (e) {
+      MOTION.tap = null;
+      toast('Не вдалося оновити комору');
+    } finally {
+      pantryBtn.disabled = false;
     }
-    tap('light');
-    render();
   };
 
   const row = h('div', { class: 's-item' },
@@ -2734,12 +2760,16 @@ function renderShopping() {
     h('span', {}, 'Згенерувати з плану'),
     h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'));
   gen.onclick = async () => {
-    await MOTION.loading(gen, async () => {
-      state.shopping = await api('/api/shopping/generate', { method: 'POST', body: { dates: weekDates().map(iso) } });
-      tap('medium');
-      toast('Оновлено з плану: ' + state.shopping.length + ' ' + pl(state.shopping.length, ['позиція', 'позиції', 'позицій']));
-      render();
-    });
+    try {
+      await MOTION.loading(gen, async () => {
+        state.shopping = await api('/api/shopping/generate', { method: 'POST', body: { dates: weekDates().map(iso) } });
+        tap('medium');
+        toast('Оновлено з плану: ' + state.shopping.length + ' ' + pl(state.shopping.length, ['позиція', 'позиції', 'позицій']));
+        render();
+      });
+    } catch (e) {
+      toast('Не вдалося оновити з плану');
+    }
   };
 
   wrap.append(h('div', { class: 'card tools' }, gen));   // vault sync was removed: the DB is the only store
@@ -2751,13 +2781,17 @@ function renderShopping() {
     e.preventDefault();
     const name = input.value.trim();
     if (!name) return;
-    input.value = '';
-    state.shopping = await api('/api/shopping', { method: 'POST', body: { items: [{ name, qty: 1, unit: 'pcs', category: 'Інше', source: 'вручну' }] } });
-    tap('light');
-    toast('Додано: ' + name);
-    await render();
-    const again = app.querySelector('.add-form .input');
-    if (again) again.focus();
+    try {
+      state.shopping = await api('/api/shopping', { method: 'POST', body: { items: [{ name, qty: 1, unit: 'pcs', category: 'Інше', source: 'вручну' }] } });
+      input.value = '';                                  // clear only after the product was stored
+      tap('light');
+      toast('Додано: ' + name);
+      await render();
+      const again = app.querySelector('.add-form .input');
+      if (again) again.focus();
+    } catch (err) {
+      toast('Не вдалося додати продукт');                // keep the typed value for a retry
+    }
   });
   wrap.append(form);
 
@@ -2867,14 +2901,21 @@ function renderReceiptDetail(id) {
   save.onclick = async () => {
     save.disabled = true;
     save.textContent = 'Зберігаю…';
-    const items = editors.map(e => e.read());
-    const total = round2(items.reduce((s, i) => s + i.price * i.qty, 0));
-    const upd = await api('/api/receipts/' + r.id, { method: 'PATCH', body: { items, total } });
-    Object.assign(r, upd && upd.id ? upd : { items, total });
-    state.receipts = state.receipts.map(x => String(x.id) === String(r.id) ? r : x);
-    tap('light');
-    toast('Збережено');
-    render();
+    try {
+      const items = editors.map(e => e.read());
+      const total = round2(items.reduce((s, i) => s + i.price * i.qty, 0));
+      const upd = await api('/api/receipts/' + r.id, { method: 'PATCH', body: { items, total } });
+      Object.assign(r, upd && upd.id ? upd : { items, total });
+      state.receipts = state.receipts.map(x => String(x.id) === String(r.id) ? r : x);
+      tap('light');
+      toast('Збережено');
+      render();
+    } catch (e) {
+      toast('Не вдалося зберегти чек');
+    } finally {
+      save.disabled = false;
+      save.textContent = 'Зберегти зміни';
+    }
   };
   wrap.append(save);
 
@@ -2890,11 +2931,18 @@ function renderReceiptDetail(id) {
     }
     clearTimeout(timer);
     del.disabled = true;
-    await api('/api/receipts/' + r.id, { method: 'DELETE' });
-    state.receipts = state.receipts.filter(x => String(x.id) !== String(r.id));
-    note('warning');
-    toast('Чек видалено');
-    location.hash = '#/receipts';
+    try {
+      await api('/api/receipts/' + r.id, { method: 'DELETE' });
+      state.receipts = state.receipts.filter(x => String(x.id) !== String(r.id));
+      note('warning');
+      toast('Чек видалено');
+      location.hash = '#/receipts';
+    } catch (e) {
+      armed = false;
+      del.textContent = 'Видалити чек';
+      del.disabled = false;
+      toast('Не вдалося видалити чек');
+    }
   };
   wrap.append(del);
   return wrap;
@@ -2914,6 +2962,10 @@ async function uploadReceipt(file) {
     note('success');
     toast('Чек додано — перевір позиції');
     location.hash = '#/receipts/' + r.id;
+  } catch (e) {
+    app.classList.remove('is-ok');
+    app.classList.add('is-fail');
+    toast('Не вдалося розпізнати чек');
   } finally {
     setTimeout(() => app.classList.remove('is-scanning', 'is-ok', 'is-fail'), 600);
   }
@@ -2969,7 +3021,16 @@ async function render() {
 
   if (!state.loaded) {
     app.replaceChildren(skeleton());
-    try { await load(); } catch (e) { if (!authNeeded) throw e; }
+    try {
+      await load();
+    } catch (e) {
+      if (!authNeeded) {
+        if (id !== renderId) return;
+        app.classList.remove('m-receipt', 'm-numbers');
+        app.replaceChildren(emptyState('⚠️', 'Не вдалося завантажити', 'Перевір з’єднання і спробуй ще раз.', 'Спробувати ще', () => { state.loaded = false; render(); }));
+        return;
+      }
+    }
     if (id !== renderId) return;
     if (authNeeded) { app.replaceChildren(authScreen()); return; }
   }

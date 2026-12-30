@@ -85,7 +85,7 @@ fun ReceiptsScreen(store: LocalStore) {
             return
         }
         loading = true
-        runCatching { Api.receipts(t, key) }
+        runCatching { withContext(Dispatchers.IO) { Api.receipts(t, key) } }
             .onSuccess { body ->
                 val list = StoreJson.decodeFromString<List<Receipt>>(body)
                 store.setReceipts(key, list)

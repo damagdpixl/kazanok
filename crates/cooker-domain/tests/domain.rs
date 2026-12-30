@@ -143,6 +143,20 @@ fn different_products_are_never_merged() {
     assert_eq!(list.len(), 2);
 }
 
+#[test]
+fn mixed_unknown_need_is_never_rounded() {
+    let list = aggregate(&[loose("Сіль", "g"), need("Сіль", 5.0, "g")], &[]);
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].qty, 5.0, "known grams are kept, never inflated to a pack");
+    assert_eq!(list[0].packages, None, "qty:null must never be rounded");
+    assert_eq!(list[0].note.as_deref(), Some("qty unknown"));
+
+    // control: a purely known need still rounds to its pack
+    let list = aggregate(&[need("Сіль", 5.0, "g")], &[]);
+    assert_eq!(list[0].packages, Some(1));
+    assert_eq!(list[0].qty, 1000.0);
+}
+
 // ---------------------------------------------------------------- nutrition
 
 #[test]
@@ -192,6 +206,63 @@ fn pieces_without_a_weight_estimate_stay_unknown() {
     assert_eq!(food.known_weight, 0.0);
 }
 
+#[test]
+fn nutrition_refuses_when_a_major_unknown_line_cannot_be_weighed() {
+    let food = nutrition(
+        &[need("Курка", 200.0, "g"), loose("Хліб", "to_taste")],
+        1.0,
+    );
+    assert_eq!(food.kcal, None, "bread is bulk, not a pinch of seasoning");
+    assert_eq!(food.unknown, vec!["Хліб"]);
+
+    // control: two weighed ingredients + salt/pepper to taste must stay Some
+    let seasoned = [
+        need("Курка", 200.0, "g"),
+        need("Картопля", 500.0, "g"),
+        loose("сіль", "to_taste"),
+        loose("перець", "to_taste"),
+    ];
+    let seasoned = nutrition(&seasoned, 1.0);
+    let kcal = seasoned
+        .kcal
+        .expect("seasoning to taste must not veto a weighed recipe");
+    assert!(kcal > 0.0);
+    assert_eq!(seasoned.known_weight, 700.0);
+    assert_eq!(seasoned.unknown, vec!["сіль", "перець"]);
+
+    // control: known food "to taste" (oil) must not veto a weighed recipe either
+    let oiled = [
+        need("Курка", 200.0, "g"),
+        need("Картопля", 500.0, "g"),
+        need("Цибуля", 100.0, "g"),
+        loose("Олія", "to_taste"),
+    ];
+    let oiled = nutrition(&oiled, 1.0);
+    assert!(
+        oiled.kcal.is_some(),
+        "known food to taste (oil) must not veto a weighed recipe"
+    );
+    assert_eq!(oiled.known_weight, 800.0);
+
+    // a two-line recipe (one weighed + salt to taste) is not "mostly unknown"
+    let two = nutrition(&[need("Яйця", 2.0, "pcs"), loose("сіль", "to_taste")], 1.0);
+    assert!(two.kcal.is_some());
+
+    // control: unknown with a known gram weight is still rejected
+    let control = nutrition(
+        &[
+            need("Курка", 200.0, "g"),
+            need("Чарівний порошок", 300.0, "g"),
+        ],
+        1.0,
+    );
+    assert_eq!(control.kcal, None);
+
+    // control: all-known recipe stays Some
+    let known = nutrition(&[need("Курка", 200.0, "g")], 1.0);
+    assert!(known.kcal.is_some());
+}
+
 // ---------------------------------------------------------------- categorisation
 
 #[test]
@@ -229,6 +300,37 @@ fn categorises_ukrainian_shopping_names() {
     assert_eq!(categorize("Картопля"), "veg");
     assert_eq!(categorize("Яблука"), "fruit");
     assert_eq!(categorize("Незрозуміле"), "other");
+}
+
+#[test]
+fn black_pepper_is_grocery_and_paprika_is_veg() {
+    assert_eq!(categorize("чорний перець"), "grocery");
+    assert_eq!(categorize("Перець чорний мелений"), "grocery");
+    assert_eq!(categorize("паприка"), "veg");
+    // sweet/bell pepper is paprika, not black pepper
+    assert_eq!(normalize_name("солодкий перець"), "papryka");
+    assert_eq!(normalize_name("болгарський перець"), "papryka");
+    assert_eq!(categorize("солодкий перець"), "veg");
+    assert_eq!(categorize("болгарський перець"), "veg");
+    assert_eq!(normalize_name("перець"), "pieprz");
+}
+
+#[test]
+fn black_pepper_reconciles_with_polish_pieprz() {
+    let shopping = aggregate(&[need("чорний перець", 10.0, "g")], &[]);
+    let matches = reconcile(&shopping, &[need("PIEPRZ", 1.0, "pcs")]);
+    assert_eq!(matches[0].shopping_index, Some(0), "{matches:?}");
+    assert!(matches[0].bought, "{matches:?}");
+}
+
+#[test]
+fn cream_cheese_is_dairy() {
+    assert_eq!(categorize("крем-сир"), "dairy");
+    assert_eq!(categorize("крем-сиру"), "dairy");
+    assert_eq!(categorize("крем"), "household");
+    // the collapse is token-boundary safe: "krem serowy" keeps its own token
+    assert_eq!(normalize_name("krem serowy"), "krem serowy");
+    assert_eq!(normalize_name("ser kremowy"), "ser kremowy");
 }
 
 // ---------------------------------------------------------------- matching

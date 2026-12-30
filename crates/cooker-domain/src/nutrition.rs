@@ -8,6 +8,28 @@ use crate::{Need, Nutrition};
 /// Above this share of unweighable/unknown weight the totals would be fiction, so we report None.
 const UNKNOWN_SHARE_LIMIT: f64 = 0.30;
 
+/// Known foods whose "to taste"/"pinch" line carries no meaningful weight and must not veto an
+/// otherwise weighed recipe: seasonings plus small condiments (oil, sugar). Bulk foods
+/// (bread, meat, ...) still count as unknown.
+const TO_TASTE_OK: &[&str] = &[
+    "sol",
+    "pieprz",
+    "przyprawy",
+    "soda",
+    "cynamon",
+    "bazylia",
+    "koperek",
+    "natka",
+    "olej",
+    "oliwa",
+    "cukier",
+];
+
+fn is_to_taste(food_key: &str, unit: &str) -> bool {
+    matches!(unit.trim().to_lowercase().as_str(), "to_taste" | "pinch")
+        && TO_TASTE_OK.contains(&food_key)
+}
+
 /// Grams of one ingredient line; `pcs` needs the table's piece estimate.
 fn grams(need: &Need, piece_g: f64) -> Option<f64> {
     let qty = need.qty.filter(|q| q.is_finite() && *q > 0.0)?;
@@ -28,6 +50,7 @@ pub fn nutrition(needs: &[Need], servings: f32) -> Nutrition {
     let mut known_weight = 0.0;
     let mut unknown_weight = 0.0;
     let mut unknown = Vec::new();
+    let mut major_unweighable = 0usize;
 
     for need in needs {
         let food = data::food(&normalize_name(&need.name));
@@ -40,6 +63,12 @@ pub fn nutrition(needs: &[Need], servings: f32) -> Nutrition {
                 }
             }
             _ => {
+                if weight.is_none() {
+                    let known_to_taste = food.is_some_and(|f| is_to_taste(f.0, &need.unit));
+                    if !known_to_taste {
+                        major_unweighable += 1;
+                    }
+                }
                 unknown_weight += weight.unwrap_or(0.0);
                 unknown.push(need.name.clone());
             }
@@ -47,7 +76,12 @@ pub fn nutrition(needs: &[Need], servings: f32) -> Nutrition {
     }
 
     let total = known_weight + unknown_weight;
-    let enough = known_weight > 0.0 && unknown_weight / total <= UNKNOWN_SHARE_LIMIT;
+    // Unweighable lines contribute no grams, so a count guard catches a recipe whose major
+    // ingredient, e.g. bread "to taste", has no weight at all. Salt/pepper "to taste" lines
+    // are seasoning, not bulk, and do not veto a recipe whose known weight dominates.
+    let enough = known_weight > 0.0
+        && major_unweighable == 0
+        && unknown_weight / total <= UNKNOWN_SHARE_LIMIT;
     let servings = if servings.is_finite() && servings > 0.0 {
         f64::from(servings)
     } else {

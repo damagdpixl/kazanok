@@ -14,7 +14,7 @@ use axum::{
 use serde_json::{json, Value};
 
 use crate::db::{now, today, Db};
-use rusqlite::params;
+use rusqlite::{params, OptionalExtension};
 use crate::labels::ua_category;
 use crate::{auth, labels, photos, receipts, snapshot, vault, AppState};
 
@@ -134,17 +134,46 @@ async fn index(State(st): State<St>) -> Response {
         .into_response()
 }
 
+/// Cap for one `/api/diag` log line: the endpoint is public, so a caller must not be able to
+/// fill the log or the disk with an arbitrarily large body.
+const DIAG_CAP: usize = 2048;
+
+fn diag_line(body: &str, prod: bool) -> Option<String> {
+    if prod {
+        return None;
+    }
+    let preview: String = body.chars().take(DIAG_CAP).collect();
+    Some(format!("diag: {preview}"))
+}
+
 /// Public, write-nothing endpoint used only while the Telegram login is being debugged: it logs
 /// whether the WebView had the Telegram SDK and how long initData was. No identifiers inside.
-async fn diag(Json(body): Json<Value>) -> StatusCode {
-    eprintln!("diag: {body}");
+async fn diag(State(st): State<St>, Json(body): Json<Value>) -> StatusCode {
+    if st.cfg.prod {
+        return StatusCode::NOT_FOUND;
+    }
+    if let Some(line) = diag_line(&body.to_string(), st.cfg.prod) {
+        eprintln!("{line}");
+    }
     StatusCode::NO_CONTENT
+}
+
+/// True when `path` is a plain relative path safely under the served root. Rejects `..`,
+/// backslashes (on Windows `Path::join` treats them as separators and a root-relative path
+/// discards the root), leading `/` and any non-normal component.
+pub(crate) fn safe_rel_path(path: &str) -> bool {
+    if path.is_empty() || path.contains("..") || path.contains('\\') || path.starts_with('/') {
+        return false;
+    }
+    std::path::Path::new(path)
+        .components()
+        .all(|c| matches!(c, std::path::Component::Normal(_)))
 }
 
 /// Dish photos and credits. Reads only inside `COOKER_ASSETS_DIR`; anything with `..` is refused,
 /// so a hostile URL cannot walk out of the assets tree.
 async fn asset(State(st): State<St>, Path(path): Path<String>) -> Response {
-    if path.contains("..") || path.starts_with('/') {
+    if !safe_rel_path(&path) {
         return StatusCode::NOT_FOUND.into_response();
     }
     let file = st.cfg.assets_dir.join(&path);
@@ -228,7 +257,10 @@ async fn auth_init(State(st): State<St>, Json(body): Json<Value>) -> Result<Json
 }
 
 async fn auth_dev(State(st): State<St>, Json(body): Json<Value>) -> Result<Json<Value>, ApiErr> {
-    // Allowed in prod too, but only when a dev key is actually configured — the key is the secret.
+    // Dev-only: in prod neither this route nor the key-as-bearer path is accepted (HANDOFF-auth #6).
+    if st.cfg.prod {
+        return Err(ApiErr(StatusCode::NOT_FOUND, "not found".into()));
+    }
     let key = body.get("key").and_then(|v| v.as_str()).unwrap_or("");
     match (&st.cfg.dev_key, key) {
         (Some(want), got) if want == got => {
@@ -322,6 +354,7 @@ async fn auth_login(
         return Err(ApiErr(StatusCode::UNAUTHORIZED, "invalid credentials".into()));
     };
 
+    st.login.clear(&email);
     let token = auth::new_token();
     let token_hash = auth::token_hash(&token);
     st.db.with(|c| {
@@ -353,6 +386,9 @@ async fn auth_register(
         .to_lowercase();
     let password = body.get("password").and_then(|v| v.as_str()).unwrap_or("");
     if code.is_empty() || email.is_empty() || password.len() < 8 {
+        if !email.is_empty() {
+            st.login.fail(&email);
+        }
         return Err(bad("code, email and a password of 8+ characters are required"));
     }
     if !st.login.allow(&email) {
@@ -362,7 +398,7 @@ async fn auth_register(
         ));
     }
     // one transaction: the code is consumed only if the user insert lands
-    let created: (i64, String) = st.db.tx(|tx| {
+    let created: (i64, String) = match st.db.tx(|tx| -> Result<(i64, String), ApiErr> {
         let row: (Option<i64>, i64) = tx
             .query_row(
                 "SELECT used_by, expires_at_ms FROM invites WHERE code = ?1",
@@ -381,6 +417,13 @@ async fn auth_register(
         if expires > 0 && expires < now_ms {
             return Err(ApiErr(StatusCode::BAD_REQUEST, "code expired".into()));
         }
+        let taken: bool = tx
+            .query_row("SELECT 1 FROM users WHERE email = ?1", params![email], |_| Ok(()))
+            .optional()?
+            .is_some();
+        if taken {
+            return Err(ApiErr(StatusCode::BAD_REQUEST, "email exists".into()));
+        }
         let hash = {
             use argon2::PasswordHasher;
             let salt = argon2::password_hash::SaltString::encode_b64(&rand::random::<[u8; 16]>()).unwrap();
@@ -390,17 +433,34 @@ async fn auth_register(
                 .unwrap()
                 .to_string()
         };
-        tx.execute(
+        if let Err(e) = tx.execute(
             "INSERT INTO users (email, pass_hash, role, created_at) VALUES (?1,?2,'member',?3)",
             params![email, hash, now()],
-        )?;
+        ) {
+            return Err(match e {
+                rusqlite::Error::SqliteFailure(err, _)
+                    if err.code == rusqlite::ErrorCode::ConstraintViolation =>
+                {
+                    ApiErr(StatusCode::BAD_REQUEST, "email exists".into())
+                }
+                other => ApiErr(StatusCode::INTERNAL_SERVER_ERROR, other.to_string()),
+            });
+        }
         let id = tx.last_insert_rowid();
         tx.execute(
             "UPDATE invites SET used_by = ?1, used_at = ?2 WHERE code = ?3",
             params![id, now(), code],
         )?;
-        Ok((id, email))
-    })?;
+        Ok((id, email.clone()))
+    }) {
+        Ok(v) => v,
+        Err(e) => {
+            // Bad codes and duplicate emails count toward the per-email lockout, like login.
+            st.login.fail(&email);
+            return Err(e);
+        }
+    };
+    st.login.clear(&email);
     let (id, email) = created;
     let token = auth::new_token();
     let token_hash = auth::token_hash(&token);
@@ -475,10 +535,10 @@ async fn require_auth(
     next: Next,
 ) -> Result<Response, ApiErr> {
     let raw_bearer = bearer(req.headers());
-    // Console-style admin token: the configured key is itself a valid bearer, so a link or a
-    // script needs no exchange step. shortcut: plain compare; make it constant-time if this key
-    // ever becomes a user-typed password.
-    let admin = raw_bearer.filter(|v| st.cfg.dev_key.as_deref() == Some(*v));
+    // Console-style admin token: the configured key is itself a valid bearer in dev only, so a
+    // link or a script needs no exchange step. In PROD the key is refused (HANDOFF-auth #6).
+    // shortcut: plain compare; make it constant-time if this key ever becomes a user-typed password.
+    let admin = raw_bearer.filter(|v| !st.cfg.prod && st.cfg.dev_key.as_deref() == Some(*v));
     let mut uid = admin.map(|_| st.cfg.owner_id);
     if uid.is_none() {
         if let Some(v) = raw_bearer {
@@ -505,7 +565,16 @@ async fn require_auth(
         return Err(ApiErr(StatusCode::FORBIDDEN, "no access".into()));
     }
     req.extensions_mut().insert(UserId(uid));
-    Ok(next.run(req).await)
+    let mut resp = next.run(req).await;
+    // Authenticated JSON must never sit in a shared cache (Cloudflare ignores Authorization in
+    // its cache key); handlers that already chose a stricter header keep it.
+    if !resp.headers().contains_key(header::CACHE_CONTROL) {
+        resp.headers_mut().insert(
+            header::CACHE_CONTROL,
+            axum::http::HeaderValue::from_static("private, no-store"),
+        );
+    }
+    Ok(resp)
 }
 
 // ---------------------------------------------------------------- recipes
@@ -606,19 +675,26 @@ async fn plan_set(
     }
     let portions = body.get("portions").and_then(|v| v.as_f64()).unwrap_or(1.0);
     st.db.with(|c| {
-        // 0004: several dishes per day — the day's list grows, the row stays one per day
-        let slugs: String = c
+        // 0004: several dishes per day — the day's list grows, the row stays one per day.
+        // A tombstoned day's slugs are stale (KI-1): reviving it starts a fresh list.
+        let (slugs, deleted): (String, Option<i64>) = c
             .query_row(
-                "SELECT slugs FROM plan WHERE user_id = ?1 AND day = ?2",
+                "SELECT slugs, deleted_at_ms FROM plan WHERE user_id = ?1 AND day = ?2",
                 rusqlite::params![uid.0, date],
-                |r| r.get(0),
+                |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .unwrap_or_default();
-        let mut list: Vec<String> = slugs.split(',').filter(|s| !s.is_empty()).map(str::to_string).collect();
+        let mut list: Vec<String> = if deleted.is_some() {
+            Vec::new()
+        } else {
+            slugs.split(',').filter(|s| !s.is_empty()).map(str::to_string).collect()
+        };
         if !list.iter().any(|s| s == slug) {
             list.push(slug.to_string());
         }
         let joined = list.join(",");
+        // `slug` mirrors the first dish, same rule as the delete paths and sync data.
+        let primary = list.first().cloned().unwrap_or_else(|| slug.to_string());
         c.execute(
             "INSERT INTO plan (user_id, day, slug, slugs, portions, updated_at_ms)
              VALUES (?1,?2,?3,?4,?5,?6)
@@ -628,7 +704,7 @@ async fn plan_set(
                portions=excluded.portions,
                updated_at_ms=excluded.updated_at_ms,
                deleted_at_ms=NULL",
-            rusqlite::params![uid.0, date, slug, joined, portions, crate::db::now_ms()],
+            rusqlite::params![uid.0, date, primary, joined, portions, crate::db::now_ms()],
         )?;
         Ok(())
     })?;
@@ -663,7 +739,7 @@ async fn plan_del(
         }
         if list.is_empty() || deleted.is_some() {
             c.execute(
-                "UPDATE plan SET deleted_at_ms = ?1, updated_at_ms = ?1
+                "UPDATE plan SET deleted_at_ms = ?1, updated_at_ms = ?1, slugs = '', slug = ''
                   WHERE user_id = ?2 AND day = ?3",
                 rusqlite::params![crate::db::now_ms(), uid.0, date],
             )?;
@@ -786,22 +862,27 @@ async fn shopping_patch(
         let norm = cooker_domain::normalize_name(name);
         st.db.with(|c| {
             c.execute(
-                "UPDATE shopping SET name = ?1, norm = ?2 WHERE user_id = ?3 AND id = ?4",
-                rusqlite::params![name, norm, uid.0, id],
+                "UPDATE shopping SET name = ?1, norm = ?2, updated_at = ?3 WHERE user_id = ?4 AND id = ?5",
+                rusqlite::params![name, norm, now(), uid.0, id],
             )?;
             Ok(())
         })?;
     }
-    if let Some(qty) = body.get("qty").and_then(|v| v.as_f64()) {
+    if let Some(q) = body.get("qty") {
+        // Explicit `null` clears the quantity (GOTCHAS: qty:null must flow intact).
+        let qty: Option<f64> = match q {
+            Value::Null => None,
+            v => v.as_f64(),
+        };
         st.db.with(|c| {
             c.execute(
-                "UPDATE shopping SET qty = ?1 WHERE user_id = ?2 AND id = ?3",
-                rusqlite::params![qty, uid.0, id],
+                "UPDATE shopping SET qty = ?1, updated_at = ?2 WHERE user_id = ?3 AND id = ?4",
+                rusqlite::params![qty, now(), uid.0, id],
             )?;
             Ok(())
         })?;
     }
-    let row = st.db.with(|c| {
+    let row: Option<Value> = st.db.with(|c| {
         c.query_row(
             "SELECT id,name,qty,unit,category,source,done,note,cid FROM shopping
              WHERE user_id = ?1 AND id = ?2",
@@ -820,7 +901,13 @@ async fn shopping_patch(
                 }))
             },
         )
+        .map(Some)
+        .or_else(|e| match e {
+            rusqlite::Error::QueryReturnedNoRows => Ok(None),
+            other => Err(other),
+        })
     })?;
+    let row = row.ok_or(ApiErr(StatusCode::NOT_FOUND, "shopping item not found".into()))?;
     Ok(Json(row))
 }
 
@@ -849,7 +936,8 @@ async fn shopping_generate(
             .with(|c| {
                 let row: Option<(String, String)> = c
                     .query_row(
-                        "SELECT slug, slugs FROM plan WHERE user_id = ?1 AND day = ?2",
+                        "SELECT slug, slugs FROM plan
+                          WHERE user_id = ?1 AND day = ?2 AND deleted_at_ms IS NULL",
                         rusqlite::params![uid.0, day],
                         |r| Ok((r.get(0)?, r.get(1)?)),
                     )
@@ -1093,6 +1181,9 @@ async fn receipts_patch(
     Path(id): Path<i64>,
     Json(body): Json<Value>,
 ) -> Result<Json<Value>, ApiErr> {
+    if receipts::get(&st.db, id, uid.0)?.is_none() {
+        return Err(ApiErr(StatusCode::NOT_FOUND, format!("receipt {id} not found")));
+    }
     Ok(Json(receipts::patch(&st.db, id, &body, uid.0)?))
 }
 
@@ -1148,7 +1239,7 @@ async fn recipe_photo_delete(
 
 /// Public read of a normalised photo. Names are content hashes, and the route refuses traversal.
 async fn photo_file(State(st): State<St>, Path(name): Path<String>) -> Response {
-    if name.contains("..") || name.contains('/') {
+    if !safe_rel_path(&name) {
         return StatusCode::NOT_FOUND.into_response();
     }
     match tokio::fs::read(photos::photos_dir(&st.cfg).join(&name)).await {
@@ -1170,6 +1261,9 @@ async fn receipts_delete(
     Path(id): Path<i64>,
 ) -> Result<Json<Value>, ApiErr> {
     let ok = receipts::delete(&st.db, id, uid.0)?;
+    if !ok {
+        return Err(ApiErr(StatusCode::NOT_FOUND, format!("receipt {id} not found")));
+    }
     Ok(Json(json!({"ok": ok})))
 }
 
@@ -1278,6 +1372,10 @@ mod tests {
 
     /// A fresh database + data dir per test, with the owner seeded exactly like main.rs does.
     fn harness() -> (St, std::path::PathBuf) {
+        harness_cfg(false)
+    }
+
+    fn harness_cfg(prod: bool) -> (St, std::path::PathBuf) {
         static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let dir = std::env::temp_dir().join(format!(
             "cooker-api-test-{}-{}-{}",
@@ -1298,7 +1396,7 @@ mod tests {
             dev_key: Some("test-dev-key".into()),
             owner_email: None,
             owner_password: None,
-            prod: false,
+            prod,
             host: "127.0.0.1".into(),
             port: 0,
             assets_dir: dir.join("assets"),
@@ -1665,6 +1763,328 @@ mod tests {
         let slugs = plan[0]["slugs"].as_array().unwrap();
         assert_eq!(slugs.len(), 1);
         assert_eq!(slugs[0], "soup");
+        drop(app);
+        cleanup(&dir);
+    }
+
+    // T-001: the dev key and /api/auth/dev are refused when PROD=1.
+    #[tokio::test]
+    async fn prod_rejects_dev_key_and_dev_route() {
+        let (st, dir) = harness_cfg(true);
+        let app = router(st.clone());
+        let (s, _, _) = send(&app, "GET", "/api/bootstrap", Some("test-dev-key"), None, None).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED, "COOKER_DEV_KEY must not be an owner bearer in prod");
+        let (s, _, _) = send(
+            &app,
+            "POST",
+            "/api/auth/dev",
+            None,
+            Some(json!({"key": "test-dev-key"})),
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "/api/auth/dev is off in prod");
+        // A real session still works in prod.
+        let token = login(&app).await;
+        let (s, _, _) = send(&app, "GET", "/api/bootstrap", Some(&token), None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        drop(app);
+        cleanup(&dir);
+    }
+
+    // T-002/T-004: a tombstoned day revives empty, and `slug` mirrors the first dish.
+    #[tokio::test]
+    async fn plan_add_after_delete_starts_a_fresh_day() {
+        let (st, dir) = harness();
+        let app = router(st.clone());
+        let tok = Some("test-dev-key");
+        st.db
+            .with(|c| {
+                c.execute(
+                    "INSERT INTO recipes (slug,title,kind,json,parsed_at) VALUES
+                       ('borsch','Борщ','soup','{}','x'),
+                       ('soup','Суп','soup','{}','x'),
+                       ('salad','Салат','dish','{}','x')",
+                    [],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let (s, _, _) = send(
+            &app,
+            "POST",
+            "/api/plan",
+            tok,
+            Some(json!({"date": "2026-12-22", "slug": "borsch"})),
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK);
+        let (s, _, b) = send(
+            &app,
+            "POST",
+            "/api/plan",
+            tok,
+            Some(json!({"date": "2026-12-22", "slug": "soup"})),
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+        let plan: Value = serde_json::from_slice(&b).unwrap();
+        assert_eq!(plan[0]["slugs"], json!(["borsch", "soup"]));
+        assert_eq!(plan[0]["slug"], "borsch", "slug is the first dish of the day");
+
+        let (s, _, _) = send(
+            &app,
+            "DELETE",
+            "/api/plan",
+            tok,
+            Some(json!({"date": "2026-12-22"})),
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK);
+        let (s, _, b) = send(
+            &app,
+            "POST",
+            "/api/plan",
+            tok,
+            Some(json!({"date": "2026-12-22", "slug": "salad"})),
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+        let plan: Value = serde_json::from_slice(&b).unwrap();
+        assert_eq!(plan[0]["slugs"], json!(["salad"]), "deleted dishes must not resurrect");
+        assert_eq!(plan[0]["slug"], "salad");
+        drop(app);
+        cleanup(&dir);
+    }
+
+    // T-006: shopping_generate ignores tombstoned plan days.
+    #[tokio::test]
+    async fn shopping_generate_skips_tombstoned_days() {
+        let (st, dir) = harness();
+        let app = router(st.clone());
+        let tok = Some("test-dev-key");
+        st.db
+            .with(|c| {
+                c.execute(
+                    "INSERT INTO recipes (slug,title,kind,json,parsed_at) VALUES ('borsch','Борщ','soup',?1,'x')",
+                    [r#"{"ingredients":[{"name":"Молоко","qty":1.0,"unit":"л"}]}"#],
+                )?;
+                c.execute(
+                    "INSERT INTO plan (user_id,day,slug,slugs,portions,updated_at_ms,deleted_at_ms)
+                     VALUES (7,'2026-12-23','borsch','borsch',1,1,5)",
+                    [],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let (s, _, b) = send(
+            &app,
+            "POST",
+            "/api/shopping/generate",
+            tok,
+            Some(json!({"dates": ["2026-12-23"]})),
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+        let list: Value = serde_json::from_slice(&b).unwrap();
+        assert!(
+            list.as_array().unwrap().is_empty(),
+            "a tombstoned day must not generate shopping: {list}"
+        );
+        // Control: a live day still generates.
+        st.db
+            .with(|c| {
+                c.execute("UPDATE plan SET deleted_at_ms = NULL WHERE day = '2026-12-23'", [])?;
+                Ok(())
+            })
+            .unwrap();
+        let (s, _, b) = send(
+            &app,
+            "POST",
+            "/api/shopping/generate",
+            tok,
+            Some(json!({"dates": ["2026-12-23"]})),
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK);
+        let list: Value = serde_json::from_slice(&b).unwrap();
+        assert!(!list.as_array().unwrap().is_empty(), "live day generates items");
+        drop(app);
+        cleanup(&dir);
+    }
+
+    // T-010: register rejects duplicate emails with 400, counts bad codes, clears on success.
+    #[tokio::test]
+    async fn register_duplicate_is_400_and_bad_codes_are_rate_limited() {
+        let (st, dir) = harness();
+        let app = router(st.clone());
+        st.db
+            .with(|c| {
+                c.execute(
+                    "INSERT INTO invites (code, created_by, created_at) VALUES
+                       ('INVITE000001', 1, 'x'), ('INVITE000002', 1, 'x')",
+                    [],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let body = json!({"code": "INVITE000001", "email": "dup@example.com", "password": "longenough1"});
+        let (s, _, b) = send(&app, "POST", "/api/auth/register", None, Some(body), None).await;
+        assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+
+        let dup = json!({"code": "INVITE000002", "email": "dup@example.com", "password": "longenough1"});
+        let (s, _, b) = send(&app, "POST", "/api/auth/register", None, Some(dup), None).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "duplicate email: {}", String::from_utf8_lossy(&b));
+
+        let bad = json!({"code": "NOPE99999999", "email": "guess@example.com", "password": "longenough1"});
+        for i in 0..10 {
+            let (s, _, b) = send(&app, "POST", "/api/auth/register", None, Some(bad.clone()), None).await;
+            assert_eq!(s, StatusCode::BAD_REQUEST, "attempt {i}: {}", String::from_utf8_lossy(&b));
+        }
+        let (s, _, _) = send(&app, "POST", "/api/auth/register", None, Some(bad), None).await;
+        assert_eq!(s, StatusCode::TOO_MANY_REQUESTS, "bad register codes must count toward the lockout");
+
+        // A successful login clears prior failures for that email.
+        for _ in 0..9 {
+            st.login.fail("owner@example.com");
+        }
+        let _ = login(&app).await;
+        st.login.fail("owner@example.com");
+        assert!(st.login.allow("owner@example.com"), "successful login resets the counter");
+        drop(app);
+        cleanup(&dir);
+    }
+
+    // T-011: the path guard rejects Windows separators and traversal, accepts plain slugs.
+    #[test]
+    fn path_guard_rejects_traversal_variants() {
+        assert!(!safe_rel_path("\\..\\..\\Windows\\win.ini"));
+        assert!(!safe_rel_path("\\Windows\\win.ini"));
+        assert!(!safe_rel_path("..%2Fsecret"));
+        assert!(!safe_rel_path("../secret"));
+        assert!(!safe_rel_path("dishes/../../secret"));
+        assert!(!safe_rel_path("/etc/passwd"));
+        assert!(!safe_rel_path(""));
+        assert!(safe_rel_path("dishes/borsch.webp"));
+        assert!(safe_rel_path("credits.json"));
+    }
+
+    // T-030: authenticated JSON carries Cache-Control: private, no-store; assets stay public.
+    #[tokio::test]
+    async fn authenticated_api_responses_are_not_cacheable() {
+        let (st, dir) = harness();
+        std::fs::create_dir_all(st.cfg.assets_dir.join("dishes")).unwrap();
+        std::fs::write(st.cfg.assets_dir.join("dishes/a.webp"), b"webp").unwrap();
+        let app = router(st.clone());
+        let token = login(&app).await;
+        for (method, uri) in [
+            ("GET", "/api/bootstrap"),
+            ("GET", "/api/plan"),
+            ("GET", "/api/shopping"),
+            ("GET", "/api/sync/pull"),
+            ("GET", "/api/receipts"),
+        ] {
+            let (s, h, _) = send(&app, method, uri, Some(&token), None, None).await;
+            assert_eq!(s, StatusCode::OK, "{uri}");
+            assert_eq!(
+                h.get(header::CACHE_CONTROL).map(|v| v.to_str().unwrap()),
+                Some("private, no-store"),
+                "{uri}"
+            );
+        }
+        let (s, h, _) = send(&app, "GET", "/assets/dishes/a.webp", None, None, None).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(
+            h.get(header::CACHE_CONTROL).unwrap(),
+            "public, max-age=604800, immutable"
+        );
+        drop(app);
+        cleanup(&dir);
+    }
+
+    // T-032: explicit qty:null clears the quantity; unknown ids answer 404, never 500.
+    #[tokio::test]
+    async fn shopping_patch_qty_null_and_not_found_are_handled() {
+        let (st, dir) = harness();
+        let app = router(st.clone());
+        let tok = Some("test-dev-key");
+        st.db
+            .with(|c| {
+                c.execute(
+                    "INSERT INTO shopping (user_id,name,norm,qty,unit,category,source,done,updated_at,cid)
+                     VALUES (7,'Молоко','молоко',2.0,'л','Інше','вручну',0,'old','cid-1')",
+                    [],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let id: i64 = st
+            .db
+            .with(|c| c.query_row("SELECT id FROM shopping WHERE cid='cid-1'", [], |r| r.get(0)))
+            .unwrap();
+        let (s, _, b) = send(
+            &app,
+            "PATCH",
+            &format!("/api/shopping/{id}"),
+            tok,
+            Some(json!({"qty": null})),
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+        let row: Value = serde_json::from_slice(&b).unwrap();
+        assert!(row["qty"].is_null(), "explicit qty:null clears it: {row}");
+        let stored: Option<f64> = st
+            .db
+            .with(|c| c.query_row("SELECT qty FROM shopping WHERE id=?1", [id], |r| r.get(0)))
+            .unwrap();
+        assert_eq!(stored, None);
+        let updated: String = st
+            .db
+            .with(|c| c.query_row("SELECT updated_at FROM shopping WHERE id=?1", [id], |r| r.get(0)))
+            .unwrap();
+        assert_ne!(updated, "old", "qty edits must touch updated_at");
+
+        let (s, _, _) = send(&app, "PATCH", "/api/shopping/9999", tok, Some(json!({"done": true})), None).await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
+        let (s, _, _) = send(&app, "PATCH", "/api/receipts/9999", tok, Some(json!({"store": "X"})), None).await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
+        let (s, _, _) = send(&app, "DELETE", "/api/receipts/9999", tok, None, None).await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
+        drop(app);
+        cleanup(&dir);
+    }
+
+    // T-037: /api/diag is capped, and off in prod.
+    #[test]
+    fn diag_line_is_capped() {
+        let big = "x".repeat(5000);
+        let line = diag_line(&big, false).unwrap();
+        assert_eq!(line.len(), "diag: ".len() + DIAG_CAP);
+        assert!(line.starts_with("diag: "));
+        assert!(diag_line(&big, true).is_none());
+    }
+
+    #[tokio::test]
+    async fn diag_is_disabled_in_prod_and_accepts_non_prod() {
+        let (st, dir) = harness_cfg(true);
+        let app = router(st.clone());
+        let (s, _, _) = send(&app, "POST", "/api/diag", None, Some(json!({"x": 1})), None).await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
+        drop(app);
+        cleanup(&dir);
+
+        let (st, dir) = harness();
+        let app = router(st.clone());
+        let big = json!({"blob": "y".repeat(1024 * 1024)});
+        let (s, _, _) = send(&app, "POST", "/api/diag", None, Some(big), None).await;
+        assert_eq!(s, StatusCode::NO_CONTENT);
         drop(app);
         cleanup(&dir);
     }

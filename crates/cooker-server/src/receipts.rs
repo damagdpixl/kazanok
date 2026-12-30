@@ -280,28 +280,46 @@ pub fn patch(db: &Db, id: i64, body: &Value, user: i64) -> Result<Value> {
             Ok(())
         })?;
     }
-    if let Some(items) = body.get("items").and_then(|v| v.as_array()) {
-        db.with(|c| {
-            c.execute(
+    let items_supplied = body.get("items").and_then(|v| v.as_array());
+    if let Some(items) = items_supplied {
+        // One transaction: replacing items must never leave a receipt with half its lines.
+        db.tx(|tx| -> Result<(), rusqlite::Error> {
+            // Remember per-line confidence so OCR scores of same-named lines survive the edit.
+            let mut old_conf: Vec<(String, f64)> = {
+                let mut st = tx.prepare(
+                    "SELECT name, confidence FROM receipt_items
+                      WHERE user_id = ?1 AND receipt_id = ?2 ORDER BY id",
+                )?;
+                let rows = st.query_map(params![user, id], |r| {
+                    Ok((r.get::<_, String>(0)?, r.get::<_, f64>(1)?))
+                })?;
+                rows.filter_map(|r| r.ok()).collect()
+            };
+            tx.execute(
                 "DELETE FROM receipt_items WHERE user_id = ?1 AND receipt_id = ?2",
                 params![user, id],
             )?;
-            Ok(())
-        })?;
-        for it in items {
-            let name = it.get("name").and_then(|v| v.as_str()).unwrap_or("").trim();
-            if name.is_empty() {
-                continue;
-            }
-            let cat = it
-                .get("category")
-                .and_then(|v| v.as_str())
-                .map(crate::labels::canonical_ua)
-                .unwrap_or_else(|| "Інше".to_string());
-            db.with(|c| {
-                c.execute(
-                    "INSERT INTO receipt_items (receipt_id,user_id,name,qty,price,category,updated_at)
-                     VALUES (?1,?2,?3,?4,?5,?6,?7)",
+            for it in items {
+                let name = it.get("name").and_then(|v| v.as_str()).unwrap_or("").trim();
+                if name.is_empty() {
+                    continue;
+                }
+                let cat = it
+                    .get("category")
+                    .and_then(|v| v.as_str())
+                    .map(crate::labels::canonical_ua)
+                    .unwrap_or_else(|| "Інше".to_string());
+                let confidence = match it.get("confidence").and_then(|v| v.as_f64()) {
+                    Some(c) => c.clamp(0.0, 1.0),
+                    None => match old_conf.iter().position(|(n, _)| n == name) {
+                        Some(i) => old_conf.remove(i).1,
+                        None => 1.0,
+                    },
+                };
+                tx.execute(
+                    "INSERT INTO receipt_items
+                       (receipt_id,user_id,name,qty,price,category,confidence,updated_at)
+                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
                     params![
                         id,
                         user,
@@ -309,18 +327,21 @@ pub fn patch(db: &Db, id: i64, body: &Value, user: i64) -> Result<Value> {
                         it.get("qty").and_then(|v| v.as_f64()),
                         it.get("price").and_then(|v| v.as_f64()),
                         cat,
+                        confidence,
                         now()
                     ],
                 )?;
-                Ok(())
-            })?;
-        }
+            }
+            Ok(())
+        })?;
     }
-    let total = body
-        .get("total")
-        .and_then(|v| v.as_f64())
-        .or_else(|| {
-            db.with(|c| {
+    // Only touch `total` when asked: a metadata-only edit (store/day) must keep the recorded
+    // fiscal total; an explicit `total` wins, an item list recomputes from the new lines
+    // (owner-accepted Run2 semantics).
+    let total: Option<f64> = match body.get("total").and_then(|v| v.as_f64()) {
+        Some(t) => Some(t),
+        None if items_supplied.is_some() => db
+            .with(|c| {
                 c.query_row(
                     "SELECT COALESCE(SUM(COALESCE(price,0)*COALESCE(qty,1)),0) FROM receipt_items
                      WHERE user_id = ?1 AND receipt_id = ?2",
@@ -328,16 +349,18 @@ pub fn patch(db: &Db, id: i64, body: &Value, user: i64) -> Result<Value> {
                     |r| r.get::<_, f64>(0),
                 )
             })
-            .ok()
-        })
-        .unwrap_or(0.0);
-    db.with(|c| {
-        c.execute(
-            "UPDATE receipts SET total = ?1, updated_at = ?2 WHERE user_id = ?3 AND id = ?4",
-            params![total, now(), user, id],
-        )?;
-        Ok(())
-    })?;
+            .ok(),
+        None => None,
+    };
+    if let Some(total) = total {
+        db.with(|c| {
+            c.execute(
+                "UPDATE receipts SET total = ?1, updated_at = ?2 WHERE user_id = ?3 AND id = ?4",
+                params![total, now(), user, id],
+            )?;
+            Ok(())
+        })?;
+    }
     get(db, id, user)?.ok_or_else(|| anyhow!("receipt {id} not found"))
 }
 
@@ -414,10 +437,24 @@ pub fn prune(db: &Db, data_dir: &std::path::Path) -> Result<usize> {
         for e in entries.flatten() {
             let p = e.path();
             let name = p.file_name().unwrap_or_default().to_string_lossy().to_string();
-            if name.ends_with(".jpg")
-                && !name.starts_with("tg-")
-                && !referenced.iter().any(|r| r.ends_with(&name))
-            {
+            if referenced.iter().any(|r| r.ends_with(&name)) {
+                continue;
+            }
+            // Receipt files live in every supported format; `tg-*` temp downloads are removed only
+            // once stale, so an in-flight bot photo is never deleted under the reader.
+            let remove = if name.starts_with("tg-") {
+                fs::metadata(&p)
+                    .and_then(|m| m.modified())
+                    .ok()
+                    .and_then(|t| t.elapsed().ok())
+                    .map(|d| d.as_secs() >= 3600)
+                    .unwrap_or(false)
+            } else {
+                [".jpg", ".jpeg", ".png", ".pdf", ".json"]
+                    .iter()
+                    .any(|ext| name.ends_with(ext))
+            };
+            if remove {
                 let _ = fs::remove_file(p);
                 removed += 1;
             }
@@ -461,5 +498,118 @@ mod tests {
         for suffix in ["", "-wal", "-shm"] {
             let _ = std::fs::remove_file(format!("{}{}", path.display(), suffix));
         }
+    }
+
+    // T-005: a metadata-only PATCH keeps the recorded total; items recompute and keep confidence.
+    #[test]
+    fn patch_keeps_total_on_metadata_edits_and_recomputes_for_items() {
+        let path = std::env::temp_dir().join(format!(
+            "cooker-receipts-patch-{}-{}.db",
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap()
+        ));
+        let db = Db::open(&path).unwrap();
+        db.ensure_owner(1).unwrap();
+        db.with(|c| {
+            c.execute(
+                "INSERT INTO receipts (id, user_id, store, day, total, currency, created_at, updated_at)
+                 VALUES (1, 1, 'Shop', '2026-05-01', 100, 'PLN', 'x', 'x')",
+                [],
+            )?;
+            c.execute(
+                "INSERT INTO receipt_items (receipt_id, user_id, name, qty, price, category, confidence, updated_at)
+                 VALUES (1, 1, 'A', 1, 10, 'Інше', 0.5, 'x'), (1, 1, 'B', 1, 5, 'Інше', 0.8, 'x')",
+                [],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+
+        // Metadata-only edit must not clobber the recorded fiscal total.
+        let r = patch(&db, 1, &json!({"store": "New Shop"}), 1).unwrap();
+        assert_eq!(r["store"], "New Shop");
+        assert_eq!(r["total"], 100.0, "metadata PATCH must keep the stored total");
+
+        // Explicit total wins.
+        let r = patch(&db, 1, &json!({"total": 50.0}), 1).unwrap();
+        assert_eq!(r["total"], 50.0);
+
+        // Item replacement recomputes from the new lines and carries same-named confidence.
+        let r = patch(
+            &db,
+            1,
+            &json!({"items": [
+                {"name": "A", "qty": 2, "price": 3.0},
+                {"name": "C", "qty": 1, "price": 4.0}
+            ]}),
+            1,
+        )
+        .unwrap();
+        assert_eq!(r["total"], 10.0, "items recompute the total");
+        let items = r["items"].as_array().unwrap();
+        let a = items.iter().find(|i| i["name"] == "A").unwrap();
+        assert_eq!(a["confidence"], 0.5, "existing line confidence survives an item edit");
+        let cc = items.iter().find(|i| i["name"] == "C").unwrap();
+        assert_eq!(cc["confidence"], 1.0);
+
+        drop(db);
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{}", path.display(), suffix));
+        }
+    }
+
+    // T-033: the orphan sweep covers pdf/json and stale tg-* files, keeping referenced and fresh.
+    #[test]
+    fn prune_sweeps_all_receipt_extensions_and_stale_temp_files() {
+        use std::time::{Duration, SystemTime};
+        let base = std::env::temp_dir().join(format!(
+            "cooker-receipts-prune-{}-{}",
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap()
+        ));
+        let dir = base.join("receipts");
+        std::fs::create_dir_all(&dir).unwrap();
+        let db_path = base.join("cooker.db");
+        let db = Db::open(&db_path).unwrap();
+        db.ensure_owner(1).unwrap();
+
+        let referenced = dir.join("abcdef-referenced.jpg");
+        std::fs::write(&referenced, b"jpg").unwrap();
+        db.with(|c| {
+            c.execute(
+                "INSERT INTO receipts (id, user_id, store, day, total, currency, photo, created_at, updated_at)
+                 VALUES (1, 1, 'Shop', '2026-05-01', 10, 'PLN', ?1, ?2, ?2)",
+                params![referenced.to_string_lossy(), now()],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+
+        let orphan_pdf = dir.join("orphan.pdf");
+        let orphan_json = dir.join("orphan.json");
+        let stale_tg = dir.join("tg-stale.jpg");
+        let fresh_tg = dir.join("tg-fresh.jpg");
+        for p in [&orphan_pdf, &orphan_json, &stale_tg, &fresh_tg] {
+            std::fs::write(p, b"x").unwrap();
+        }
+        // Backdate the stale temp file two hours.
+        let old = SystemTime::now() - Duration::from_secs(7200);
+        std::fs::File::options()
+            .write(true)
+            .open(&stale_tg)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+
+        prune(&db, &base).unwrap();
+
+        assert!(!orphan_pdf.exists(), "orphan pdf is swept");
+        assert!(!orphan_json.exists(), "orphan json is swept");
+        assert!(!stale_tg.exists(), "stale tg- temp file is swept");
+        assert!(fresh_tg.exists(), "fresh tg- temp file is kept");
+        assert!(referenced.exists(), "referenced photo is kept");
+
+        drop(db);
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

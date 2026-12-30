@@ -72,7 +72,7 @@ object Api {
     fun syncPush(token: String, ops: JSONArray): String =
         json("POST", "/api/sync/push", token, JSONObject().put("ops", ops).toString())
 
-    fun snapshot(token: String): String = json("POST", "/api/snapshot", token, "{}")
+    fun snapshot(token: String, body: String): String = json("POST", "/api/snapshot", token, body)
 
     fun snapshotLatest(token: String): String = json("GET", "/api/snapshot/latest", token, null)
 

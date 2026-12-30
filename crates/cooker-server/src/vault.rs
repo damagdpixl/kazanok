@@ -55,7 +55,7 @@ pub fn refresh(db: &Db, recipes_dir: &Path) -> Result<(usize, usize)> {
         })?;
         keep.push(r.slug.clone());
     }
-    // Drop notes that were deleted or renamed in Obsidian.
+    // Drop notes that were deleted or renamed in Obsidian (and their plan references) atomically.
     let existing: Vec<String> = db.with(|c| {
         let mut st = c.prepare("SELECT slug FROM recipes")?;
         let rows = st.query_map([], |r| r.get::<_, String>(0))?;
@@ -63,14 +63,53 @@ pub fn refresh(db: &Db, recipes_dir: &Path) -> Result<(usize, usize)> {
     })?;
     for slug in existing {
         if !keep.contains(&slug) {
-            db.with(|c| {
-                c.execute("DELETE FROM recipes WHERE slug = ?1", [&slug])?;
-                c.execute("DELETE FROM plan WHERE slug = ?1", [&slug])?;
-                Ok(())
-            })?;
+            remove_recipe(db, &slug)?;
         }
     }
     Ok((vault.recipes.len(), vault.warnings.len()))
+}
+
+/// Delete a recipe and drop it from every plan day in one transaction. In the multi-dish model a
+/// day keeps its other dishes: only the removed slug leaves the list, and the day is tombstoned
+/// when its list empties (never hard-deleted, so the delete syncs to other devices).
+fn remove_recipe(db: &Db, slug: &str) -> Result<()> {
+    db.tx(|tx| -> Result<(), rusqlite::Error> {
+        tx.execute("DELETE FROM recipes WHERE slug = ?1", [slug])?;
+        let rows: Vec<(i64, String, String, Option<i64>)> = {
+            let mut st = tx.prepare(
+                "SELECT user_id, day, slugs, deleted_at_ms FROM plan
+                  WHERE slug = ?1 OR (',' || slugs || ',') LIKE '%,' || ?1 || ',%'",
+            )?;
+            let mapped = st.query_map([slug], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+            })?;
+            mapped.filter_map(|r| r.ok()).collect()
+        };
+        let ms = crate::db::now_ms();
+        for (user, day, slugs, deleted) in rows {
+            let list: Vec<String> = slugs
+                .split(',')
+                .filter(|s| !s.is_empty() && *s != slug)
+                .map(str::to_string)
+                .collect();
+            if list.is_empty() || deleted.is_some() {
+                tx.execute(
+                    "UPDATE plan SET deleted_at_ms = COALESCE(deleted_at_ms, ?1),
+                       updated_at_ms = ?1, slugs = '', slug = ''
+                      WHERE user_id = ?2 AND day = ?3",
+                    params![ms, user, day],
+                )?;
+            } else {
+                tx.execute(
+                    "UPDATE plan SET slugs = ?1, slug = ?2, updated_at_ms = ?3
+                      WHERE user_id = ?4 AND day = ?5",
+                    params![list.join(","), list[0], ms, user, day],
+                )?;
+            }
+        }
+        Ok(())
+    })?;
+    Ok(())
 }
 
 /// Recipe list for `/api/bootstrap` — cheap fields only.
@@ -165,3 +204,85 @@ pub fn pantry_items(db: &Db, user: i64) -> Result<Vec<cooker_domain::PantryItem>
 // The note write-back (shopping merge, atomic replace, section labels) was removed on 2026-11-29:
 // the database is the only store now and the vault is read once by `refresh`. The old implementation
 // is in git history if a manual export ever comes back.
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // T-007: removing a recipe drops only that dish; a day left empty is tombstoned, not deleted.
+    #[test]
+    fn removing_a_recipe_only_drops_that_dish_from_a_day() {
+        let path = std::env::temp_dir().join(format!(
+            "cooker-vault-test-{}-{}.db",
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap()
+        ));
+        let db = Db::open(&path).unwrap();
+        db.ensure_owner(1).unwrap();
+        db.with(|c| {
+            c.execute(
+                "INSERT INTO recipes (slug,title,kind,json,parsed_at) VALUES
+                   ('borsch','Borsch','soup','{}','x'),
+                   ('soup','Soup','soup','{}','x'),
+                   ('salad','Salad','dish','{}','x')",
+                [],
+            )?;
+            c.execute(
+                "INSERT INTO plan (user_id,day,slug,slugs,portions,updated_at_ms) VALUES
+                   (1,'2026-12-01','borsch','borsch,soup',1,0),
+                   (1,'2026-12-02','salad','salad',1,0),
+                   (1,'2026-12-03','borsch','borsch',1,0)",
+                [],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+
+        remove_recipe(&db, "borsch").unwrap();
+        db.with(|c| {
+            let (slug, slugs, deleted): (String, String, Option<i64>) = c.query_row(
+                "SELECT slug, slugs, deleted_at_ms FROM plan WHERE day = '2026-12-01'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )?;
+            assert_eq!(slugs, "soup", "other dishes stay on the day");
+            assert_eq!(slug, "soup", "primary slug follows the remaining dish");
+            assert!(deleted.is_none(), "the day with dishes left stays live");
+
+            let (slugs, deleted): (String, Option<i64>) = c.query_row(
+                "SELECT slugs, deleted_at_ms FROM plan WHERE day = '2026-12-03'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?;
+            assert!(deleted.is_some(), "a day with only the removed dish is tombstoned");
+            assert_eq!(slugs, "");
+
+            let other: String = c.query_row(
+                "SELECT slugs FROM plan WHERE day = '2026-12-02'",
+                [],
+                |r| r.get(0),
+            )?;
+            assert_eq!(other, "salad", "unrelated days are untouched");
+            Ok(())
+        })
+        .unwrap();
+
+        remove_recipe(&db, "soup").unwrap();
+        db.with(|c| {
+            let (deleted, count): (Option<i64>, i64) = c.query_row(
+                "SELECT deleted_at_ms, (SELECT COUNT(*) FROM plan WHERE day = '2026-12-01')
+                   FROM plan WHERE day = '2026-12-01'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?;
+            assert!(deleted.is_some(), "removing the last dish tombstones the day");
+            assert_eq!(count, 1, "the row is tombstoned, never hard-deleted");
+            Ok(())
+        })
+        .unwrap();
+        drop(db);
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{}", path.display(), suffix));
+        }
+    }
+}

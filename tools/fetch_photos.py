@@ -35,9 +35,6 @@ MANIFEST = ASSETS / "manifest.json"
 CREDITS = ASSETS / "CREDITS.md"
 UA = {"User-Agent": "Cooker/0.1 (personal cooking app; photo credits kept in-app)"}
 
-ALLOWED = {"cc0", "pdm", "cc by", "cc-by", "public domain"}
-
-
 def get(url: str, timeout: int = 30) -> bytes:
     return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout).read()
 
@@ -147,7 +144,15 @@ def save_candidates(slug: str, rows: list[dict]) -> int:
         saved += 1
     tmp = ASSETS / "_candidates.json"
     data = json.loads(tmp.read_text(encoding="utf-8")) if tmp.exists() else {}
-    data.setdefault(slug, []).extend([r for r in rows if r.get("file")])
+    existing = data.setdefault(slug, [])
+    seen = {r.get("url") for r in existing}
+    fresh = []
+    for r in rows:
+        if not r.get("file") or r.get("url") in seen:
+            continue
+        seen.add(r.get("url"))
+        fresh.append(r)
+    existing.extend(fresh)
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     return saved
 
@@ -155,7 +160,14 @@ def save_candidates(slug: str, rows: list[dict]) -> int:
 def convert(slugs: list[str] | None) -> int:
     """Raw candidate -> 640x480 cover WebP. The chosen file is <slug>.jpg (picked by a human/agent)."""
     done = 0
-    for slug_dir in sorted(p for p in RAW.iterdir() if p.is_dir()) if not slugs else [RAW / s for s in slugs]:
+    if slugs:
+        dirs = [RAW / s for s in slugs]
+    elif RAW.is_dir():
+        dirs = sorted(p for p in RAW.iterdir() if p.is_dir())
+    else:
+        print(f"no raw candidates directory: {RAW}")
+        return 0
+    for slug_dir in dirs:
         slug = slug_dir.name
         chosen = slug_dir / "chosen.jpg"
         if not chosen.exists():

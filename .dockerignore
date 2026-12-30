@@ -9,3 +9,10 @@ infra/README.md
 **/*.pyc
 **/.venv
 **/.pytest_cache
+web/assets/dishes/raw
+чеки
+android
+HANDOFF-*.md
+*.jks
+*.keystore
+keystore.properties

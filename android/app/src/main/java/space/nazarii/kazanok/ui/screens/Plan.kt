@@ -48,6 +48,9 @@ import space.nazarii.kazanok.data.Recipe
 import space.nazarii.kazanok.data.Seed
 import space.nazarii.kazanok.data.Session
 import space.nazarii.kazanok.data.Sync
+import space.nazarii.kazanok.data.isDuplicateDish
+import space.nazarii.kazanok.data.planAddDay
+import space.nazarii.kazanok.data.planAddOp
 import space.nazarii.kazanok.data.uuid7
 import android.widget.Toast
 import space.nazarii.kazanok.ui.components.BtnKind
@@ -57,6 +60,7 @@ import space.nazarii.kazanok.ui.components.PaperCard
 import space.nazarii.kazanok.ui.components.PaperInput
 import space.nazarii.kazanok.ui.components.PaperSheet
 import space.nazarii.kazanok.ui.components.tabBarRoom
+import space.nazarii.kazanok.ui.portionsLabel
 import space.nazarii.kazanok.ui.shortDate
 import space.nazarii.kazanok.ui.theme.Paper
 import space.nazarii.kazanok.ui.weekday
@@ -90,27 +94,15 @@ fun PlanScreen(seed: Seed, store: LocalStore, onOpen: (Recipe) -> Unit) {
 
     fun add(date: LocalDate, recipe: Recipe) {
         val key = date.toString()
-        val base = store.plan().firstOrNull { it.date == key }?.rev ?: 0L
-        // keep the day's other dishes; the new one is appended, never replaces them
         val day = store.plan().firstOrNull { it.date == key }
-        val slugs = (day?.slugs ?: emptyList()) + recipe.slug
+        // F25a: duplicates are allowed, but the user gets a warning instead of silence
+        if (isDuplicateDish(day, recipe.slug)) {
+            Toast.makeText(context, context.getString(R.string.plan_duplicate), Toast.LENGTH_SHORT).show()
+        }
         store.setPlan(
-            store.plan().filterNot { it.date == key } +
-                Planned(key, slugs.first(), slugs = slugs, rev = day?.rev ?: 0),
+            store.plan().filterNot { it.date == key } + planAddDay(day, key, recipe.slug),
         )
-        store.enqueue(
-            Op(
-                opId = uuid7(),
-                entity = "plan",
-                key = key,
-                baseRev = base,
-                payload = buildJsonObject {
-                    put("slug", JsonPrimitive(recipe.slug))
-                    put("portions", JsonPrimitive(1.0))
-                },
-                createdAt = System.currentTimeMillis(),
-            ),
-        )
+        store.enqueue(planAddOp(day, key, recipe.slug))
         push()
     }
 
@@ -286,7 +278,7 @@ private fun DayCard(
                     contentDescription = stringResource(R.string.portions_decrease),
                 )
                 Text(
-                    text = "×" + portions.toInt().toString(),
+                    text = "×" + portionsLabel(portions),
                     fontSize = 13.sp,
                     color = Paper.Muted,
                 )

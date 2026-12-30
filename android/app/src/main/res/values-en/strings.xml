@@ -32,8 +32,8 @@
     <string name="today_empty_title">Nothing planned for today</string>
     <string name="today_empty_line">Add a dish in Plan — its photo and recipe show up here.</string>
     <plurals name="today_portions">
-        <item quantity="one">%d serving</item>
-        <item quantity="other">%d servings</item>
+        <item quantity="one">%1$s serving</item>
+        <item quantity="other">%1$s servings</item>
     </plurals>
     <string name="today_add">Add a dish</string>
     <string name="today_receipts_title">Receipts and spending</string>
@@ -44,7 +44,7 @@
 
     <string name="plan_eyebrow">Plan</string>
     <string name="plan_title">The week</string>
-    <string name="plan_sub">Seven days, one dish a day. Stored offline.</string>
+    <string name="plan_sub">Seven days, several dishes a day. Stored offline.</string>
     <string name="plan_add">Add a dish</string>
     <string name="plan_pick">Pick a dish</string>
     <string name="plan_remove">Remove the dish</string>
@@ -129,4 +129,19 @@
     <string name="account_signed_in">Signed in as %1$s</string>
     <string name="account_missing">Enter email and password</string>
     <string name="account_error">Sign-in failed: %1$s</string>
+    <string name="sync_title">Sync</string>
+    <string name="sync_note">Plans, shopping list and receipts are stored on the server. Edits land on the phone first, then are sent.</string>
+    <string name="sync_last">Last sync: %1$s</string>
+    <string name="sync_never">Not synced yet</string>
+    <string name="sync_now">Sync now</string>
+    <string name="sync_ok">Synced</string>
+    <string name="sync_failed">Sync failed: %1$s</string>
+    <string name="sync_conflict">Record updated from another device: %1$s</string>
+    <string name="shopping_no_plan">No plan — add a dish to a day</string>
+    <string name="portions_decrease">Fewer portions</string>
+    <string name="portions_increase">More portions</string>
+    <string name="conflicts_title">Sync conflicts</string>
+    <string name="conflicts_note">Local versions overwritten by the server. Last 5.</string>
+    <string name="conflicts_empty">No conflicts</string>
+    <string name="plan_duplicate">This dish is already planned for that day</string>
 </resources>

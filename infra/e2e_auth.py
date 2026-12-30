@@ -17,15 +17,12 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from tunnel_up import parse_env  # noqa: E402  same env parser as the tunnel launcher
 
 
 def env() -> dict:
-    out = {}
-    for line in (ROOT / ".env").read_text(encoding="utf-8").splitlines():
-        if "=" in line and not line.startswith("#"):
-            k, v = line.split("=", 1)
-            out[k.strip()] = v.strip()
-    return out
+    return parse_env((ROOT / ".env").read_text(encoding="utf-8"))
 
 
 def init_data(bot_token: str, user_id: int) -> str:
@@ -40,6 +37,14 @@ def init_data(bot_token: str, user_id: int) -> str:
     return "&".join(
         [f"{k}={urllib.parse.quote(v, safe='')}" for k, v in fields.items()] + [f"hash={digest}"]
     )
+
+
+def tampered_init_data(bot_token: str, user_id: int) -> str:
+    """Fresh auth_date with a corrupted HMAC: must fail the signature check, not freshness."""
+    good = init_data(bot_token, user_id)
+    head, _, digest = good.rpartition("hash=")
+    flipped = ("0" if digest[:1] != "0" else "1") + digest[1:]
+    return head + "hash=" + flipped
 
 
 def post(url: str, body: dict, token: str | None = None) -> dict:
@@ -64,14 +69,27 @@ def main() -> int:
     owner = int(conf.get("COOKER_OWNER_ID", "485547096"))
 
     try:
-        bad = post(base + "/api/auth", {"init_data": "user=%7B%7D&auth_date=1&hash=deadbeef"})
-        print("bad initData unexpectedly accepted:", bad)
+        ok = post(base + "/api/auth", {"init_data": init_data(token, owner)})
+    except urllib.error.HTTPError as e:
+        print("valid initData rejected with", e.code, e.read().decode("utf-8", "replace"))
+        return 1
+    if not ok.get("token"):
+        print("valid initData accepted but returned no token:", ok)
+        return 1
+    print("control: valid initData accepted")
+
+    try:
+        bad = post(base + "/api/auth", {"init_data": tampered_init_data(token, owner)})
+        print("tampered initData unexpectedly accepted:", bad)
         return 1
     except urllib.error.HTTPError as e:
-        print("bad initData rejected with", e.code)  # 401 is the pass condition
+        body = e.read().decode("utf-8", "replace")
+        print("tampered initData rejected with", e.code, body)
+        if e.code != 401 or "bad initData" not in body:
+            print("expected 401 bad initData")
+            return 1
 
-    ok = post(base + "/api/auth", {"init_data": init_data(token, owner)})
-    bearer = ok.get("token", "")
+    bearer = ok["token"]
     print("auth ok:", bool(bearer), "len", len(bearer), "user", ok.get("user"))
     boot = get(base + "/api/bootstrap", bearer)
     print("bootstrap: recipes", len(boot["recipes"]), "| plan", len(boot["plan"]), "| shopping", len(boot["shopping"]))

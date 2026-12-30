@@ -39,3 +39,12 @@ fun qtyLabel(value: Double?): String {
     val n = NumberFormat.getNumberInstance(Locale.getDefault()).apply { maximumFractionDigits = 2 }
     return n.format(value)
 }
+
+/** "0.5" / "1.5" / "2" — portions keep half steps instead of truncating to an int. */
+fun portionsLabel(value: Double): String = qtyLabel(value)
+
+/** "30.12.2026 14:05" — when the last successful sync happened. */
+fun syncStamp(ms: Long): String =
+    java.time.Instant.ofEpochMilli(ms)
+        .atZone(java.time.ZoneId.systemDefault())
+        .format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm", Locale.getDefault()))

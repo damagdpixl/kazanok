@@ -32,9 +32,10 @@ def _source(body, ctype):
             b"Content-Type: " + ctype.encode() + b"\r\nMIME-Version: 1.0\r\n\r\n" + body
         )
         for part in msg.walk():
-            if part.get_content_maintype() == "image":
+            if part.get_content_maintype() == "image" or part.get_content_type() in (
+                    "application/pdf", "application/json"):
                 return part.get_payload(decode=True)
-        raise ValueError("no image part")
+        raise ValueError("no image, PDF or JSON part")
     if not body:
         raise ValueError("empty body")
     return body
@@ -42,6 +43,8 @@ def _source(body, ctype):
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "cooker-ocr/1.0"
+    # A stalled client (e.g. a bad Content-Length) must not hold a handler thread forever.
+    timeout = TIMEOUT + 10
 
     def _send(self, code, payload):
         body = json.dumps(payload, ensure_ascii=False).encode()
@@ -63,6 +66,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:
+            return self._send(400, {"ok": False, "error": "bad Content-Length"})
+        if length < 0:
             return self._send(400, {"ok": False, "error": "bad Content-Length"})
         if length > pipeline.MAX_BYTES:
             return self._send(413, {"ok": False, "error": "body over 8 MB"})

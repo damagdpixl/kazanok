@@ -1,8 +1,8 @@
 # Cooker
 
 Telegram Mini App over your Obsidian cookbook: browse 46 recipes, plan the week, generate the
-shopping list and write it back into `🛒Список покупок.md`, photograph receipts and see the month's
-spending. One Rust binary (axum + rusqlite, the page is embedded), one Python OCR sidecar, Docker.
+shopping list (stored in SQLite), photograph receipts and see the month's spending. One Rust
+binary (axum + rusqlite, the page is embedded), one Python OCR sidecar, Docker.
 
 Owner decisions and the full contract: `SPEC.md` (40 locked answers + the council verdict).
 Council reports: `reports/council/`.
@@ -13,7 +13,7 @@ Living project docs (read in this order): `PROGRESS.md` (current task + `next:` 
 ## Layout
 
 ```
-crates/cooker-core     vault .md → typed recipes (14 tests against the real vault)
+crates/cooker-core     vault .md → typed recipes (5 fixture-vault tests always on; 7 real-vault tests #[ignore])
 crates/cooker-domain   shopping aggregation, package rounding, ≈КБЖУ, PL receipt categories, reconcile
 crates/cooker-tg       Bot API client, long-poll, invite codes, command router
 crates/cooker-server   axum API + static page + SQLite + bot wiring + receipt pipeline
@@ -48,7 +48,7 @@ docker compose logs -f cooker
 
 Mounts: `./data → /data` (receipt photos, tunnel URL, logs), named volume `cooker-db → /db`
 (SQLite does **not** live on the Windows bind mount), and the vault folder → `/vault` **rw**
-(`00 Cooking` only). `docker compose down -v` deletes the database.
+(`40 Cooking` only). `docker compose down -v` deletes the database.
 
 ## Bot
 
@@ -62,9 +62,9 @@ Mounts: `./data → /data` (receipt photos, tunnel URL, logs), named volume `coo
 
 ## Behaviour that protects your data
 
-* **Vault write** — merge by normalised item name; manual lines, other sections and the
-  `# **Меню:**` block are never touched; read→hash→re-read, refuses on drift (409); temp file +
-  fsync + rename; one `.bak` next to the note. Only `🛒Список покупок.md` is ever written.
+* **Shopping list** — stored in SQLite only; the vault is read-only to the app. `/api/shopping/sync`
+  and its write-back into `🛒Список покупок.md` were removed by owner decision
+  D-2026-11-29-nosync (`DECISIONS.md`).
 * **Receipts** — three inputs, one parser: a photo (QR gives store/NIP/date/total, line items come
   from OCR), an e-paragon `.json` (exact items, discounts and deposit), or a fiscal `.pdf` (rendered
   with pypdfium2 and OCR'd when the page has no text layer). Items are always editable.
@@ -86,7 +86,7 @@ python tools/fetch_photos.py --convert            # raw/<slug>/chosen.jpg -> <sl
 python tools/fetch_photos.py --manifest           # manifest.json + CREDITS.md
 ```
 
-45 of 46 dishes have a photo (1.55 MB total); the rest fall back to the emoji stamp. Every pick was
+44 of 46 dishes have a photo (1.55 MB total); the rest fall back to the emoji stamp. Every pick was
 gated by eye on a contact sheet — the free pool contains good shots and junk alike, so nothing is
 deployed unreviewed. Credits: `web/assets/dishes/CREDITS.md`.
 
@@ -113,15 +113,17 @@ Contract: `web/motion2/{RULES.md,CONTRACT.md}` (measured: 80 elements animating 
    line can read oddly. Categories are derived per word, so they are right more often than the names.
 2. OCR accuracy is proven only on a synthetic receipt fixture; a crumpled thermal print will need
    manual fixes. The fiscal QR never carries line items, so items are OCR-or-typed by design.
-3. Plan model is one dish per day; a dish that already covers 2 days must not be added twice or its
-   ingredients double (the app does not deduplicate the plan).
-4. Merging into the note matches by name, so «сіль» and «солі» stay two lines until one is renamed.
+3. Plan supports several dishes per day and does not deduplicate: adding the same dish twice
+   doubles its ingredients (KI-6).
+4. Merging is not done in the vault (the app never writes it), and shopping lines keep the note's
+   grammar: «сіль» and «солі» stay two lines.
 5. No prices in the vault: «overspend vs plan» has no price source and is not shown.
-6. The homelab has no `/vault` copy: on the homelab the app serves the last parsed `recipes` table
-   and `/api/refresh` fails loudly. Move the folder (rsync) before switching hosts.
+6. On the homelab the vault is shipped by `infra/deploy_homelab.sh` to `/DATA/AppData/cooker/vault`
+   and bind-mounted as `/vault`, so nightly refresh works. On a host without that mount the app
+   serves the last parsed `recipes` table and `/api/refresh` fails loudly (KI-9).
 
 ## Architecture / health
-<!-- verified: 2026-12-16 curl -s https://kazanok.nazarii.space/api/health -> {"ok":true,"recipes":46,"vault_age":45444,"version":"1.2.1"} exit 0; fresh cargo test --workspace -> exit 101 link.exe failed before tests (host linker env); OCR pytest NOT RUN today (.venv absent). Commands below are from README Verification + infra/README.md + HANDOFF-kazanok-1.1.md "Commands to Resume" — docs/BUILD.md referenced by the HANDOFF does not exist. -->
+<!-- verified: 2026-12-30 OCR pytest via ocr/.venv/Scripts/python.exe -m pytest ocr/tests -q -> 40 passed; Docker rust:bookworm cargo test --workspace 2026-12-30 -> 106 passed / 0 failed / 8 ignored; prod health 2026-12-17 -> {"ok":true,"recipes":46,"vault_age":1030,"version":"1.2.5"}; vault folder on this host is 40 Cooking. Build/test commands: docs/BUILD.md. -->
 
 ```mermaid
 flowchart LR
@@ -129,7 +131,7 @@ flowchart LR
   WEB["Web Mini App (embedded web/index.html)"]
   TUNNEL(("Cloudflare Tunnel<br/>kazanok.nazarii.space"))
   SRV["Rust cooker-server :8790<br/>snapshot / auth / photos APIs"]
-  DB[("SQLite /data/db/cooker.db")]
+  DB[("SQLite: dev named volume cooker-db → /db/cooker.db; homelab /data/db/cooker.db")]
   OCR["OCR Python pipeline :8801<br/>receipts (zxing + RapidOCR)"]
   ANDROID -->|"HTTPS + Bearer token"| TUNNEL
   WEB -->|"same-origin API via tunnel"| TUNNEL
@@ -140,19 +142,19 @@ flowchart LR
 
 | Node | Type | Run | Health command | Expected |
 |---|---|---|---|---|
-| Android app (`android/`) | client | `cd android && ./gradlew assembleRelease` | APK exists at `android/app/build/outputs/apk/release/app-release.apk` after build | build exit 0 (not run in pilot — not a cheap local check) |
-| Rust cooker-server (`crates/cooker-server`, :8790) | service (prod: homelab container) | `cargo run -p cooker-server` (dev) / `docker compose up -d --build` | `cargo test --workspace` (Docker route on this host — no MSVC) | green — Docker 2026-12-17: 77 passed, 0 failed, 1 ignored (KI-1/K-V12 fixed, shipped in 1.2.5) |
+| Android app (`android/`) | client | `cd android && gradle assembleDebug` (debug) / `bash android/scripts/build_all.sh` (signed release; no Gradle wrapper in repo) | APK exists at `android/app/build/outputs/apk/debug/app-debug.apk` (or `release/app-release.apk`) after build | build exit 0 |
+| Rust cooker-server (`crates/cooker-server`, :8790) | service (prod: homelab container) | `cargo run -p cooker-server` (dev) / `docker compose up -d --build` | `cargo test --workspace` (Docker route on this host — no MSVC) | green — Docker 2026-12-30: 106 passed, 0 failed, 8 ignored (7 vault + 1 live tg; KI-1/K-V12 fixed, shipped in 1.2.5) |
 | Rust cooker-server (prod health) | service (prod) | homelab via `bash infra/deploy_homelab.sh` (PC builds, `docker save` → `docker load`, `--no-build`) | `curl -s https://kazanok.nazarii.space/api/health` | `200 {"ok":true,"recipes":46,...}` — verified 2026-12-17 after 1.2.5 deploy: `{"ok":true,"recipes":46,"vault_age":1030,"version":"1.2.5"}` |
 | SQLite `/data/db/cooker.db` | store (homelab) / named volume `cooker-db → /db` in dev compose | started with cooker-server | `curl -s https://kazanok.nazarii.space/api/health` (proxy: recipes served from DB) + `docker compose logs -f cooker` | `ok:true`, no `SQLITE_BUSY`/`SQLITE_IOERR` in logs (not run against a local stack in pilot) |
-| OCR Python pipeline (`ocr/`, :8801) | sidecar | `ocr/.venv/Scripts/python.exe ocr/server.py` (dev: `cd ocr && ./.venv/Scripts/python.exe server.py`) | `ocr/.venv/Scripts/python.exe -m pytest ocr/tests -q` | all pass (audit 2026-12-16: 13 passed; pilot today NOT RUN — `.venv` absent); sidecar `GET /health` → `{"ok":true,"ocr":"rapidocr","qr":"zxing"}` per `SPEC.md` §4.2 |
+| OCR Python pipeline (`ocr/`, :8801) | sidecar | `ocr/.venv/Scripts/python.exe ocr/server.py` (dev: `cd ocr && ./.venv/Scripts/python.exe server.py`) | `ocr/.venv/Scripts/python.exe -m pytest ocr/tests -q` | all pass — verified 2026-12-30: 40 passed (`.venv` present on this host); sidecar `GET /health` → `{"ok":true,"ocr":"rapidocr","qr":"zxing"}` per `SPEC.md` §4.2 |
 | Cloudflare Tunnel `kazanok.nazarii.space` | external | `python infra/tunnel_up.py` | `curl -s https://kazanok.nazarii.space/api/health` | same `200 ok:true` through the public URL — verified 2026-12-16 pilot |
 | Local Docker stack (cooker + ocr) | services (dev) | `docker compose up -d --build` | `docker compose ps` then `curl -s http://127.0.0.1:8790/api/health` | `ocr` healthy before `cooker` starts; health `{"ok":true,"recipes":46,...}` (not run in pilot) |
 
 ## Verification (what "working" means here)
 
 ```bash
-cargo test --workspace                     # 57 tests
-ocr/.venv/Scripts/python.exe -m pytest ocr/tests   # 7 tests, synthetic fixture
+cargo test --workspace                     # 106 passed + 8 ignored (7 vault + 1 live tg; Docker route, docs/BUILD.md)
+ocr/.venv/Scripts/python.exe -m pytest ocr/tests   # 40 tests, synthetic fixture
 curl -s localhost:8790/api/health          # {"ok":true,"recipes":46,...}
 curl -s <tunnel>/api/health                # same through the public URL
 ```

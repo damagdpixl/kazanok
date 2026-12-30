@@ -36,10 +36,10 @@
     <string name="today_empty_title">Na dziś nic nie zaplanowano</string>
     <string name="today_empty_line">Dodaj danie w „Planie” — zdjęcie i przepis pojawią się tutaj.</string>
     <plurals name="today_portions">
-        <item quantity="one">%d porcja</item>
-        <item quantity="few">%d porcje</item>
-        <item quantity="many">%d porcji</item>
-        <item quantity="other">%d porcji</item>
+        <item quantity="one">%1$s porcja</item>
+        <item quantity="few">%1$s porcje</item>
+        <item quantity="many">%1$s porcji</item>
+        <item quantity="other">%1$s porcji</item>
     </plurals>
     <string name="today_add">Dodaj danie</string>
     <string name="today_receipts_title">Paragony i wydatki</string>
@@ -50,7 +50,7 @@
 
     <string name="plan_eyebrow">Plan</string>
     <string name="plan_title">Tydzień</string>
-    <string name="plan_sub">Siedem dni, jedno danie dziennie. Przechowywane offline.</string>
+    <string name="plan_sub">Siedem dni, kilka dań dziennie. Przechowywane offline.</string>
     <string name="plan_add">Dodaj danie</string>
     <string name="plan_pick">Wybierz danie</string>
     <string name="plan_remove">Usuń danie</string>
@@ -141,4 +141,19 @@
     <string name="account_signed_in">Zalogowano jako %1$s</string>
     <string name="account_missing">Podaj e-mail i hasło</string>
     <string name="account_error">Logowanie nie udało się: %1$s</string>
+    <string name="sync_title">Synchronizacja</string>
+    <string name="sync_note">Plany, lista zakupów i paragony są przechowywane na serwerze. Zmiany najpierw trafiają na telefon, potem są wysyłane.</string>
+    <string name="sync_last">Ostatnia synchronizacja: %1$s</string>
+    <string name="sync_never">Jeszcze nie zsynchronizowano</string>
+    <string name="sync_now">Synchronizuj</string>
+    <string name="sync_ok">Zsynchronizowano</string>
+    <string name="sync_failed">Błąd synchronizacji: %1$s</string>
+    <string name="sync_conflict">Rekord zaktualizowany z innego urządzenia: %1$s</string>
+    <string name="shopping_no_plan">Brak planu — dodaj danie na dzień</string>
+    <string name="portions_decrease">Mniej porcji</string>
+    <string name="portions_increase">Więcej porcji</string>
+    <string name="conflicts_title">Konflikty synchronizacji</string>
+    <string name="conflicts_note">Lokalne wersje nadpisane przez serwer. Ostatnie 5.</string>
+    <string name="conflicts_empty">Brak konfliktów</string>
+    <string name="plan_duplicate">To danie jest już zaplanowane na ten dzień</string>
 </resources>

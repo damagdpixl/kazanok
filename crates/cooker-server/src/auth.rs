@@ -163,6 +163,33 @@ impl LoginLimiter {
             .or_default()
             .push(Instant::now());
     }
+
+    /// A successful login/register forgives earlier failures for that email.
+    pub fn clear(&self, email: &str) {
+        self.failures.lock().unwrap().remove(email);
+    }
+}
+
+/// Load the HMAC secret from `settings`, generating and persisting one on first boot. A stored
+/// value that is not valid hex is a startup error: a hardcoded fallback key would be public.
+pub fn load_or_create_secret(db: &crate::db::Db) -> anyhow::Result<Vec<u8>> {
+    match db.setting("auth_secret")? {
+        Some(s) => {
+            let bytes = hex::decode(&s)
+                .map_err(|e| anyhow::anyhow!("stored auth_secret is not valid hex: {e}"))?;
+            if bytes.is_empty() {
+                anyhow::bail!("stored auth_secret is empty");
+            }
+            Ok(bytes)
+        }
+        None => {
+            use rand::RngCore;
+            let mut buf = [0u8; 32];
+            rand::rng().fill_bytes(&mut buf);
+            db.set_setting("auth_secret", &hex::encode(buf))?;
+            Ok(buf.to_vec())
+        }
+    }
 }
 
 #[cfg(test)]
@@ -191,5 +218,35 @@ mod tests {
         }
         assert!(!lim.allow("a@b.c"), "sixth attempt is refused");
         assert!(lim.allow("other@b.c"), "the lockout is per email");
+        lim.clear("a@b.c");
+        assert!(lim.allow("a@b.c"), "a successful login clears the lockout");
+    }
+
+    // T-031: a missing secret is generated and persisted; invalid hex fails, never a fallback key.
+    #[test]
+    fn stored_secret_must_be_valid_hex() {
+        let path = std::env::temp_dir().join(format!(
+            "cooker-auth-secret-{}-{}.db",
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap()
+        ));
+        let db = crate::db::Db::open(&path).unwrap();
+        let first = load_or_create_secret(&db).unwrap();
+        assert_eq!(first.len(), 32);
+        assert_ne!(first, b"cooker-fallback-secret".to_vec());
+        assert_eq!(
+            load_or_create_secret(&db).unwrap(),
+            first,
+            "the generated secret is persisted and reused"
+        );
+        db.set_setting("auth_secret", "not-hex!").unwrap();
+        assert!(
+            load_or_create_secret(&db).is_err(),
+            "invalid stored hex must fail startup instead of signing with a known key"
+        );
+        drop(db);
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{}", path.display(), suffix));
+        }
     }
 }

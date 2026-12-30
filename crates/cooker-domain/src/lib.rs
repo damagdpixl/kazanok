@@ -127,7 +127,9 @@ pub fn aggregate(needs: &[Need], pantry: &[PantryItem]) -> Vec<ShoppingItem> {
         .into_iter()
         .map(|line| {
             let (qty, packages) = match data::package(&line.key) {
-                Some((sizes, unit)) if unit == line.unit.as_str() && line.qty > 0.0 => {
+                Some((sizes, unit))
+                    if unit == line.unit.as_str() && line.qty > 0.0 && !line.unknown =>
+                {
                     let (qty, packages) = round_up(line.qty, sizes);
                     (qty, Some(packages))
                 }

@@ -232,21 +232,28 @@ fn apply(tx: &Transaction<'_>, user: i64, op: &Op) -> Result<Value, ApiErr> {
                     .and_then(Value::as_f64)
                     .unwrap_or(1.0)
                     .clamp(0.0, 100.0);
-                // 1.2: several dishes per day — append to the list, never replace it
-                let mut list: Vec<String> = tx
+                // 1.2: several dishes per day — append to the list, never replace it.
+                // A tombstoned day's stale slugs must not resurrect (KI-1): revive it empty.
+                let existing: Option<(String, Option<i64>)> = tx
                     .query_row(
-                        "SELECT slugs FROM plan WHERE user_id = ?1 AND day = ?2",
+                        "SELECT slugs, deleted_at_ms FROM plan WHERE user_id = ?1 AND day = ?2",
                         params![user, op.key],
-                        |r| r.get::<_, String>(0),
+                        |r| Ok((r.get(0)?, r.get(1)?)),
                     )
-                    .unwrap_or_default()
-                    .split(',')
-                    .filter(|s| !s.is_empty())
-                    .map(str::to_string)
-                    .collect();
+                    .optional()?;
+                let mut list: Vec<String> = match existing {
+                    Some((slugs, deleted)) if deleted.is_none() => slugs
+                        .split(',')
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_string)
+                        .collect(),
+                    _ => Vec::new(),
+                };
                 if !list.iter().any(|s| s == slug) {
                     list.push(slug.to_string());
                 }
+                // `slug` mirrors the first dish so legacy readers see the same dish as `slugs`.
+                let primary = list.first().cloned().unwrap_or_else(|| slug.to_string());
                 tx.execute(
                     "INSERT INTO plan (user_id, day, slug, slugs, portions, updated_at_ms, deleted_at_ms)
                      VALUES (?1,?2,?3,?4,?5,?6,NULL)
@@ -256,7 +263,7 @@ fn apply(tx: &Transaction<'_>, user: i64, op: &Op) -> Result<Value, ApiErr> {
                        portions = excluded.portions,
                        updated_at_ms = excluded.updated_at_ms,
                        deleted_at_ms = NULL",
-                    params![user, op.key, slug, list.join(","), portions, ms],
+                    params![user, op.key, primary, list.join(","), portions, ms],
                 )?;
             }
             ("plan", true) => {
@@ -278,7 +285,8 @@ fn apply(tx: &Transaction<'_>, user: i64, op: &Op) -> Result<Value, ApiErr> {
                     .collect();
                 if slug.is_empty() || list.is_empty() {
                     tx.execute(
-                        "UPDATE plan SET deleted_at_ms = ?1, updated_at_ms = ?1
+                        "UPDATE plan SET deleted_at_ms = ?1, updated_at_ms = ?1,
+                           slugs = '', slug = ''
                           WHERE user_id = ?2 AND day = ?3",
                         params![ms, user, op.key],
                     )?;
@@ -371,6 +379,22 @@ fn apply(tx: &Transaction<'_>, user: i64, op: &Op) -> Result<Value, ApiErr> {
     Ok(result)
 }
 
+/// Plan `data` shape shared by pull rows and push results: the first dish in `slug` (legacy
+/// readers), the full list in `slugs` (multi-dish clients) and the day's portions.
+fn plan_data(slug: &str, slugs: &str, portions: f64) -> Value {
+    let mut list: Vec<String> = slugs
+        .split(',')
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .collect();
+    if list.is_empty() && !slug.is_empty() {
+        // Pre-0004 rows: empty slugs column means the single dish in `slug`.
+        list.push(slug.to_string());
+    }
+    let first = list.first().cloned().unwrap_or_else(|| slug.to_string());
+    json!({ "slug": first, "slugs": list, "portions": portions })
+}
+
 /// Current server state of one key, or `null` when the row is missing or tombstoned. `rev` is
 /// added by the caller; this is only the `data` half.
 fn server_data(
@@ -383,20 +407,21 @@ fn server_data(
         "plan" => {
             let row = tx
                 .query_row(
-                    "SELECT slug, portions, deleted_at_ms FROM plan
+                    "SELECT slug, slugs, portions, deleted_at_ms FROM plan
                       WHERE user_id = ?1 AND day = ?2",
                     params![user, key],
                     |r| {
                         Ok((
                             r.get::<_, String>(0)?,
-                            r.get::<_, f64>(1)?,
-                            r.get::<_, Option<i64>>(2)?,
+                            r.get::<_, String>(1)?,
+                            r.get::<_, f64>(2)?,
+                            r.get::<_, Option<i64>>(3)?,
                         ))
                     },
                 )
                 .optional()?;
             match row {
-                Some((slug, portions, None)) => json!({"slug": slug, "portions": portions}),
+                Some((slug, slugs, portions, None)) => plan_data(&slug, &slugs, portions),
                 _ => Value::Null,
             }
         }
@@ -449,20 +474,21 @@ fn row_json(
         "plan" => {
             let row = c
                 .query_row(
-                    "SELECT slug, portions, deleted_at_ms FROM plan
+                    "SELECT slug, slugs, portions, deleted_at_ms FROM plan
                       WHERE user_id = ?1 AND day = ?2",
                     params![user, key],
                     |r| {
                         Ok((
                             r.get::<_, String>(0)?,
-                            r.get::<_, f64>(1)?,
-                            r.get::<_, Option<i64>>(2)?,
+                            r.get::<_, String>(1)?,
+                            r.get::<_, f64>(2)?,
+                            r.get::<_, Option<i64>>(3)?,
                         ))
                     },
                 )
                 .optional()?;
             match row {
-                Some((slug, portions, None)) => json!({"slug": slug, "portions": portions}),
+                Some((slug, slugs, portions, None)) => plan_data(&slug, &slugs, portions),
                 _ => Value::Null,
             }
         }
@@ -538,7 +564,8 @@ mod tests {
             )?;
             c.execute(
                 "INSERT INTO recipes (slug,title,kind,json,parsed_at)
-                 VALUES ('borsch','Borsch','soup','{}','x'), ('soup','Soup','soup','{}','x')",
+                 VALUES ('borsch','Borsch','soup','{}','x'), ('soup','Soup','soup','{}','x'),
+                        ('salad','Salad','dish','{}','x')",
                 [],
             )?;
             Ok(())
@@ -679,6 +706,50 @@ mod tests {
         cleanup(&path);
     }
 
+    // T-002: a tombstoned day revives with only the newly added dish; old slugs stay dead.
+    #[test]
+    fn plan_tombstone_does_not_resurrect_deleted_dishes() {
+        let (db, path) = temp_db();
+        push(&db, vec![plan("op-1", "2026-12-01", 0, "borsch")]).unwrap();
+        let rev = push(&db, vec![plan("op-2", "2026-12-01", 1, "soup")]).unwrap()["results"][0]
+            ["rev"]
+            .as_i64()
+            .unwrap();
+        let del = op("op-3", "plan", "2026-12-01", rev, true, Value::Null);
+        let deleted = push(&db, vec![del]).unwrap();
+        let rev2 = deleted["results"][0]["rev"].as_i64().unwrap();
+        let revived = push(&db, vec![plan("op-4", "2026-12-01", rev2, "salad")]).unwrap();
+        assert_eq!(revived["results"][0]["status"], "applied");
+        assert_eq!(revived["results"][0]["data"]["slugs"], json!(["salad"]));
+        let pulled = pull_rows(&db, 1, 0, 200).unwrap();
+        let row = &pulled["rows"][0];
+        assert_eq!(row["deleted"], false);
+        assert_eq!(row["data"]["slugs"], json!(["salad"]));
+        assert_eq!(row["data"]["slug"], "salad");
+        cleanup(&path);
+    }
+
+    // T-004: sync plan data carries the full slugs list, with `slug` as the first dish.
+    #[test]
+    fn plan_sync_data_carries_all_slugs() {
+        let (db, path) = temp_db();
+        push(&db, vec![plan("op-1", "2026-12-01", 0, "borsch")]).unwrap();
+        let second = push(&db, vec![plan("op-2", "2026-12-01", 1, "soup")]).unwrap();
+        assert_eq!(second["results"][0]["status"], "applied");
+        assert_eq!(second["results"][0]["data"]["slugs"], json!(["borsch", "soup"]));
+        assert_eq!(second["results"][0]["data"]["slug"], "borsch");
+        let pulled = pull_rows(&db, 1, 0, 200).unwrap();
+        let data = &pulled["rows"][0]["data"];
+        assert_eq!(data["slugs"], json!(["borsch", "soup"]));
+        assert_eq!(data["slug"], "borsch");
+        // Conflict responses use the same data shape.
+        let stale = push(&db, vec![plan("op-3", "2026-12-01", 0, "salad")]).unwrap();
+        assert_eq!(stale["results"][0]["status"], "conflict");
+        assert_eq!(stale["results"][0]["data"]["slugs"], json!(["borsch", "soup"]));
+        assert_eq!(stale["results"][0]["data"]["slug"], "borsch");
+        cleanup(&path);
+    }
+
     #[test]
     fn revision_order_beats_clock_skew() {
         let (db, path) = temp_db();
@@ -713,7 +784,9 @@ mod tests {
         let pulled = pull_rows(&db, 1, after_skew, 200).unwrap();
         assert_eq!(pulled["rows"].as_array().unwrap().len(), 1);
         assert_eq!(pulled["rows"][0]["rev"], rev3);
-        assert_eq!(pulled["rows"][0]["data"]["slug"], "soup");
+        // T-004: `slug` is the day's first dish; the added dish lives in `slugs`.
+        assert_eq!(pulled["rows"][0]["data"]["slug"], "borsch");
+        assert_eq!(pulled["rows"][0]["data"]["slugs"], json!(["borsch", "soup"]));
         cleanup(&path);
     }
 

@@ -17,7 +17,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use rand::RngCore;
 
 pub struct AppState {
     pub db: db::Db,
@@ -60,17 +59,7 @@ async fn main() -> Result<()> {
         cfg.owner_password.as_deref(),
     )?;
 
-    let secret_hex = match db.setting("auth_secret")? {
-        Some(s) => s,
-        None => {
-            let mut buf = [0u8; 32];
-            rand::rng().fill_bytes(&mut buf);
-            let s = hex::encode(buf);
-            db.set_setting("auth_secret", &s)?;
-            s
-        }
-    };
-    let secret = hex::decode(secret_hex).unwrap_or_else(|_| b"cooker-fallback-secret".to_vec());
+    let secret = auth::load_or_create_secret(&db)?;
 
     let http = reqwest::Client::builder()
         .timeout(Duration::from_secs(30))
